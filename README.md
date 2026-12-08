@@ -1,0 +1,117 @@
+# Maestro Assistent
+
+**Deutsch** · [English](#english)
+
+Ein lokaler KI-Regieassistent für [Maestro](https://github.com/Blizaine/Maestro) (Pinokio, von Blizaine).
+Aus deinem Song, deinen Bildern und Figuren plant er ein komplettes Musikvideo oder einen Kurzfilm, schreibt die
+Prompts, zeigt alle Einstellungen zur Freigabe und steuert Maestro danach selbst – **ausschließlich über Maestros
+eingebaute Agent-Access-Schnittstelle (Local MCP)**, ohne Klick-Automatisierung.
+
+> Gerendert wird nie ohne ausdrückliches OK: Erst kommt die Tabelle mit allen Einstellungen, geschätzter Renderzeit
+> und VRAM-Ampel, dann das Häkchen, dann „Rendern starten“.
+
+## Was er kann
+
+- **★ Easy-Modus:** in 8 Schritten zum Video – Projekt → Song → Idee → Figuren & Ort → Konzept → Prüfen → Go → Ergebnis.
+  Die **Profi-Ansicht** zeigt alle Einstellungen auf einmal.
+- **Planung mit KI:** Regie-Konzept und Shot-Prompts lokal mit Ollama (z. B. `qwen3:8b`) oder kostenlos per
+  Kopier-Brücke mit Claude bzw. Gemini im Browser. Songtext (Suno) und Whisper-Timing für Bilder passend zu den Zeilen.
+- **Gleichbleibende Figuren und Orte:** Figuren-Steckbriefe (auch automatisch aus dem Bild mit `qwen3-vl`),
+  Ort-Steckbrief, Nebenfiguren mit festem Aussehen, Requisiten- und Szenenübergabe-Regeln für jeden einzeln gerenderten Clip.
+- **Prompt-Check** mit Auto-Korrektur (Namen, Outfits, Mikrofone, Geräte-Ausrichtung, Gruppen, Hochformat …).
+- **Testlauf** einzelner Clips (A/B-Vergleich Auflösung, Self Refiner), **Nachdreh** einzelner oder mehrerer Clips,
+  Zeitleiste mit Fassungswahl.
+- **Eigener Schnitt** mit Übergängen, **Export** für YouTube und Shorts (FlashVSR 2× auf 1080p, −14 LUFS, Vorschaubild).
+- **Lernende Zeitschätzung** für Rendern, Nachdreh und Hochskalieren, **⏱ Benchmark** mit kopierbarem Bericht.
+- Galerie, Werkstatt (Bild bearbeiten, Stimme erzeugen), Protokoll pro Projekt, Update-Knopf mit Sicherung, Selbsttest.
+
+Oberfläche: Deutsch (eine englische Oberfläche ist geplant).
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Easy-Modus, Schritt Figuren & Ort](docs/screenshots/01-easy-modus.png) | ![Easy-Modus, Song und Suno-Text](docs/screenshots/02-easy-song.png) |
+| **★ Easy-Modus** – Schritt für Schritt bis zum Rendern | Song wählen, Suno-Text einfügen |
+| ![Besetzung mit Steckbrief und Ortsbild](docs/screenshots/03-easy-figuren-ort.png) | ![Einstellungen zur Freigabe](docs/screenshots/05-freigabe.png) |
+| Figuren-Steckbrief, Mikrofon-Regel, Ortsbild | Alle Einstellungen mit VRAM-Ampel und Renderzeit – gerendert wird erst nach OK |
+| ![Shotliste mit Prompt-Check](docs/screenshots/06-shotliste.png) | ![Zeitleiste mit Wellenform](docs/screenshots/07-zeitleiste.png) |
+| Shotliste: englische Prompts für Maestro, deutsche Übersetzung, Prompt-Check | Zeitleiste mit Song-Abschnitten, Clipbildern und Nachdreh |
+| ![Ergebnis](docs/screenshots/04-ergebnis.png) | ![Export für YouTube und Shorts](docs/screenshots/08-export.png) |
+| Ergebnis mit allen Clips | Export mit FlashVSR 1080p, Lautheit und Zeitschätzung |
+
+Beispielprojekt: „Christmas Time Again“, gerendert mit H3 Fused 4-Step auf einer RTX 4060.
+
+## Voraussetzungen
+
+| Was | Hinweis |
+|---|---|
+| Windows 10/11 mit NVIDIA-Grafikkarte | entwickelt und getestet mit RTX 4060 (8 GB VRAM), 32 GB RAM |
+| [Pinokio](https://pinokio.co) mit **Maestro 4.3.x** | Modell im Director-Modus: H3 Fused 4-Step bzw. H3 Omni |
+| Python 3.10 oder neuer | nur Standardbibliothek, keine Pakete nötig |
+| [Ollama](https://ollama.com) (empfohlen) | Textmodell z. B. `qwen3:8b`, Bildmodell `qwen3-vl:8b-instruct` |
+| ffmpeg | wird bei Pinokio automatisch gefunden |
+
+## Installation
+
+1. Repository als ZIP herunterladen (grüner Knopf „Code“ → „Download ZIP“) und an einen beliebigen Ort entpacken,
+   z. B. `C:\MaestroAssistent`.
+2. `Desktop-Verknuepfung.bat` doppelklicken – legt „Maestro Assistent“ auf den Desktop.
+3. Maestro in Pinokio starten und im Browser öffnen:
+   **Settings → Agent Access → „Approve on this PC“ → Local MCP einschalten → lokalen Client anlegen**
+   mit den Rechten **observe, generate, manage** (kein admin). Unter „Advanced / manual setup“ die Zeichenfolge nach
+   `--client` kopieren.
+4. Maestro Assistent starten (öffnet `http://127.0.0.1:8765`) → **Einstellungen** → Client-ID einfügen, Maestro-Ordner
+   und Medienordner prüfen → Speichern → „Verbindung testen“. Grüner Punkt = bereit.
+5. Optional: unter Einstellungen den **⏱ Benchmark** laufen lassen, damit die Zeitschätzungen zu deinem Rechner passen.
+
+Updates: neue Version als ZIP unter **Einstellungen → Aktualisieren** einspielen (vorher wird automatisch gesichert,
+deine Projekte und Einstellungen bleiben erhalten).
+
+Ausführliche Kurzanleitung: [`ANLEITUNG.txt`](ANLEITUNG.txt) · Änderungen: [`CHANGELOG.md`](CHANGELOG.md)
+
+## Tests
+
+`TESTS.bat` (oder `python -m unittest discover -s tests`) – rund 75 Tests mit simuliertem Maestro und Ollama.
+Im Programm: Einstellungen → „🧪 Selbsttest“.
+
+## Was nicht ins Repository gehört
+
+`config.json` (Client-ID, eigene Pfade), `darsteller.json`, `projekte/`, `daten/`, `logs/`, `sicherungen/`,
+`whisper-env/`, `cuda-libs/`, `modelle/` – siehe `.gitignore`.
+
+## Hinweise
+
+- Inoffizielles Begleitprogramm, nicht von Blizaine. Maestro und die verwendeten Modelle haben eigene Lizenzen.
+- **Rechte:** Alle Rechte vorbehalten. Der Code ist zum Ansehen veröffentlicht; Nutzung, Weitergabe oder Änderung nur
+  mit Erlaubnis des Autors.
+
+---
+
+<a name="english"></a>
+## English
+
+**Maestro Assistent** is a local AI director's assistant for [Maestro](https://github.com/Blizaine/Maestro)
+(Pinokio, by Blizaine). From your song, images and characters it plans a complete music video or short film, writes
+the prompts, shows every setting for approval and then drives Maestro **exclusively through Maestro's built-in Agent
+Access interface (Local MCP)** – no click automation. Nothing is rendered without an explicit OK.
+
+**Features:** guided ★ Easy mode (8 steps) and a full Pro view · planning with local Ollama or a copy bridge to
+Claude/Gemini · Suno lyrics and Whisper timing · fixed character, location and extras descriptions for consistent
+clips · prompt check with auto-fix · test clips, single and batch re-takes, timeline · own editing with transitions ·
+YouTube/Shorts export with FlashVSR 1080p and −14 LUFS · learning time estimates and a benchmark with a copyable report.
+
+Screenshots: see the [German section above](#screenshots).
+
+**Requirements:** Windows 10/11 with an NVIDIA GPU (developed on an RTX 4060 8 GB, 32 GB RAM), Pinokio with Maestro
+4.3.x, Python 3.10+ (standard library only), Ollama recommended (`qwen3:8b`, `qwen3-vl:8b-instruct`).
+
+**Setup:** download the ZIP and unpack it anywhere → run `Desktop-Verknuepfung.bat` → in Maestro: Settings → Agent
+Access → approve on this PC → enable Local MCP → create a local client with the scopes observe, generate, manage
+(no admin) and copy the value after `--client` → start Maestro Assistent (`http://127.0.0.1:8765`) → Settings →
+paste the client ID → save → test connection.
+
+The user interface is currently German; an English interface is planned.
+
+**Rights:** All rights reserved. The code is published for viewing; use, redistribution or modification only with the
+author's permission. Unofficial companion tool, not affiliated with Blizaine.

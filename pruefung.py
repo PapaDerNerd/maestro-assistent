@@ -1,0 +1,332 @@
+"""Prompt-Check vor der Freigabe (seit 1.2.0).
+
+Sucht im fertigen H3-Prompt nach Stellen, die bei bisherigen Renders zu Fehlern gefuehrt haben.
+Jede Warnung: {"stufe": "rot"|"gelb", "text": deutsch, "fund": Kurzangabe, "stellen": [exakte Textstellen im Prompt]}.
+Rot = sehr wahrscheinlich ein Fehler, gelb = Risiko.
+"""
+from __future__ import annotations
+
+import re
+
+SPRECHTEMPO = 2.8
+
+REGELN = [
+    # (regel, stufe, nur_hochformat, muster, erklaerung)
+    ("nebeneinander", "gelb", True, r"\b(next to (him|her|each other|them)|side by side|beside each other|shoulder to shoulder|"
+                   r"lined up|in a (row|line)|row of|panoram\w*|wide (establishing )?shot|tracks? (sideways|laterally)|"
+                   r"lateral\w*|pans? (across|along))\b",
+     "Personen nebeneinander / breite Szene im Hochformat – H3 kippt dann oft das ganze Bild. Besser: voreinander in der Tiefe oder über die Schulter."),
+    ("stimmen", "gelb", False, r"\b(murmur\w*|chatter\w*|voices|crowd noise|background conversation\w*|whisper\w*)\b",
+     "Stimmen/Gemurmel außerhalb eines Dialogs – H3 erfindet dafür unverständliches Gerede oder zusätzliche Personen."),
+    ("lippen", "gelb", False, r"\b(lips? (form|move|part)\w*|mouths? (form|move)\w*|mouths? the words|silently says)\b",
+     "Lippenbewegung ohne Dialogzeile – führt oft zu Gemurmel."),
+    ("schrift", "gelb", False, r"\b(text (appears|reads|says)|sign (reads|says)|caption|subtitle|lettering|title appears|written on|"
+                    r"words? appears?|logo)\b",
+     "Schrift im Bild – H3 erzeugt Buchstabensalat. Besser Titelkarte oder „✎ Text einblenden“."),
+    ("kamera", "gelb", False, r"\b(camera (rolls?|tilts? (sideways|to the side)|rotates?|spins?|flips?|turns? (upside|sideways))|dutch angle|"
+                    r"360|upside[- ]down|rotat\w* (the )?(frame|image|view)|zooms? in on (her|his|the) hands?)\b",
+     "Gedrehte/gekippte Kamera – im Hochformat besonders riskant."),
+    ("person", "gelb", False, r"\b(a|another|the|two|three) (woman|man|girl|boy|guy|lady|stranger|bartender|waitress|waiter|guest|"
+                    r"person|people|crowd|couple|friend)s?\b",
+     "Unbenannte Person im Bild – H3 erzeugt eine zusätzliche Figur. Gewollt? Sonst die Figur mit Namen nennen."),
+]
+
+DEUTSCH = re.compile(r"[äöüß]|\b(der|die|das|den|dem|des|und|ist|nicht|mit|sich|ihre?|seine?|wird|eine[mnrs]?|ein|auf|zu|im|sie|er|von|aus|bei)\b", re.I)
+
+
+def _ohne_dialog(prompt: str) -> str:
+    return re.sub(r"<d>.*?</d>", " ", prompt or "", flags=re.S)
+
+
+def namen_entdoppeln(prompt: str, figuren: list[str] | None) -> tuple[str, int]:
+    """Mehrfach angehaengte Namensteile zusammenfassen: 'Chris Santa ohne Brille Santa ohne Brille' -> 'Chris Santa ohne Brille'.
+    (Folge eines Fehlers bis v1.16.2: die Namenskorrektur hielt den Anfang eines mehrteiligen Namens fuer abgeschnitten.)"""
+    anzahl = 0
+    for n in figuren or []:
+        teile = (n or "").split(None, 1)
+        if len(teile) < 2:
+            continue
+        erstes, rest = teile
+        muster = re.compile(rf"\b{re.escape(erstes)}(?:\s+{re.escape(rest)}){{2,}}(?![\w'’-])", re.I)
+        prompt, k = muster.subn(n, prompt or "")
+        anzahl += k
+    return prompt, anzahl
+
+
+def _voller_name_ab(text: str, pos: int, namen: list[str]) -> bool:
+    """Steht an dieser Stelle ein vollstaendiger (auch mehrteiliger) Figurenname?"""
+    return any(re.match(rf"{re.escape(n)}(?![\w'’-])", text[pos:], re.I) for n in namen)
+
+
+def namen_stellen(prompt: str, figuren: list[str] | None) -> list[tuple[str, str]]:
+    """Abgeschnittene/verstuemmelte Figurennamen finden, z. B. 'MrMc' statt 'MrMcRap'. -> [(fund, richtiger_name)]"""
+    funde = []
+    namen = [n for n in (figuren or []) if n and len(n) >= 4]
+    sauber = re.sub(r"<d>.*?</d>", " ", prompt or "", flags=re.S)
+    for m in re.finditer(r"\b[A-Z][\w'’-]{2,}\b", sauber):
+        wort = m.group(0)
+        if any(wort.lower() == n.lower() for n in namen) or _voller_name_ab(sauber, m.start(), namen):
+            continue
+        for n in namen:
+            # echter Anfang des Namens (mind. 3 Zeichen, mind. 2 fehlen) oder Name ohne letzte Buchstaben
+            if len(wort) <= len(n) - 2 and n.lower().startswith(wort.lower()) and len(wort) >= 3 \
+                    and not any(wort.lower() == x.lower() for x in namen):
+                funde.append((wort, n))
+                break
+    return funde
+
+
+def namen_reparieren(prompt: str, figuren: list[str] | None) -> tuple[str, list[dict]]:
+    aenderungen = []
+    prompt, k = namen_entdoppeln(prompt, figuren)
+    if k:
+        aenderungen.append({"regel": "name", "alt": "doppelte Namensteile", "neu": f"{k}× zusammengefasst"})
+    for alt, neu in dict(namen_stellen(prompt, figuren)).items():
+        rest = neu[len(alt):] if neu.lower().startswith(alt.lower()) else ""
+        schutz_rest = rf"(?!{re.escape(rest)})" if rest.strip() else ""
+        prompt = re.sub(rf"\b{re.escape(alt)}\b(?![\w'’-]){schutz_rest}", neu, prompt)
+        aenderungen.append({"regel": "name", "alt": alt, "neu": neu})
+    return prompt, aenderungen
+
+
+def pruefen(prompt: str, dauer: float = 10.0, format_: str = "", figuren: list[str] | None = None,
+            steckbriefe: dict[str, str] | None = None, mikro_wahl: dict[str, str] | None = None,
+            kein_mikro: bool = False, nebenfiguren: dict[str, str] | None = None) -> list[dict]:
+    import steckbrief as sb
+    warnungen: list[dict] = []
+    gruppe = sb.gruppe_ohne_aussehen(prompt, nebenfiguren or {})
+    if gruppe:
+        warnungen.append({"regel": "nebenfigur", "stufe": "gelb", "fund": gruppe, "stellen": [gruppe], "korrigierbar": False,
+                          "text": f"„{gruppe}“ ohne festes Aussehen – H3 gibt solchen Personen gern das Outfit der Hauptfigur "
+                                  "(Doppelgänger). Besser die Gruppe beim Namen nennen (z. B. „Party Friends“) und unter "
+                                  "„Nebenfiguren“ ihr Aussehen festlegen."})
+    totale = sb.scharfe_totale(prompt, nebenfiguren or {})
+    if totale:
+        warnungen.append({"regel": "gruppe_scharf", "stufe": "gelb", "fund": totale[:60], "stellen": [totale[:60]],
+                          "korrigierbar": False,
+                          "text": "Totale mit einer Gruppe, die scharf zu sehen ist – kleine Gesichter im Hintergrund werden "
+                                  "bei H3 meist matschig, auch nach dem Hochskalieren. Besser „the guests stay softly out of "
+                                  "focus in the background“ ergänzen oder eine Halbtotale mit höchstens zwei scharfen Gästen."})
+    for k in sb.mikro_konflikte(prompt, mikro_wahl or {}, kein_mikro):
+        if k["art"] == "kein":
+            warnungen.append({"regel": "mikro", "stufe": "gelb", "fund": k["stelle"], "stellen": [k["stelle"]],
+                              "text": "Laut Einstellung „kein Mikro“ – der Prompt erwähnt trotzdem ein Mikrofon. H3 baut es "
+                                      "dann ein; die Stelle besser streichen."})
+        else:
+            warnungen.append({"regel": "mikro", "stufe": "gelb", "fund": k["stelle"], "stellen": [k["stelle"]],
+                              "text": "Laut Einstellung behält jede Figur ihr eigenes Mikro – hier wird es weitergegeben oder "
+                                      "abgelegt. Das führt leicht zu doppelten Mikros."})
+    geraet = sb.ausrichtung_fehlt(prompt)
+    if geraet:
+        warnungen.append({"regel": "ausrichtung", "stufe": "gelb", "fund": geraet, "stellen": [geraet],
+                          "text": f"„{geraet}“ ohne Ausrichtung – H3 stellt es dann evtl. verkehrt herum hin. Besser z. B. "
+                                  "„keys facing MrMcRap2, who stands behind it; the camera sees its back panel“."})
+    for k in sb.konflikte(prompt, steckbriefe or {}):
+        warnungen.append({"regel": "outfit", "stufe": "gelb", "fund": k["stelle"], "stellen": [k["stelle"]],
+                          "korrigierbar": False,
+                          "text": f"{k['name']} hat einen Steckbrief, der Prompt beschreibt aber zusätzlich Kleidung/Haare "
+                                  f"(„{k['stelle']}“). Widerspricht das dem Steckbrief, rendert H3 evtl. ein anderes Outfit – "
+                                  "die Stelle besser streichen."})
+    prompt = sb._alten_satz_weg(prompt)   # eingefuegten Steckbrief-Satz nicht mit den uebrigen Regeln pruefen
+    namen_funde = namen_stellen(prompt, figuren)
+    if namen_funde:
+        warnungen.append({"regel": "name", "stufe": "rot", "fund": namen_funde[0][0],
+                          "stellen": sorted({f for f, _ in namen_funde}),
+                          "text": "Figurenname abgeschnitten oder falsch geschrieben ("
+                                  + ", ".join(f"„{f}“ statt „{n}“" for f, n in namen_funde[:3])
+                                  + ") – Maestro kann die Figur dann nicht ihrem Referenzbild zuordnen."})
+    text = _ohne_dialog(prompt)
+    hochformat = format_ in ("9:16", "3:4", "4:5", "2:3")
+    # Format-Saetze des Assistenten selbst nicht anmeckern
+    text_pruef = re.sub(r"(Vertical 9:16 portrait frame|Upright vertical portrait shot|While talking, the characters look at each other"
+                        r"|Only the written dialogue lines are spoken|No dialogue: nobody speaks|each appear exactly once|appears exactly once)"
+                        r"[^.]*\.", " ", text)
+    for regel, stufe, nur_hoch, muster, erkl in REGELN:
+        if nur_hoch and not hochformat:
+            continue
+        treffer = [t.group(0) for t in re.finditer(muster, text_pruef, re.I)]
+        if treffer:
+            fund = treffer[0]
+            if "Unbenannte Person" in erkl and figuren and any(re.search(rf"\b{re.escape(f)}\b", text_pruef) for f in figuren) \
+                    and fund.lower().split()[-1] in ("guest", "guests", "people", "crowd"):
+                erkl = "Gäste/Menschen im Hintergrund erwähnt – sie können in den Vordergrund rutschen. Gewollt?"
+            warnungen.append({"regel": regel, "stufe": stufe, "text": erkl, "fund": fund, "stellen": sorted(set(treffer))})
+    # Lachen/Kichern in der Geraeuschkulisse (dort ohne Person -> H3 erfindet eine)
+    klang = text_pruef.split("Soundscape:", 1)[1] if "Soundscape:" in text_pruef else ""
+    treffer = [t.group(0) for t in re.finditer(r"\b(laugh\w*|giggl\w*|chuckl\w*|talking|cheer\w*|sing\w*)\b", klang, re.I)]
+    if treffer:
+        warnungen.append({"regel": "lachen", "stufe": "gelb", "fund": treffer[0], "stellen": sorted(set(treffer)),
+                          "text": "Lachen/Stimmen in der Geräuschkulisse – H3 erfindet dafür Gerede oder eine zusätzliche Person."})
+    # Fremde Zeitangaben ("At 7.0s") - Maestro bricht den Render damit ab
+    import planer as _pl
+    ohne_marken = _pl.EIGENE_MARKE.sub(" ", _ohne_dialog(prompt))
+    treffer = [t.group(0).strip(" ,") for t in _pl.FREMDE_ZEIT.finditer(ohne_marken)] + re.findall(r"\[Shot \d+\](?! At \d{2}:\d{2}\.\d{3},)(?=\s)", ohne_marken)
+    if treffer:
+        warnungen.append({"regel": "zeit", "stufe": "rot", "fund": treffer[0], "stellen": sorted(set(treffer)),
+                          "text": "Zeitangabe im Text (z. B. „At 7.0s“) – Maestro bricht den Render damit ab. Wird beim Prüfen automatisch entfernt."})
+    # Deutsch in der Bildbeschreibung
+    woerter = re.findall(r"[A-Za-zÄÖÜäöüß]+", text_pruef)
+    if len(woerter) >= 8 and len(DEUTSCH.findall(text_pruef)) / len(woerter) > 0.08:
+        deutsche = sorted({t.group(0) for t in re.finditer(r"\b\w*[äöüßÄÖÜ]\w*\b|\b(der|die|das|den|dem|des|und|ist|nicht|mit|sich|ihre?|seine?|wird|eine[mnrs]?|ein|auf|zu|im|sie|er|von|aus|bei)\b",
+                                                         text_pruef, re.I)})
+        warnungen.append({"regel": "deutsch", "stufe": "rot", "fund": " ".join(woerter[:6]) + " …", "stellen": deutsche[:40],
+                          "text": "Bildbeschreibung ist (teilweise) deutsch – H3 spricht dann Regieanweisungen mit. Bitte englisch."})
+    # Woertliche Rede ausserhalb von <d>
+    treffer = [t.group(0) for t in re.finditer(r"[\"„“»][^\"“”«]{6,}[\"“”«]", text_pruef)]
+    if treffer:
+        warnungen.append({"regel": "zitat", "stufe": "gelb", "fund": treffer[0][:60], "stellen": treffer,
+                          "text": "Text in Anführungszeichen außerhalb eines Dialogs – wird evtl. gesprochen oder als Schrift gezeigt."})
+    # Zu viel Dialog fuer die Cliplaenge
+    worte = sum(len(re.findall(r"[\w'’-]+", d)) for d in re.findall(r"<d>\s*(?:\[[^\]]*\])?(.*?)</d>", prompt or "", re.S))
+    if worte and worte / SPRECHTEMPO > dauer * 0.85:
+        warnungen.append({"regel": "dialog_lang", "stufe": "rot", "fund": f"{worte} Wörter", "stellen": re.findall(r"<d>.*?</d>", prompt or "", re.S),
+                          "text": f"Zu viel Dialog: {worte} Wörter brauchen ca. {worte / SPRECHTEMPO:.0f} s, der Clip hat {dauer:.0f} s."})
+    # Zu viele Shots / Handlungen
+    shots = len(re.findall(r"\[Shot \d+\]", prompt or ""))
+    if shots > max(1, round(dauer / 3)):
+        warnungen.append({"regel": "shots", "stufe": "gelb", "fund": f"{shots} Shots", "stellen": sorted(set(re.findall(r"\[Shot \d+\]", prompt or ""))),
+                          "text": f"{shots} Shots in {dauer:.0f} s – wirkt gehetzt, Handlungen gehen verloren (Faustregel: ein Shot pro 3–4 s)."})
+    saetze = [s for s in re.split(r"(?<=[.!?])\s+", re.sub(r"Final state:[^\[]*", " ", text_pruef)) if len(s.split()) > 3]
+    if len(saetze) > dauer * 1.2 + 4:
+        warnungen.append({"regel": "saetze", "stufe": "gelb", "fund": f"{len(saetze)} Sätze",
+                          "text": "Sehr viele Handlungen für die Cliplänge – H3 setzt dann nur einen Teil um."})
+    # Widerspruechliches Endbild: Gegenstand gleichzeitig in der Hand und abgelegt
+    # gleicher Gegenstand gleichzeitig gehalten und abgelegt (Final-state-Saetze ausgenommen)
+    ohne_final = re.sub(r"Final state:[^\[]*", " ", text_pruef)
+    halten = re.search(r"\b(holds?|holding)\b[^.]{0,60}?\b(candy canes?|glass|bottle|phone|smartphone|cup|mug|book|gift|remote)\b", ohne_final, re.I)
+    liegen = None
+    if halten:
+        ding = halten.group(2).rstrip("s")
+        liegen = re.search(rf"\b{re.escape(ding)}s?\b[^.]{{0,40}}\b(lies?|lying|rest(s|ing)?|sits?) (on|as|in)\b[^.]*", ohne_final, re.I)
+    if halten and liegen:
+        warnungen.append({"regel": "widerspruch", "stufe": "gelb", "fund": "hält … / liegt …", "stellen": [halten.group(0), liegen.group(0)],
+                          "text": "Möglicher Widerspruch: ein Gegenstand wird gehalten und liegt gleichzeitig ab. Ein klares Endbild wählen."})
+    for w in warnungen:
+        w["korrigierbar"] = w.get("regel") in AUTO
+    return warnungen
+
+
+# ------------------------------------------------------------ Automatische Korrektur (seit 1.5.0)
+AUTO = {"name", "zeit", "nebeneinander", "stimmen", "lachen", "lippen", "schrift", "kamera", "zitat", "deutsch"}
+ERSETZEN_NEBEN = [
+    (r"\bnext to (him|her)\b", r"facing \1 at a slight angle, one step closer to the camera"),
+    (r"\b(next to each other|side by side|beside each other|shoulder to shoulder|next to them)\b",
+     "facing each other at different depths, one nearer the camera (over-the-shoulder framing)"),
+    (r"\b(lined up|in a (row|line))\b", "one behind the other in depth"),
+    (r"\brow of\b", "group of"),
+    (r"\bwide (establishing )?shot\b", "medium shot"),
+    (r"\bpanoram\w*( view| shot)?\b", "upright medium view"),
+    (r"\btracks? (sideways|laterally)\b", "slowly pushes in"),
+    (r"\b(lateral(ly)? (tracking|movement|pan|dolly)|lateral\w*)\b", "slow push-in"),
+    (r"\bpans? (across|along)\b", "slowly pushes in toward"),
+]
+ERSETZEN_KAMERA = [
+    (r"\bcamera (rolls?|tilts? (sideways|to the side)|rotates?|spins?|flips?|turns? (upside|sideways)\w*)( (slowly|quickly|gently|180|90)( degrees)?)*", "camera stays level"),
+    (r"\bdutch angle\b", "level eye-level angle"),
+    (r"\b(upside[- ]down|360(-degree)?)\b", "steady"),
+    (r"\brotat\w* (the )?(frame|image|view)\b", "keeps the frame level"),
+    (r"\bzooms? in on (her|his|the) hands?\b", "gently pushes in on the characters"),
+]
+
+
+def _teile(prompt: str):
+    """Prompt in Kopf (Shots), Geraeuschkulisse und Rest trennen; Dialoge werden geschuetzt."""
+    dialoge = []
+
+    def merken(m):
+        dialoge.append(m.group(0))
+        return f"\u27e6D{len(dialoge) - 1}\u27e7"
+    return re.sub(r"<d>.*?</d>", merken, prompt or "", flags=re.S), dialoge
+
+
+def _zurueck(text: str, dialoge: list) -> str:
+    return re.sub("\u27e6D(\\d+)\u27e7", lambda m: dialoge[int(m.group(1))], text)
+
+
+def _satz_entfernen(text: str, muster: str) -> tuple[str, list]:
+    """Den Satzteil (bis Komma/Punkt) mit dem Treffer entfernen."""
+    weg = []
+
+    def raus(m):
+        weg.append(m.group(0).strip(" ,."))
+        return m.group(1) if m.group(1) else ""
+    neu = re.sub(r"([.,;:]|^)[^.,;:\u27e6]*?(" + muster + r")[^.,;:\u27e6]*(?=[.,;])", raus, text, flags=re.I | re.M)
+    return neu, weg
+
+
+def _aufraeumen(t: str) -> str:
+    t = re.sub(r"\s+([,.;])", r"\1", t)
+    t = re.sub(r"([,;])\s*([.,;])", r"\2", t)
+    t = re.sub(r"\.\s*\.", ".", t)
+    t = re.sub(r":\s*\.", ":", t)
+    t = re.sub(r"Soundscape:\s*(?=[A-Z][a-z]+ |$)", "", t) if re.search(r"Soundscape:\s*\.", t) else t
+    return re.sub(r"\s{2,}", " ", t).strip()
+
+
+def korrigieren(prompt: str, regeln: list[str] | None = None, uebersetzer=None, figuren: list[str] | None = None) -> dict:
+    """Automatisch behebbare Stellen aendern. Rueckgabe {prompt, aenderungen:[{regel, alt, neu}], offen:[text]}."""
+    regeln = set(regeln or AUTO)
+    aenderungen = []
+    if "name" in regeln and figuren:
+        prompt, aen = namen_reparieren(prompt, figuren)
+        aenderungen += aen
+    text, dialoge = _teile(prompt)
+
+    def ersetzen(liste, regel):
+        nonlocal text
+        for muster, neu in liste:
+            for m in list(re.finditer(muster, text, re.I)):
+                aenderungen.append({"regel": regel, "alt": m.group(0), "neu": m.expand(neu) if "\\" in neu else neu})
+            text = re.sub(muster, neu, text, flags=re.I)
+
+    if "zeit" in regeln:
+        import planer as _pl
+        vorher = _zurueck(text, dialoge)
+        nachher = _pl.prompt_zeiten_saeubern(vorher)
+        if nachher != vorher:
+            for t in _pl.FREMDE_ZEIT.finditer(_pl.EIGENE_MARKE.sub(" ", re.sub(r"<d>.*?</d>", " ", vorher, flags=re.S))):
+                aenderungen.append({"regel": "zeit", "alt": t.group(0).strip(" ,"), "neu": ""})
+            text, dialoge = _teile(nachher)
+    if "nebeneinander" in regeln:
+        ersetzen(ERSETZEN_NEBEN, "nebeneinander")
+    if "kamera" in regeln:
+        ersetzen(ERSETZEN_KAMERA, "kamera")
+    if "lachen" in regeln and "Soundscape:" in text:
+        kopf, klang = text.split("Soundscape:", 1)
+        ende = re.search(r"(?<=\.)\s+(?=[A-Z])", klang)
+        rest = klang[ende.start():] if ende else ""
+        klang = klang[:ende.start()] if ende else klang
+        teile = [t for t in re.split(r",\s*|\s+and\s+", klang.strip().rstrip("."))]
+        bleib = [t for t in teile if not re.search(r"\b(laugh\w*|giggl\w*|chuckl\w*|talking|cheer\w*|sing\w*|voices?|chatter\w*|murmur\w*)\b", t, re.I)]
+        for t in teile:
+            if t not in bleib:
+                aenderungen.append({"regel": "lachen", "alt": t.strip(), "neu": ""})
+        klang = (", ".join(x.strip() for x in bleib if x.strip()) + ".") if bleib else ""
+        text = kopf + (("Soundscape: " + klang) if klang else "") + rest
+    for regel, muster in (("stimmen", r"murmur\w*|chatter\w*|voices|crowd noise|background conversation\w*|whisper\w*"),
+                          ("lippen", r"lips? (?:form|move|part)\w*|mouths? (?:form|move)\w*|mouths? the words|silently says"),
+                          ("schrift", r"text (?:appears|reads|says)|sign (?:reads|says)|caption|subtitle|lettering|title appears|written on|words? appears?|logo")):
+        if regel in regeln:
+            text, weg = _satz_entfernen(text, muster)
+            aenderungen += [{"regel": regel, "alt": w, "neu": ""} for w in weg]
+    if "zitat" in regeln:
+        for m in list(re.finditer(r"[\"„“»][^\"“”«]{6,}[\"“”«]", text)):
+            aenderungen.append({"regel": "zitat", "alt": m.group(0), "neu": ""})
+        text = re.sub(r",?\s*(?:says|asks|whispers|replies)?,?\s*[\"„“»][^\"“”«]{6,}[\"“”«]", "", text)
+    offen = []
+    if "deutsch" in regeln and uebersetzer:
+        roh = _zurueck(text, dialoge)
+        if any(w.get("regel") == "deutsch" for w in pruefen(roh)):
+            try:
+                neu = uebersetzer(text)
+                if neu and neu.count("\u27e6") == text.count("\u27e6"):
+                    aenderungen.append({"regel": "deutsch", "alt": "Beschreibung (deutsch)", "neu": "ins Englische übersetzt"})
+                    text = neu
+                else:
+                    offen.append("Übersetzung fehlgeschlagen – bitte die Beschreibung auf Englisch umschreiben.")
+            except Exception as e:  # Ollama nicht erreichbar o. ae.
+                offen.append(f"Übersetzung nicht möglich ({e}). Bitte die Beschreibung auf Englisch umschreiben.")
+    elif "deutsch" in regeln and not uebersetzer and any(w.get("regel") == "deutsch" for w in pruefen(_zurueck(text, dialoge))):
+        offen.append("Deutsche Beschreibung: zum Übersetzen wird Ollama gebraucht – oder selbst auf Englisch umschreiben.")
+    neu = _aufraeumen(_zurueck(text, dialoge))
+    return {"prompt": neu, "aenderungen": aenderungen, "offen": offen}

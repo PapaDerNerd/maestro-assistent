@@ -1,0 +1,133 @@
+"""Gemeinsamer Zustand: Version, Pfade, Einstellungen, Verbindungen zu Maestro/Ollama, Hintergrund-Aufgabe, aktuelles Projekt.
+
+Teil des Maestro Assistenten (aus app.py ausgelagert in v1.9.0)."""
+from __future__ import annotations
+
+import protokoll
+
+import json
+import threading
+import time
+import traceback
+from mcp_client import MCPClient, MaestroFehler
+from ollama_client import Ollama, OllamaFehler
+from pathlib import Path
+VERSION = "1.19.2"
+BASIS = Path(__file__).resolve().parent
+STATIC = BASIS / "static"
+CONFIG_DATEI = BASIS / "config.json"
+LOGS = BASIS / "logs"
+LOGS.mkdir(exist_ok=True)
+
+def _maestro_suchen() -> str:
+    """Maestro-App-Ordner einer Pinokio-Installation suchen (Standard: <Laufwerk>:\\pinokio\\api\\Maestro.git\\app).
+    Wird nur gebraucht, solange in config.json noch nichts steht; aenderbar unter Einstellungen."""
+    kandidaten = [Path.home() / "pinokio" / "api" / "Maestro.git" / "app"]
+    for lw in "CDEFGH":
+        for wurzel in ("pinokio", "Pinokio", "Programme", "Programs"):
+            kandidaten.append(Path(f"{lw}:\\") / wurzel / "api" / "Maestro.git" / "app")
+    for k in kandidaten:
+        try:
+            if (k / "maestro_mcp.py").is_file():
+                return str(k)
+        except OSError:
+            pass
+    return r"C:\pinokio\api\Maestro.git\app"
+
+
+STANDARD_CONFIG = {
+    "maestro_app_ordner": _maestro_suchen(),
+    "client_id": "",
+    "ollama_url": "http://127.0.0.1:11434",
+    "ollama_modell": "qwen3:8b",
+    "ollama_bildmodell": "qwen3-vl:8b-instruct",
+    "medien_ordner": str(Path.home() / "Music"),
+    "port": 8765,
+    "ausgabe_ordner": "",
+    "whisper_aktiv": True,
+    "whisper_modell": "medium",
+    "whisper_geraet": "auto",
+    "whisper_sprache": "auto",
+    "konzept_pruefen": True,
+    "vram_gb": 8,
+    "ram_gb": 32,
+    "ffmpeg_pfad": "",
+}
+
+
+def config_laden() -> dict:
+    cfg = dict(STANDARD_CONFIG)
+    try:
+        cfg.update(json.loads(CONFIG_DATEI.read_text(encoding="utf-8")))
+    except (OSError, json.JSONDecodeError):
+        pass
+    return cfg
+
+
+CONFIG = config_laden()
+_mcp: MCPClient | None = None
+_mcp_lock = threading.Lock()
+
+
+def mcp() -> MCPClient:
+    global _mcp
+    with _mcp_lock:
+        if _mcp is None or _mcp.client_id != CONFIG["client_id"] or str(_mcp.app_ordner) != CONFIG["maestro_app_ordner"]:
+            if _mcp:
+                _mcp.stoppen()
+            _mcp = MCPClient(CONFIG["maestro_app_ordner"], CONFIG["client_id"], LOGS / "mcp.log")
+        return _mcp
+
+
+def mcp_stoppen() -> None:
+    if _mcp:
+        _mcp.stoppen()
+
+
+def ollama() -> Ollama:
+    return Ollama(CONFIG["ollama_url"], CONFIG["ollama_modell"])
+
+
+def ollama_bild() -> Ollama:
+    """Ollama mit dem Bildmodell (kann Bilder sehen, z. B. qwen3-vl:8b-instruct)."""
+    return Ollama(CONFIG["ollama_url"], CONFIG.get("ollama_bildmodell") or "qwen3-vl:8b-instruct")
+
+
+# ------------------------------------------------------------ Hintergrund-Aufgabe
+AUFGABE = {"laeuft": False, "art": "", "log": [], "fehler": "", "fertig": False}
+AKTUELL: dict = {}  # aktuelles Projekt
+
+
+def melden(text: str) -> None:
+    AUFGABE["log"].append(time.strftime("%H:%M:%S ") + text)
+    protokoll.eintragen(AKTUELL, "info", text)
+
+
+def im_hintergrund(art: str, funktion, *args) -> bool:
+    if AUFGABE["laeuft"]:
+        return False
+    AUFGABE.update(laeuft=True, art=art, log=[], fehler="", fertig=False)
+
+    def lauf():
+        try:
+            funktion(*args)
+            AUFGABE["fertig"] = True
+        except (MaestroFehler, OllamaFehler, ValueError) as e:
+            AUFGABE["fehler"] = str(e)
+            protokoll.eintragen(AKTUELL, "fehler", f"{art}: {e}")
+        except Exception as e:  # unerwartet -> ins Log
+            AUFGABE["fehler"] = f"Unerwarteter Fehler: {e}"
+            protokoll.eintragen(AKTUELL, "fehler", f"{art}: unerwarteter Fehler {e}", details=traceback.format_exc()[-3000:])
+            with open(LOGS / "fehler.log", "a", encoding="utf-8") as f:
+                f.write(traceback.format_exc() + "\n")
+        finally:
+            AUFGABE["laeuft"] = False
+
+    threading.Thread(target=lauf, daemon=True).start()
+    return True
+
+
+
+
+def oeffentliches_projekt() -> dict:
+    return {k: v for k, v in AKTUELL.items() if not k.startswith("_") and k not in ("vorbereitet", "fenster", "plan")}

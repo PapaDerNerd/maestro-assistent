@@ -1,0 +1,152 @@
+"""HTTP-Routen: Einstellungen, Verbindung, Status, Auslastung.
+
+Teil des Maestro Assistenten (aus app.py ausgelagert in v1.9.0)."""
+from __future__ import annotations
+
+import aktualisieren
+import protokoll
+
+import aufloesung
+import einblendung
+import json
+import os
+import planer
+import subprocess
+from pathlib import Path
+from render import dateien_auflisten, job_status, verbinden
+from umgebung import gpu_dateien_vorhanden, whisper_python, whisper_quelle, whisper_vorhanden
+from urllib.parse import parse_qs
+from zustand import AKTUELL, AUFGABE, BASIS, CONFIG, CONFIG_DATEI, STANDARD_CONFIG, VERSION, mcp, oeffentliches_projekt
+
+
+NICHT = object()   # "Route gehoert nicht zu diesem Modul"
+
+STATUS_DE = {"neu": "Plan wird erstellt", "claude_wartet": "wartet auf KI-Antwort", "konzept_wartet": "Konzept prüfen",
+             "abgelehnt": "Plan abgelehnt", "wartet_auf_ok": "wartet auf Freigabe", "rendert": "rendert",
+             "fertig": "fertig gerendert", "fehler": "Fehler beim Rendern"}
+
+
+def projekt_stand() -> dict:
+    """Kurzer Stand fuer Kopfzeile und Schrittanzeige (fragt Maestro nicht)."""
+    p = AKTUELL
+    status = str(p.get("status") or "")
+    return {"name": p.get("name") or "", "status": status, "status_de": STATUS_DE.get(status, ""),
+            "clips": len(p.get("prompts") or p.get("fenster") or []), "verwaist": bool(p.get("verwaist")),
+            "schnitte": len(p.get("schnitte") or []), "exporte": len(p.get("exporte") or []),
+            "rejoins": len(p.get("maestro_rejoins") or [])}
+
+
+def get(h, url):
+    if url.path == "/api/sicherungen":
+        return h._json({"version": VERSION, "sicherungen": aktualisieren.sicherungen(),
+                        "ordner": str(aktualisieren.SICHERUNGEN)})
+    if url.path == "/api/vorschau":
+        pfad = Path(parse_qs(url.query).get("pfad", [""])[0])
+        wurzel = Path(CONFIG["medien_ordner"]).resolve()
+        if wurzel in pfad.resolve().parents and pfad.suffix.lower() in planer.BILD_ENDUNGEN:
+            return h._datei(pfad)
+        if wurzel in pfad.resolve().parents and pfad.suffix.lower() in planer.AUDIO_ENDUNGEN:
+            return h._medien(pfad, False)
+        return h.send_error(403)
+    if url.path == "/api/config":
+        return h._json({**CONFIG, "version": VERSION, "whisper_installiert": whisper_vorhanden(),
+                           "whisper_quelle": whisper_quelle(), "gpu_dateien": gpu_dateien_vorhanden(),
+                           "ffmpeg": einblendung.ffmpeg_finden(CONFIG) or ""})
+    if url.path == "/api/dateien":
+        return h._json(dateien_auflisten())
+    if url.path == "/api/aufgabe":
+        return h._json({**AUFGABE, "projekt": oeffentliches_projekt()})
+    if url.path == "/api/job":
+        return h._json(job_status())
+    if url.path == "/api/stand":
+        return h._json(projekt_stand())
+    if url.path == "/api/benchmark":
+        import benchmark
+        return h._json(benchmark.stand())
+    if url.path == "/api/aufloesungen":
+        q = parse_qs(url.query)
+        return h._json(aufloesung.liste(q.get("format", [""])[0], q.get("modell", [""])[0],
+                                           float(CONFIG["vram_gb"]), float(CONFIG["ram_gb"])))
+    if url.path == "/api/auslastung":
+        st = mcp().aufruf("get_status", timeout=15)
+        st = st if isinstance(st, dict) else {}
+        return h._json({"cpu": st.get("cpu") or {}, "ram": st.get("ram") or {},
+                           "gpu": st.get("gpu") or {}, "modell": st.get("model") or {}})
+    return NICHT
+
+
+def post(h, url, body):
+    if url.path in ("/api/benchmark/pruefen", "/api/benchmark/starten"):
+        import benchmark
+        from zustand import im_hintergrund
+        if url.path.endswith("pruefen"):
+            ok = im_hintergrund("benchmark_pruefen", benchmark.pruefen, str(body.get("bild") or ""))
+        else:
+            if body.get("bestaetigt") is not True:
+                return h._json({"fehler": "Benchmark nur nach ausdrücklicher Freigabe."}, 400)
+            if list(body.get("prepared_ids") or []) != benchmark.BENCH.get("prepared_ids"):
+                return h._json({"fehler": "Der Benchmark wurde inzwischen neu vorbereitet. Bitte die Tabelle ansehen und erneut bestätigen."}, 409)
+            ok = im_hintergrund("benchmark", benchmark.starten, list(body.get("prepared_ids")))
+        return h._json({"ok": ok} if ok else {"fehler": "Es läuft schon eine Aufgabe."}, 200 if ok else 409)
+    if url.path == "/api/bild_loeschen":
+        import galerie
+        try:
+            erg = galerie.bild_loeschen(CONFIG, body.get("pfad", ""))
+        except FileNotFoundError as e:
+            return h._json({"fehler": str(e)}, 404)
+        except PermissionError as e:
+            return h._json({"fehler": str(e)}, 403)
+        except OSError as e:
+            return h._json({"fehler": f"Löschen nicht möglich (Datei evtl. geöffnet): {e}"}, 500)
+        protokoll.eintragen(AKTUELL, "info",
+                            f"Referenzbild gelöscht: {erg['name']} → {erg['wohin']}")
+        return h._json(erg)
+    if url.path == "/api/update":
+        laenge = int(h.headers.get("Content-Length") or 0)
+        if not laenge:
+            return h._json({"fehler": "Keine Datei empfangen."}, 400)
+        if laenge > aktualisieren.MAX_GROESSE:
+            return h._json({"fehler": "Die Datei ist zu groß für ein Update."}, 400)
+        roh = h.rfile.read(laenge)
+        if AUFGABE.get("laeuft"):
+            return h._json({"fehler": "Gerade läuft eine Aufgabe – Update bitte danach einspielen."}, 409)
+        try:
+            erg = aktualisieren.einspielen(roh, VERSION)
+        except aktualisieren.UpdateFehler as e:
+            return h._json({"fehler": str(e)}, 400)
+        protokoll.eintragen(AKTUELL, "info", f"Update eingespielt: {erg['alt']} → {erg['neu']} (Sicherung {erg['sicherung']})")
+        h._json(erg)
+        aktualisieren.neu_starten()
+        return True
+    if url.path == "/api/selbsttest":
+        return h._json(aktualisieren.selbsttest())
+    if url.path == "/api/config":
+        for k in STANDARD_CONFIG:
+            if k in body:
+                if k in ("port", "vram_gb", "ram_gb"):
+                    CONFIG[k] = int(float(body[k]))
+                elif k in ("whisper_aktiv", "konzept_pruefen"):
+                    CONFIG[k] = bool(body[k])
+                else:
+                    CONFIG[k] = str(body[k]).strip()
+        CONFIG_DATEI.write_text(json.dumps(CONFIG, ensure_ascii=False, indent=2), encoding="utf-8")
+        return h._json({"ok": True})
+    if url.path == "/api/verbinden":
+        return h._json(verbinden())
+    if url.path == "/api/whisper_test":
+        if not whisper_vorhanden():
+            return h._json({"ok": False, "fehler": "faster-whisper ist nicht installiert."})
+        flags = 0x08000000 if os.name == "nt" else 0
+        try:
+            lauf = subprocess.run([whisper_python(), str(BASIS / "whisper_ausrichten.py"), "--test",
+                                   CONFIG["maestro_app_ordner"]], capture_output=True, timeout=600,
+                                  creationflags=flags, cwd=str(BASIS))
+        except subprocess.TimeoutExpired:
+            return h._json({"ok": False, "fehler": "Zeitueberschreitung beim Test."})
+        for zeile in reversed(lauf.stdout.decode("utf-8", "replace").splitlines()):
+            try:
+                return h._json(json.loads(zeile))
+            except json.JSONDecodeError:
+                continue
+        return h._json({"ok": False, "fehler": lauf.stderr.decode("utf-8", "replace")[-300:]})
+    return NICHT

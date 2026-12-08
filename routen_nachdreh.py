@@ -1,0 +1,197 @@
+"""HTTP-Routen: Clips nachdrehen und Video neu schneiden.
+
+Teil des Maestro Assistenten (aus app.py ausgelagert in v1.9.0)."""
+from __future__ import annotations
+
+import steckbrief
+
+import protokoll
+
+import claude_bruecke
+import deutsch
+import nachdreh
+import planer
+import time
+from pathlib import Path
+from mcp_client import MaestroFehler
+import nachbearbeitung
+import zeiten
+from nachbearbeitung import _verlauf_setzen, maestro_rejoin, video_exportieren, video_neu_schneiden
+from zustand import AKTUELL, im_hintergrund, mcp, ollama
+
+
+NICHT = object()   # "Route gehoert nicht zu diesem Modul"
+
+
+def get(h, url):
+    if url.path == "/api/export/info":
+        import export
+        import galerie
+        from zustand import CONFIG
+        ordner = galerie.ordner(CONFIG)
+        exporte = [e for e in (AKTUELL.get("exporte") or []) if (ordner / str(e.get("video"))).is_file()]
+        return h._json({"quellen": export.quellen(AKTUELL, ordner), "wahl": AKTUELL.get("export_wahl") or {},
+                        "exporte": exporte[-5:][::-1], "formate": export.FORMATE, "shorts_modi": export.SHORTS_MODI,
+                        "hochskalieren": export.HOCHSKALIEREN})
+    if url.path == "/api/nachdreh/status":
+        return h._json(nachbearbeitung.nachdreh_stand())
+    return NICHT
+
+
+def post(h, url, body):
+    if url.path == "/api/nachdreh/pruefen":
+        if not AKTUELL.get("job_id"):
+            return h._json({"fehler": "Dieses Projekt wurde noch nicht gerendert."}, 400)
+        if (AKTUELL.get("nachdreh") or {}).get("status") == "rendert" or AKTUELL.get("_reihe"):
+            return h._json({"fehler": "Es laeuft schon ein Nachdreh."}, 409)
+        if AKTUELL.get("verwaist"):
+            return h._json({"fehler": "Dieses Projekt stammt aus einer früheren Maestro-Verbindung. Maestro erlaubt der "
+                                      "neuen Verbindung keinen Nachdreh im alten Auftrag. Fertige Fassungen kannst du in "
+                                      "der Zeitleiste übernehmen; neue Fassungen gehen nur mit einem neuen Render."}, 409)
+        ci = int(body.get("clip_index", 0))
+        eigene = AKTUELL.get("prompts") or []
+        eigener = (eigene[ci] or {}).get("video_prompt", "") if 0 <= ci < len(eigene) and isinstance(eigene[ci], dict) else ""
+        budget = nachdreh.budget_stand(AKTUELL, ci)
+        if budget["clip_benutzt"] >= budget["clip_max"]:
+            return h._json({"fehler": f"Clip {ci + 1} wurde schon {budget['clip_benutzt']}× nachgedreht – mehr erlaubt "
+                                         "Maestros Nachdreh-Budget pro Clip nicht. Alternative: Clip im Projekt ändern und "
+                                         "neu rendern lassen."}, 409)
+        if budget["gesamt_benutzt"] >= budget["gesamt_max"]:
+            return h._json({"fehler": f"Das Nachdreh-Budget dieses Projekts ist aufgebraucht ({budget['gesamt_max']} Nachdrehs)."}, 409)
+        vorher = nachdreh.letzte_fassung(AKTUELL, ci)
+        if vorher and vorher.get("prompt"):
+            eigener = vorher["prompt"]     # beim erneuten Nachdreh mit dem zuletzt benutzten Prompt weiterarbeiten
+        pruefung = nachdreh.pruefen(mcp(), AKTUELL["job_id"], ci, eigener,
+                                    vorher["dateien"][-1] if vorher else "")
+        AKTUELL["_nachdreh_pruefung"] = pruefung
+        return h._json({**pruefung, "kategorien": nachdreh.KATEGORIEN, "budget": budget,
+                           "vorher_problem": (vorher or {}).get("problem", ""),
+                           "neueste_fassung": bool(vorher),
+                           "dauer": zeiten.text("nachdreh", nachbearbeitung.clip_dauer(AKTUELL, ci)),
+                           "ohne_refiner": bool(AKTUELL.get("self_refiner")),
+                           "gruppe": steckbrief.gruppe_im_prompt(pruefung.get("prompt", ""), steckbrief.nebenfiguren(AKTUELL))})
+    if url.path == "/api/nachdreh/reihe_pruefen":
+        try:
+            return h._json(nachbearbeitung.reihe_pruefen(body.get("clips") or []))
+        except ValueError as e:
+            return h._json({"fehler": str(e)}, 400)
+    if url.path == "/api/nachdreh/reihe":
+        if body.get("bestaetigt") is not True:
+            return h._json({"fehler": "Nachdreh nur nach ausdruecklicher Freigabe."}, 400)
+        if not AKTUELL.get("job_id") or AKTUELL.get("verwaist"):
+            return h._json({"fehler": "Nachdrehen geht nur bei einem Projekt dieser Maestro-Verbindung."}, 409)
+        if (AKTUELL.get("nachdreh") or {}).get("status") == "rendert":
+            return h._json({"fehler": "Es laeuft schon ein Nachdreh."}, 409)
+        problem = " ".join(str(body.get("problem") or "").split())
+        if len(problem) < 12:
+            return h._json({"fehler": "Bitte kurz beschreiben, was an den Clips nicht stimmt (mindestens 12 Zeichen)."}, 400)
+        ok = im_hintergrund("nachdreh_reihe", nachbearbeitung.nachdreh_reihe, list(body.get("clips") or []),
+                            body.get("kategorie") or "other", problem, bool(body.get("uebernehmen", True)),
+                            str(body.get("uebergang") or ""), float(body.get("blende") or 0.3))
+        return h._json({"ok": ok} if ok else {"fehler": "Es laeuft schon eine Aufgabe."}, 200 if ok else 409)
+    if url.path == "/api/nachdreh/verwerfen":
+        nd = AKTUELL.get("nachdreh") or {}
+        if nd.get("status") not in ("fertig", "fehler"):
+            return h._json({"fehler": "Es gibt keinen fertigen Nachdreh zum Verwerfen."}, 400)
+        nd["status"] = "verworfen"
+        protokoll.eintragen(AKTUELL, "nachdreh", f"Nachdreh Clip {nd.get('clip_index', 0) + 1} verworfen")
+        _verlauf_setzen(nd, "verworfen")
+        planer.projekt_speichern(AKTUELL)
+        return h._json({"ok": True})
+    if url.path == "/api/nachdreh/prompt":
+        pr = AKTUELL.get("_nachdreh_pruefung")
+        if not pr:
+            return h._json({"fehler": "Bitte zuerst den Clip pruefen lassen."}, 400)
+        if not ollama().erreichbar():
+            return h._json({"fehler": "Ollama laeuft nicht."}, 500)
+        return h._json(nachdreh.prompt_ueberarbeiten(ollama(), body.get("prompt") or pr["prompt"],
+                                                        body.get("problem", ""), AKTUELL.get("format", ""),
+                                                        nachdreh.figuren_info(AKTUELL), planer.namen(AKTUELL)))
+    if url.path == "/api/nachdreh/starten":
+        pr = AKTUELL.get("_nachdreh_pruefung")
+        if body.get("bestaetigt") is not True:
+            return h._json({"fehler": "Nachdreh nur nach ausdruecklicher Freigabe."}, 400)
+        if not pr:
+            return h._json({"fehler": "Bitte zuerst den Clip pruefen lassen."}, 400)
+        if AKTUELL.get("_reihe"):
+            return h._json({"fehler": "Es laeuft gerade eine Nachdreh-Reihe."}, 409)
+        erg = nachbearbeitung.nachdreh_beginnen(pr, body.get("kategorie", "other"), body.get("problem", ""),
+                                                body.get("prompt", ""))
+        return h._json({"ok": True, **erg})
+    if url.path == "/api/nachdreh/uebernehmen":
+        nd = AKTUELL.get("nachdreh") or {}
+        if nd.get("status") not in ("fertig", "uebernommen"):
+            return h._json({"fehler": "Kein fertiger Nachdreh vorhanden."}, 400)
+        nd["status"] = "uebernommen"
+        protokoll.eintragen(AKTUELL, "nachdreh", f"Nachdreh Clip {nd.get('clip_index', 0) + 1} übernommen")
+        _verlauf_setzen(nd, "uebernommen")
+        planer.projekt_speichern(AKTUELL)
+        ok = im_hintergrund("schnitt", video_neu_schneiden, str(body.get("uebergang") or ""),
+                            float(body.get("blende") or 0.3))
+        return h._json({"ok": ok} if ok else {"fehler": "Es laeuft schon eine Aufgabe."}, 200 if ok else 409)
+    if url.path == "/api/nachdreh/ki_auftrag":
+        pr = AKTUELL.get("_nachdreh_pruefung")
+        if not pr:
+            return h._json({"fehler": "Bitte zuerst den Clip prüfen lassen."}, 400)
+        ziel = body.get("ziel") if body.get("ziel") in claude_bruecke.ZIELE else "claude"
+        auftrag = nachdreh.ki_auftrag(body.get("prompt") or pr["prompt"], body.get("problem", ""),
+                                      AKTUELL.get("format", ""), nachdreh.figuren_info(AKTUELL), ziel)
+        return h._json({"auftrag": auftrag, **claude_bruecke.ZIELE[ziel]})
+    if url.path == "/api/nachdreh/ki_antwort":
+        try:
+            return h._json(nachdreh.ki_antwort_lesen(body.get("text", ""), body.get("prompt", ""),
+                                                        AKTUELL.get("format", ""), planer.namen(AKTUELL)))
+        except ValueError as e:
+            return h._json({"fehler": str(e)}, 400)
+    if url.path == "/api/neu_schneiden":
+        ok = im_hintergrund("schnitt", video_neu_schneiden, str(body.get("uebergang") or ""),
+                            float(body.get("blende") or 0.3))
+        return h._json({"ok": ok} if ok else {"fehler": "Es laeuft schon eine Aufgabe."}, 200 if ok else 409)
+    if url.path == "/api/nachdreh/fassung":
+        # Fertige Nachdreh-Fassung fuers Video waehlen (oder zurueck zum Original) – ohne Maestro
+        verlauf = AKTUELL.get("nachdreh_verlauf") or []
+        aktion = body.get("aktion")
+        if aktion == "uebernehmen":
+            try:
+                ci = nachbearbeitung.fassung_waehlen(str(body.get("job_id") or ""))
+            except MaestroFehler as e:
+                return h._json({"fehler": str(e)}, 404)
+            text = ""
+        elif aktion == "original":
+            ci = int(body.get("clip_index", -1))
+            for v in verlauf:
+                if int(v.get("clip_index", -1)) == ci and v.get("status") == "uebernommen":
+                    v["status"] = "fertig"
+            text = f"Clip {ci + 1}: wieder die Original-Fassung im Video"
+        else:
+            return h._json({"fehler": "Unbekannte Aktion."}, 400)
+        if text:
+            protokoll.eintragen(AKTUELL, "nachdreh", text)
+        planer.projekt_speichern(AKTUELL)
+        import render
+        return h._json({"ok": True, "fassungen": render.fassungen(AKTUELL)})
+    if url.path == "/api/maestro_rejoin":
+        ok = im_hintergrund("schnitt", maestro_rejoin)
+        return h._json({"ok": ok} if ok else {"fehler": "Es laeuft schon eine Aufgabe."}, 200 if ok else 409)
+    if url.path == "/api/export/schaetzung":
+        # Dauer des Hochskalierens fuer das gewaehlte Video (gelernt bzw. Erfahrungswert)
+        import einblendung
+        import export
+        import galerie
+        from zustand import CONFIG
+        methode = body.get("hochskalieren") or "aus"
+        if methode == "aus":
+            return h._json({"text": "", "abschnitte": 0})
+        ffmpeg = einblendung.ffmpeg_finden(CONFIG)
+        datei = galerie.ordner(CONFIG) / Path(str(body.get("quelle") or "")).name
+        if not ffmpeg or not datei.is_file():
+            return h._json({"text": "", "abschnitte": 0})
+        sek = float(export.video_info(ffmpeg, datei).get("dauer") or 0)
+        return h._json({"text": zeiten.text(methode, sek) if sek else "", "video_sek": sek,
+                        "abschnitte": zeiten.abschnitte(sek) if sek and methode == "flashvsr2" else 0})
+    if url.path == "/api/export":
+        if not AKTUELL.get("name"):
+            return h._json({"fehler": "Bitte zuerst ein Projekt öffnen."}, 400)
+        ok = im_hintergrund("export", video_exportieren, dict(body or {}))
+        return h._json({"ok": ok} if ok else {"fehler": "Es laeuft schon eine Aufgabe."}, 200 if ok else 409)
+    return NICHT

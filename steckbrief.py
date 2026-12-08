@@ -1,0 +1,491 @@
+"""Figuren-Steckbrief (seit v1.10.0): festes Aussehen pro Figur, wortgleich in jedem Clip.
+
+Problem vorher: Jede KI (Ollama, Claude, Gemini) beschrieb Kleidung und Haare in jedem Clip etwas anders oder
+erfand sie neu – H3 rendert jeden Clip einzeln, also wechselte das Outfit von Clip zu Clip.
+
+Loesung: Pro Figur ein englischer Steckbrief (Haare, Kleidung, Schuhe, Accessoires). Vor dem Pruefen durch Maestro
+fuegt der Assistent fuer jede Figur, die im Clip vorkommt, genau diesen Text in Shot 1 ein ("Fixed look: …").
+Der Prompt-Check warnt, wenn ein Prompt der Figur zusaetzlich eine andere Kleidung gibt.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import planer
+
+MARKE = "Fixed look (identical in every clip):"
+MAX_LAENGE = 450          # laengere Texte verdraengen sonst die eigentliche Handlung im Prompt
+KLEIDUNG = re.compile(r"\b(wear(?:s|ing)?|dressed|outfit|clothes|clothing|jacket|vest|coat|shirt|t-shirt|top|crop top|"
+                      r"hoodie|sweater|dress|skirt|jeans|pants|trousers|shorts|sneakers|boots|shoes|hat|cap|"
+                      r"hair(?:style)?|ponytail|bob|braid)\b", re.I)
+
+
+MARKE_ORT = "Scene (identical in every clip):"
+MARKE_NEBEN = "Other people (identical in every clip):"   # Nebenfiguren/Gruppen ohne Referenzbild (seit v1.17.0)
+# Personen-/Gruppenwoerter: stehen sie im Prompt ohne festes Aussehen, uebernimmt H3 gern das Outfit der Hauptfigur
+GRUPPE = re.compile(r"\b(guests?|friends|crowd|dancers|partygoers|party-goers|audience|spectators|onlookers|bystanders|"
+                    r"neighbou?rs|relatives|family members|fans|people|colleagues|band members|backup singers|extras)\b", re.I)
+# Mikrofon pro Figur (seit v1.12.0): "" = KI entscheidet
+MIKRO = {
+    "kein": "empty hands, never holds or sings into a microphone",
+    "hand": "always holds own chrome handheld microphone in the right hand, never puts it down or passes it on",
+    "staender": "sings into own fixed microphone on a stand in front of them, the stand never moves",
+}
+MIKRO_DE = {"": "KI entscheidet", "kein": "kein Mikro", "hand": "eigenes Handmikro", "staender": "Mikroständer"}
+KEIN_MIKRO_SZENE = "no microphones and no microphone stands anywhere"
+MIKRO_WORT = re.compile(r"\b(microphones?|mics?|mic stands?)\b", re.I)
+
+
+def voll(b: dict) -> str:
+    """Steckbrief einer Figur inklusive Mikrofon-Regel."""
+    teile = [planer.eine_zeile(b.get("steckbrief")).rstrip(". ")]
+    if MIKRO.get(b.get("mikro") or ""):
+        teile.append(MIKRO[b["mikro"]])
+    return "; ".join(t for t in teile if t)
+
+
+def figuren(projekt: dict) -> list[dict]:
+    return [b for b in projekt.get("bilder") or [] if b.get("rolle", "character") == "character" and b.get("label")]
+
+
+def steckbriefe(projekt: dict) -> dict[str, str]:
+    """{Figurenname: englischer Steckbrief (+ Mikro-Regel)} fuer alle Figuren mit Steckbrief oder Mikro-Wahl."""
+    return {b["label"]: voll(b) for b in figuren(projekt) if voll(b)}
+
+
+def mikro(projekt: dict) -> dict[str, str]:
+    """{Figurenname: 'kein'|'hand'|'staender'} – nur Figuren mit fester Wahl."""
+    return {b["label"]: b["mikro"] for b in figuren(projekt) if b.get("mikro") in MIKRO}
+
+
+def ohne_mikro(projekt: dict) -> bool:
+    """Alle Figuren 'kein Mikro' -> im ganzen Video kein Mikrofon."""
+    f = figuren(projekt)
+    return bool(f) and all(b.get("mikro") == "kein" for b in f)
+
+
+def pruef_extras(projekt: dict) -> dict:
+    return {"mikro_wahl": mikro(projekt), "kein_mikro": ohne_mikro(projekt), "nebenfiguren": nebenfiguren(projekt)}
+
+
+def orte(projekt: dict) -> dict[str, str]:
+    """{Ortsname: englische Beschreibung} – eigener Ort-Steckbrief hat Vorrang vor der automatischen Uebersetzung."""
+    aus = dict((projekt.get("orte_auto") or {}))
+    for b in projekt.get("bilder") or []:
+        if b.get("rolle") == "scene" and b.get("label") and planer.eine_zeile(b.get("steckbrief")):
+            aus[b["label"]] = planer.eine_zeile(b["steckbrief"])
+    return {n: t for n, t in aus.items() if t}
+
+
+def orte_ohne_steckbrief(projekt: dict) -> list[tuple[str, str]]:
+    """[(Ortsname, Konzepttext)] fuer Orte aus dem Konzept, die noch keine englische Beschreibung haben."""
+    vorhanden = orte(projekt)
+    aus = []
+    for eintrag in ((projekt.get("konzept") or {}).get("orte") or []):
+        name, _, text = str(eintrag).partition(":")
+        name, text = name.strip(), text.strip()
+        if name and text and name not in vorhanden:
+            aus.append((name, text))
+    return aus
+
+
+def szenen_satz(prompt: str, ortsliste: dict[str, str], kein_mikro: bool = False) -> str:
+    """'Scene (identical in every clip): Neonhalle = …; no microphones … .' – nur passende Orte."""
+    if len(ortsliste) == 1:
+        gewaehlt = list(ortsliste.items())
+    else:
+        gewaehlt = [(n, t) for n, t in ortsliste.items() if _kommt_vor(n, prompt)]
+    teile = [f"{n} = {re.sub(r'[.]+\s+', '; ', t.rstrip('. '))}" for n, t in gewaehlt]
+    if kein_mikro:
+        teile.append(KEIN_MIKRO_SZENE)
+    return (MARKE_ORT + " " + "; ".join(teile) + ". ") if teile else ""
+
+
+def alles_einfuegen(prompt: str, projekt: dict) -> str:
+    """Figuren-Steckbriefe, Ort, Mikro-Regel und Nebenfiguren in Shot 1 einsetzen (idempotent)."""
+    neu = einfuegen(prompt, steckbriefe(projekt))
+    rest = _alten_satz_weg(neu)
+    satz = szenen_satz(rest, orte(projekt), ohne_mikro(projekt)) + neben_satz(rest, nebenfiguren(projekt),
+                                                                              list(steckbriefe(projekt)))
+    if not satz:
+        return neu
+    m = re.match(r"\s*\[Shot 1\]\s*", neu)
+    start = m.end() if m else 0
+    i = neu.find(MARKE, start)
+    if i == start:     # hinter den Figuren-Satz
+        rest = neu[i:]
+        e = re.search(r"\.\s", rest)
+        start = i + (e.end() if e else len(rest))
+    return neu[:start] + satz + neu[start:]
+
+
+# --- Nebenfiguren (seit v1.17.0) ---------------------------------------------------------------------------
+# Problem (Christmas Time Again, 05.12.2026): Gaeste ohne Beschreibung trugen in vielen Clips dieselbe Santa-Jacke wie
+# die Hauptfigur – H3 rendert jeden Clip einzeln und nimmt die einzige beschriebene Kleidung. Loesung wie beim Ort:
+# Nebenfiguren aus dem Konzept bekommen ein festes englisches Aussehen, das wortgleich in jeden Clip kommt, in dem
+# ihr Name vorkommt – plus der Satz, dass niemand sonst das Outfit der Hauptfigur traegt.
+
+def nebenfiguren(projekt: dict) -> dict[str, str]:
+    """{Name: englisches Aussehen} – eigener Eintrag hat Vorrang vor der automatischen Uebersetzung."""
+    haupt = {b.get("label") for b in figuren(projekt)}
+    aus = dict(projekt.get("nebenfiguren_auto") or {})
+    for name, text in (projekt.get("nebenfiguren") or {}).items():
+        aus[name] = text
+    return {n: planer.eine_zeile(t) for n, t in aus.items() if n and n not in haupt and planer.eine_zeile(t)}
+
+
+def nebenfiguren_konzept(projekt: dict) -> list[tuple[str, str]]:
+    """[(Name, Konzeptbeschreibung)] aller Konzept-Figuren ohne eigenes Referenzbild."""
+    haupt = {b.get("label") for b in figuren(projekt)}
+    aus = []
+    for f in ((projekt.get("konzept") or {}).get("figuren") or []):
+        name = str((f or {}).get("name") if isinstance(f, dict) else str(f).partition(":")[0]).strip()
+        text = str((f or {}).get("beschreibung") if isinstance(f, dict) else str(f).partition(":")[2]).strip()
+        if name and name not in haupt:
+            aus.append((name, text))
+    return aus
+
+
+def nebenfiguren_ohne_steckbrief(projekt: dict) -> list[tuple[str, str]]:
+    vorhanden = nebenfiguren(projekt)
+    return [(n, t) for n, t in nebenfiguren_konzept(projekt) if n not in vorhanden and t]
+
+
+def nebenfigur_uebersetzen(ollama, name: str, text: str, hauptfiguren: list[str] | None = None) -> str:
+    """Konzept-Beschreibung einer Nebenfigur/Gruppe -> eine englische Zeile mit festem Aussehen (Kleidung, Farben)."""
+    text = " ".join(str(text or "").split())
+    if not text:
+        return ""
+    verbot = (" Never give them a costume, uniform or signature outfit of the main character(s) "
+              + ", ".join(hauptfiguren) + ".") if hauptfiguren else ""
+    d = ollama.json_chat(
+        "You turn a German or English description of a supporting character or a group of people in a music video "
+        "into ONE concise English line that fixes their look for a video model: for a group the number of people "
+        "and a mix of ages/genders, then concrete everyday clothing items with colours (e.g. knit sweaters in green, "
+        "grey and cream with jeans); for an animal its species, colour and size. Keep what the text says, choose "
+        "plain consistent clothing where it is vague. No actions, no camera, no names of other characters."
+        + verbot + " Max 40 words.",
+        f"{name}:\n{text}",
+        {"type": "object", "properties": {"aussehen": {"type": "string"}}, "required": ["aussehen"]},
+        temperatur=0.1, max_ausgabe=220)
+    return planer.eine_zeile(d.get("aussehen"))
+
+
+def nebenfiguren_ergaenzen(projekt: dict, ollama, melden=print) -> list[str]:
+    """Fehlende Nebenfiguren einmal uebersetzen und im Projekt merken. Rueckgabe: neu uebersetzte Namen."""
+    offen = nebenfiguren_ohne_steckbrief(projekt)
+    if not offen:
+        return []
+    auto = dict(projekt.get("nebenfiguren_auto") or {})
+    neu = []
+    for name, text in offen:
+        try:
+            auto[name] = nebenfigur_uebersetzen(ollama, name, text, list(steckbriefe(projekt)))
+            neu.append(name)
+        except Exception as e:   # ohne Ollama: ohne Nebenfiguren-Satz weiter, aber sagen
+            melden(f"Nebenfigur „{name}“ konnte nicht beschrieben werden ({e}) – bitte das Aussehen selbst eintragen.")
+    projekt["nebenfiguren_auto"] = {n: t for n, t in auto.items() if t}
+    return neu
+
+
+GRUPPEN_TEXT = re.compile(r"\b(group|crowd|guests|friends|dancers|people|adults|kids|children|several|many|"
+                         r"(?:two|three|four|five|six|seven|eight|nine|ten|twelve|\d+)\s+(?:\w+\s+)?"
+                         r"(?:adults|people|guests|friends|dancers|kids|children|men|women))\b", re.I)
+UNSCHARF = re.compile(r"\b(out of focus|blurred|blurry|bokeh|shallow depth of field|soft focus|defocused)\b", re.I)
+TOTALE = re.compile(r"\b(wide|extreme wide|full shot|establishing|long shot)\b", re.I)
+GRUPPE_ZUSATZ = "in wide shots they stay in the softly blurred background"
+
+
+def ist_gruppe(name: str, text: str = "") -> bool:
+    """Gruppe statt Einzelperson (Party Friends, eight guests …)?"""
+    return bool(GRUPPE.search(name or "") or GRUPPEN_TEXT.search(text or ""))
+
+
+def gruppe_im_prompt(prompt: str, liste: dict[str, str]) -> bool:
+    """Kommt im Prompt eine Gruppe vor (benannte Gruppen-Nebenfigur oder Gruppenwort)?"""
+    text = _alten_satz_weg(re.sub(r"<d>.*?</d>", " ", prompt or "", flags=re.S))
+    if any(ist_gruppe(n, t) and _kommt_vor(n, text) for n, t in liste.items()):
+        return True
+    return any(not re.search(r"\b(no|without|any|never)\s+(other\s+|more\s+)?$", text[max(0, w.start() - 25):w.start()], re.I)
+               for w in GRUPPE.finditer(text))
+
+
+def scharfe_totale(prompt: str, liste: dict[str, str]) -> str:
+    """Shot mit Totale + Gruppe, aber ohne Unschaerfe-Angabe -> Shot-Anfang als Fundstelle, sonst ''."""
+    text = _alten_satz_weg(re.sub(r"<d>.*?</d>", " ", prompt or "", flags=re.S))
+    gruppen = [n for n, t in liste.items() if ist_gruppe(n, t)]
+    for shot in re.split(r"(?=\[Shot \d+\])", text):
+        if not TOTALE.search(shot) or UNSCHARF.search(shot):
+            continue
+        if any(_kommt_vor(n, shot) for n in gruppen) or GRUPPE.search(shot):
+            m = TOTALE.search(shot)
+            return shot[max(0, m.start() - 10):m.end() + 30].strip()
+    return ""
+
+
+def neben_satz(prompt: str, liste: dict[str, str], hauptfiguren: list[str] | None = None) -> str:
+    """'Other people (identical in every clip): Party Friends = …; only Chris wears the outfit …. ' –
+    nur Nebenfiguren, deren Name im Prompt vorkommt."""
+    gewaehlt = [(n, t) for n, t in liste.items() if _kommt_vor(n, prompt)]
+    if not gewaehlt:
+        return ""
+    teile = [f"{n} = {re.sub(r'[.]+\s+', '; ', t.rstrip('. '))}"
+             + (f", {GRUPPE_ZUSATZ}" if ist_gruppe(n, t) and GRUPPE_ZUSATZ not in t else "") for n, t in gewaehlt]
+    if hauptfiguren:
+        wer = " and ".join(hauptfiguren)
+        teile.append(f"only {wer} {'wears' if len(hauptfiguren) == 1 else 'wear'} the outfit from the fixed look, "
+                     "nobody else copies it")
+    return MARKE_NEBEN + " " + "; ".join(teile) + ". "
+
+
+def gruppe_ohne_aussehen(prompt: str, liste: dict[str, str]) -> str:
+    """Personen-/Gruppenwort im Prompt, aber keine Nebenfigur mit festem Aussehen genannt -> das Wort, sonst ''."""
+    text = _alten_satz_weg(re.sub(r"<d>.*?</d>", " ", prompt or "", flags=re.S))
+    if any(_kommt_vor(n, text) for n in liste):
+        return ""
+    for w in GRUPPE.finditer(text):   # "no other people", "without any guests" ist eine Verneinung, kein Auftritt
+        if not re.search(r"\b(no|without|any|never)\s+(other\s+|more\s+)?$", text[max(0, w.start() - 25):w.start()], re.I):
+            return w.group(0)
+    return ""
+
+
+def _kommt_vor(name: str, text: str) -> bool:
+    return bool(re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text, re.I))
+
+
+def einfuegen(prompt: str, briefe: dict[str, str]) -> str:
+    """Steckbriefe der Figuren, die im Prompt vorkommen, direkt hinter [Shot 1] einsetzen (idempotent)."""
+    if not prompt or not briefe:
+        return prompt
+    ohne = _alten_satz_weg(prompt)
+    figuren = [(n, t) for n, t in briefe.items() if _kommt_vor(n, ohne)]
+    if not figuren:
+        return ohne
+    # Punkte im Steckbrief zu Semikolons, damit der Satz eindeutig am ersten ". " endet (wichtig fuers Ersetzen)
+    satz = MARKE + " " + ", ".join(f"{n} ({re.sub(r'[.]+\s+', '; ', t.rstrip('. '))})" for n, t in figuren) + ". "
+    m = re.match(r"\s*\[Shot 1\]\s*", ohne)
+    if m:
+        return ohne[:m.end()] + satz + ohne[m.end():]
+    return satz + ohne
+
+
+def _alten_satz_weg(prompt: str) -> str:
+    """Entfernt die eingefuegten Saetze 'Fixed look …', 'Scene …' und 'Other people …' (enden jeweils am ersten '. ')."""
+    for marke in (MARKE, MARKE_ORT, MARKE_NEBEN):
+        i = prompt.find(marke)
+        if i < 0:
+            continue
+        rest = prompt[i:]
+        m = re.search(r"\.\s", rest)
+        ende = i + (m.end() if m else len(rest))
+        prompt = (prompt[:i] + prompt[ende:]).replace("  ", " ")
+    return prompt
+
+
+def konflikte(prompt: str, briefe: dict[str, str]) -> list[dict]:
+    """Saetze ausserhalb des Steckbriefs, die einer Figur mit Steckbrief Kleidung/Haare zuschreiben."""
+    if not briefe:
+        return []
+    text = _alten_satz_weg(re.sub(r"<d>.*?</d>", " ", prompt or "", flags=re.S))
+    funde = []
+    for satz in re.split(r"(?<=[.!?])\s+|\[Shot \d+\]", text):
+        for name in briefe:
+            if _kommt_vor(name, satz):
+                w = KLEIDUNG.search(satz)
+                if w and not re.search(r"\b(microphone|mic)\b", w.group(0), re.I):
+                    funde.append({"name": name, "stelle": w.group(0), "satz": satz.strip()[:160]})
+                    break
+    return funde
+
+
+def mikro_konflikte(prompt: str, wahl: dict[str, str], kein_mikro: bool = False) -> list[dict]:
+    """Saetze, die der Mikro-Einstellung widersprechen (Mikro trotz 'kein', Weitergeben trotz 'eigenes')."""
+    if not wahl and not kein_mikro:
+        return []
+    text = _alten_satz_weg(re.sub(r"<d>.*?</d>", " ", prompt or "", flags=re.S))
+    funde = []
+    for satz in re.split(r"(?<=[.!?])\s+|\[Shot \d+\]", text):
+        w = MIKRO_WORT.search(satz)
+        if not w:
+            continue
+        betroffen = [n for n, m in wahl.items() if _kommt_vor(n, satz)]
+        if kein_mikro or any(wahl[n] == "kein" for n in betroffen):
+            funde.append({"art": "kein", "stelle": w.group(0), "satz": satz.strip()[:160]})
+        elif any(wahl[n] in ("hand", "staender") for n in betroffen) and re.search(
+                r"\b(hands?|pass(es)?|gives?|takes?|grabs?|picks? up|places?|puts?|sets?|lays?|drops?)\b[^.]{0,40}\bmic", satz, re.I):
+            funde.append({"art": "wechsel", "stelle": w.group(0), "satz": satz.strip()[:160]})
+    return funde
+
+
+GERAET = re.compile(r"\b(keyboards?|synthesi[sz]ers?|synths?|pianos?|keytars?|DJ (?:decks?|consoles?|controllers?|booths?)|"
+                    r"turntables?|mixing (?:desks?|consoles?)|drum (?:kits?|sets?)|organs?)\b", re.I)
+AUSRICHTUNG = re.compile(r"\b(facing|faces|keys? (?:face|facing|toward|towards|pointing)|front (?:side|panel)|back panel|"
+                         r"rear panel|turned toward|oriented|upright|keyboard side)\b", re.I)
+
+
+def ausrichtung_fehlt(prompt: str) -> str:
+    """Name des Geraets, wenn im Prompt ein Geraet mit Vorder-/Rueckseite ohne Ausrichtung vorkommt."""
+    text = re.sub(r"Final state:[^\[]*", " ", _alten_satz_weg(prompt or ""))
+    erster = ""
+    for satz in re.split(r"(?<=[.!?])\s+|\[Shot \d+\]", text):
+        g = GERAET.search(satz)
+        if not g:
+            continue
+        # Ausrichtung zaehlt nur, wenn sie im selben Satz nah beim Geraet steht (nicht "Cyntia faces the camera")
+        nah = satz[max(0, g.start() - 80): g.end() + 120]
+        if AUSRICHTUNG.search(nah) and not re.search(r"\b(?:he|she|they|\w+2?)\s+(?:faces|facing)\s+(?:the camera|each other)\b",
+                                                      nah[nah.lower().find(g.group(0).lower()):], re.I):
+            return ""
+        erster = erster or g.group(0)
+    return erster
+
+
+def pruefen_text(text: str) -> list[str]:
+    hinweise = []
+    if len(text) > MAX_LAENGE:
+        hinweise.append(f"Steckbrief ist lang ({len(text)} Zeichen) – besser unter {MAX_LAENGE}, sonst bleibt im Prompt "
+                        "weniger Platz für die Handlung.")
+    if planer._ist_deutsch(text):
+        hinweise.append("Der Steckbrief scheint Deutsch zu sein – bitte übersetzen lassen (H3 versteht Englisch zuverlässiger).")
+    return hinweise
+
+
+def uebersetzen(ollama, text: str) -> str:
+    """Deutsch (oder Stichworte) -> ein englischer Steckbrief-Satz. Nichts hinzuerfinden."""
+    text = " ".join(str(text or "").split())
+    if not text:
+        return ""
+    d = ollama.json_chat(
+        "You turn a German or English description of a character's fixed look into ONE concise English line for a "
+        "video model: hair, face accessories, upper body, lower body, shoes, other accessories – in that order, "
+        "separated by commas or semicolons. Translate faithfully; do not add anything that is not in the text; "
+        "no names, no actions, no background. Max 60 words.",
+        f"Description:\n{text}",
+        {"type": "object", "properties": {"look": {"type": "string"}}, "required": ["look"]},
+        temperatur=0.1, max_ausgabe=300)
+    return planer.eine_zeile(d.get("look")) or text
+
+
+# ------------------------------------------------------------ Steckbrief aus dem Bild (v1.11.0)
+BILD_ENDUNGEN = {".png", ".jpg", ".jpeg", ".webp"}
+MAX_BILD_BYTES = 15 * 1024 * 1024
+
+BILD_REGELN = (
+    "You describe the FIXED LOOK of ONE character from a reference image, for a video model that must keep the "
+    "outfit identical in every clip. The image may show the same person several times (turnaround: front, side, "
+    "back view) – it is ONE person; combine what the views show. Describe ONLY what is clearly visible, in this "
+    "order: hair (colour, length, style) and facial hair; glasses or other face accessories; upper body (every "
+    "layer, colours, materials, prints, logos as 'logo' without text); lower body; shoes; worn accessories "
+    "(jewellery, gloves, belts, chains, watches). Use precise colour and material words (e.g. 'royal-blue glossy "
+    "puffer vest', 'silver metallic cargo pants'). Do NOT describe background, pose, facial expression, lighting, "
+    "body shape, skin, age, ethnicity or image style, no names, no hand-held props (a microphone is a prop, not "
+    "clothing). Never guess hidden parts. One English line, items separated by commas or semicolons, max 60 words."
+)
+BILD_REGELN_OLLAMA = BILD_REGELN + " In 'unsicher' list in German, briefly, what was hard to see (or leave empty)."
+
+
+def _bild_laden(pfad: str) -> tuple[Path, str]:
+    import base64
+    p = Path(pfad or "")
+    if p.suffix.lower() not in BILD_ENDUNGEN or not p.is_file():
+        raise ValueError("Bild nicht gefunden – bitte ein PNG-, JPG- oder WEBP-Bild aus der Besetzung nehmen.")
+    if p.stat().st_size > MAX_BILD_BYTES:
+        raise ValueError("Das Bild ist größer als 15 MB – bitte verkleinern.")
+    return p, base64.b64encode(p.read_bytes()).decode("ascii")
+
+
+def _kontext(name: str, beschreibung: str) -> str:
+    teile = [f"Character name (do not write it in the answer): {name or 'unknown'}"]
+    if (beschreibung or "").strip():
+        teile.append(f"Role: {beschreibung.strip()}")
+    return "\n".join(teile)
+
+
+ORT_REGELN = (
+    "You describe a LOCATION from a reference image so a video model can rebuild exactly this place in every clip. "
+    "Describe only what is clearly visible: type of place, architecture and materials (walls, ceiling, beams, "
+    "pillars), floor, fixed installations, light sources and colours, atmosphere (fog, haze). Do NOT describe people, "
+    "crowds, text, logos or the image style; no camera words. One English line, max 50 words."
+)
+
+
+def aus_bild(ollama_bild, pfad: str, name: str = "", beschreibung: str = "", ort: bool = False) -> dict:
+    """Bildmodell beschreibt das Aussehen. Rueckgabe {look, unsicher, modell}."""
+    from ollama_client import OllamaFehler
+    p, b64 = _bild_laden(pfad)
+    info = ollama_bild.modell_info()
+    if not info["installiert"]:
+        raise OllamaFehler(f"Das Bildmodell „{ollama_bild.modell}“ ist in Ollama nicht installiert. Bitte in der "
+                           f"Eingabeaufforderung: ollama pull {ollama_bild.modell} – oder in den Einstellungen "
+                           f"ein anderes Bildmodell eintragen.")
+    if info["sehen"] is False:
+        raise OllamaFehler(f"„{ollama_bild.modell}“ kann keine Bilder sehen. Bitte in den Einstellungen ein "
+                           f"Bildmodell eintragen, z. B. qwen3-vl:8b-instruct.")
+    try:
+        d = ollama_bild.bild_json_chat(
+            (ORT_REGELN + " In 'unsicher' list in German, briefly, what was hard to see (or leave empty).") if ort
+            else BILD_REGELN_OLLAMA,
+            (f"Location name (do not write it): {name}" if ort else _kontext(name, beschreibung))
+            + ("\nDescribe the location shown in the image." if ort else "\nDescribe the fixed look shown in the image."), [b64],
+            {"type": "object", "properties": {"look": {"type": "string"}, "unsicher": {"type": "string"}},
+             "required": ["look"]})
+    finally:
+        try:
+            ollama_bild.entladen()   # Grafikspeicher fuer Maestro freigeben
+        except Exception:
+            pass
+    look = planer.eine_zeile(d.get("look"))
+    if not look:
+        raise OllamaFehler("Das Bildmodell hat keine Beschreibung geliefert – bitte noch einmal versuchen.")
+    return {"look": look, "unsicher": planer.eine_zeile(d.get("unsicher")), "modell": ollama_bild.modell, "bild": p.name}
+
+
+def bild_auftrag(ziel_name: str, pfad: str, name: str = "", beschreibung: str = "", ort: bool = False) -> str:
+    """Text fuer Claude/Gemini im Browser; das Bild haengt der Nutzer selbst an."""
+    p = Path(pfad or "")
+    if ort:
+        return (f"Hallo {ziel_name}! Im Anhang ist das Referenzbild „{p.name}“ eines Drehorts („{name}“) für ein "
+                f"KI-Musikvideo (Maestro / H3). Bitte beschreibe den Ort so, dass das Videomodell ihn in jedem Clip "
+                f"gleich aufbaut.\n\nRegeln:\n{ORT_REGELN}\n\nAntworte NUR mit der einen englischen Zeile – ohne "
+                "Einleitung, ohne Anführungszeichen, ohne Markdown. Wenn etwas schwer zu erkennen war, schreib es "
+                "danach in einer zweiten Zeile, die mit „Hinweis:“ beginnt.")
+    return (f"Hallo {ziel_name}! Im Anhang ist das Referenzbild „{p.name}“ einer Figur für ein KI-Musikvideo "
+            f"(Maestro / H3). Bitte schreibe mir daraus einen Steckbrief für das feste Aussehen.\n\n"
+            f"{_kontext(name, beschreibung)}\n\nRegeln:\n{BILD_REGELN}\n\n"
+            "Antworte NUR mit der einen englischen Zeile – ohne Einleitung, ohne Anführungszeichen, ohne Markdown. "
+            "Wenn etwas schwer zu erkennen war, schreib es danach in einer zweiten Zeile, die mit „Hinweis:“ beginnt.")
+
+
+def antwort_lesen(text: str) -> dict:
+    """Antwort aus Claude/Gemini: erste sinnvolle Zeile = Steckbrief, 'Hinweis:'-Zeile = unsicher."""
+    kandidaten, hinweis = [], ""
+    for zeile in str(text or "").replace("\r", "").split("\n"):
+        z = zeile.strip().strip("`").strip().strip('"„“”*').strip()
+        if not z or z.startswith("```"):
+            continue
+        if z.lower().startswith(("hinweis:", "note:")):
+            hinweis = z.split(":", 1)[1].strip()
+        elif not z.endswith(":"):
+            kandidaten.append(z)
+    # Einleitungssaetze ("Hier ist …") sind deutsch und kurz: englische, laengste Zeile nehmen
+    englisch = [k for k in kandidaten if not planer._ist_deutsch(k)] or kandidaten
+    look = max(englisch, key=len) if englisch else ""
+    if not look:
+        raise ValueError("In der Antwort steht keine Beschreibung.")
+    return {"look": planer.eine_zeile(look), "unsicher": hinweis}
+
+
+def ort_uebersetzen(ollama, name: str, text: str) -> str:
+    """Konzept-Ortsbeschreibung (oft deutsch) -> eine englische Zeile fuer H3. Nichts hinzuerfinden."""
+    text = " ".join(str(text or "").split())
+    if not text:
+        return ""
+    d = ollama.json_chat(
+        "You turn a German or English description of a film location into ONE concise English line for a video "
+        "model: type of place, architecture and materials, floor, light colours and atmosphere (fog, haze). "
+        "Translate faithfully; add nothing that is not in the text; no people, no actions, no camera. Max 45 words.",
+        f"Location {name}:\n{text}",
+        {"type": "object", "properties": {"ort": {"type": "string"}}, "required": ["ort"]},
+        temperatur=0.1, max_ausgabe=250)
+    return planer.eine_zeile(d.get("ort"))

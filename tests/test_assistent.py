@@ -1,0 +1,1331 @@
+"""Automatische Tests fuer den Maestro Assistenten.
+
+Laufen ohne Maestro und ohne Ollama: Beide werden simuliert (FakeMaestro / FakeOllama).
+Alle Daten (Projekte, Darsteller, Ausgabeordner) liegen in einem Temp-Ordner, echte Projekte bleiben unberuehrt.
+
+Starten:  python tests/test_assistent.py      (oder TESTS.bat)
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+BASIS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BASIS))
+os.environ["MAESTRO_ASSISTENT_TEST"] = "1"
+
+import aktualisieren  # noqa: E402
+import app  # noqa: E402  (Server-Modul)
+import protokoll  # noqa: E402
+import claude_bruecke  # noqa: E402
+import nachdreh  # noqa: E402
+import planer  # noqa: E402
+import pruefung  # noqa: E402
+import schnitt  # noqa: E402
+from mcp_client import MaestroFehler  # noqa: E402
+
+
+# ------------------------------------------------------------------ Hilfen
+def eigene_module():
+    """Alle geladenen Module des Assistenten (damit Patches ueberall greifen, egal wie app.py aufgeteilt ist)."""
+    return [m for m in list(sys.modules.values())
+            if getattr(m, "__file__", None) and Path(m.__file__).resolve().parent == BASIS]
+
+
+def setze_ueberall(name: str, wert) -> None:
+    for m in eigene_module():
+        if hasattr(m, name):
+            setattr(m, name, wert)
+
+
+def wert(name: str):
+    for m in eigene_module():
+        if hasattr(m, name):
+            return getattr(m, name)
+    raise AttributeError(name)
+
+
+def ffmpeg() -> str | None:
+    """ffmpeg aus dem PATH oder – auf dem Maestro-PC – aus Pinokio (wie der Assistent es selbst findet)."""
+    gefunden = shutil.which("ffmpeg")
+    if gefunden:
+        return gefunden
+    try:
+        import einblendung
+        import zustand
+        return einblendung.ffmpeg_finden(zustand.config_laden())
+    except Exception:
+        return None
+
+
+def ffprobe() -> str | None:
+    f = ffmpeg()
+    if not f:
+        return None
+    kandidat = Path(f).with_name(Path(f).name.replace("ffmpeg", "ffprobe"))
+    return str(kandidat) if kandidat.exists() else shutil.which("ffprobe")
+
+
+class FakeMaestro:
+    client_id = ""
+    app_ordner = ""
+
+    def __init__(self):
+        self.aufrufe: list[tuple[str, dict]] = []
+        self.antworten: dict = {}
+        self.fehler: dict = {}
+
+    def aufruf(self, name, argumente=None, timeout=600):
+        argumente = argumente or {}
+        self.aufrufe.append((name, argumente))
+        f = self.fehler.get(name)
+        if callable(f):
+            f = f(argumente)
+        if f:
+            raise MaestroFehler(f)
+        a = self.antworten.get(name)
+        return a(argumente) if callable(a) else (a if a is not None else {})
+
+    def namen(self):
+        return [n for n, _ in self.aufrufe]
+
+    def stoppen(self):
+        pass
+
+    def starten(self):
+        return {"serverInfo": {"name": "maestro-fake"}}
+
+
+class FakeOllama:
+    def __init__(self):
+        self.antwort = {"video_prompt": "[Shot 1] MrMc stands. Final state: x.", "prompt_de": "geändert"}
+
+    def entladen(self):
+        pass
+
+    def erreichbar(self):
+        return True
+
+    def json_chat(self, system, nutzer, schema, **k):
+        return dict(self.antwort)
+
+
+class FakeBildOllama:
+    modell = "qwen3-vl:8b-instruct"
+
+    def __init__(self):
+        self.info = {"installiert": True, "sehen": True}
+        self.antwort = {"look": "short platinum-blond hair; royal-blue glossy puffer vest; silver cargo pants", "unsicher": ""}
+        self.bilder, self.entladen_n = [], 0
+
+    def modell_info(self):
+        return dict(self.info)
+
+    def bild_json_chat(self, system, nutzer, bilder, schema, **k):
+        self.bilder.append(bilder)
+        self.system = system
+        return dict(self.antwort)
+
+    def entladen(self):
+        self.entladen_n += 1
+
+
+# ------------------------------------------------------------------ Grundgeruest
+class Basis(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp(prefix="ma_test_"))
+        (cls.tmp / "ausgabe").mkdir()
+        planer.PROJEKTE = cls.tmp / "projekte"
+        planer.PRESETS = cls.tmp / "presets"
+        planer.DARSTELLER = cls.tmp / "darsteller.json"
+        planer.CACHE_DATEI = cls.tmp / "daten" / "uploads.json"
+        planer.STATS_DATEI = cls.tmp / "daten" / "renderzeiten.json"
+        setze_ueberall("CONFIG_DATEI", cls.tmp / "config.json")
+        cfg = wert("CONFIG")
+        cfg.update(ausgabe_ordner=str(cls.tmp / "ausgabe"), medien_ordner=str(cls.tmp / "medien"),
+                   ffmpeg_pfad=ffmpeg() or "", client_id="test")
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
+        cls.port = cls.server.server_address[1]
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def setUp(self):
+        self.maestro = FakeMaestro()
+        self.ollama = FakeOllama()
+        setze_ueberall("mcp", lambda: self.maestro)
+        setze_ueberall("ollama", lambda: self.ollama)
+        self.warte_aufgabe()
+        wert("AKTUELL").clear()
+
+    # HTTP
+    def holen(self, pfad):
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{pfad}", timeout=30) as r:
+            daten = r.read()
+            return json.loads(daten) if r.headers.get("Content-Type", "").startswith("application/json") else daten
+
+    def senden(self, pfad, body=None, erwarte=200):
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{pfad}", data=json.dumps(body or {}).encode(),
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                code, daten = r.status, r.read()
+        except urllib.error.HTTPError as e:
+            code, daten = e.code, e.read()
+            e.close()
+        if erwarte is not None:
+            self.assertEqual(code, erwarte, f"{pfad} -> {code}: {daten[:300]!r}")
+        try:
+            return json.loads(daten)
+        except ValueError:
+            return {"_roh": daten}
+
+    def warte_aufgabe(self, max_s=120) -> dict:
+        aufgabe = wert("AUFGABE")
+        ende = time.time() + max_s
+        while aufgabe.get("laeuft") and time.time() < ende:
+            time.sleep(0.05)
+        return dict(aufgabe)
+
+    def projekt(self, **extra):
+        p = {"name": "Testprojekt", "art": "musikvideo", "format": "16:9",
+             "bilder": [{"label": "MrMcRap", "rolle": "character", "beschreibung": "silver bomber jacket"},
+                        {"label": "Cyntia", "rolle": "character"}, {"label": "Halle", "rolle": "scene"}],
+             "fenster": [{"index": i + 1, "start_seconds": i * 3, "end_seconds": i * 3 + 3} for i in range(3)],
+             "prompts": [{"video_prompt": f"[Shot 1] MrMcRap and Cyntia on stage, clip {i + 1}."} for i in range(3)],
+             "clips_anzeige": [{"nr": i + 1, "label": f"Titel {i + 1}", "zeit": f"{i*3}-{i*3+3} s"} for i in range(3)]}
+        p.update(extra)
+        wert("AKTUELL").clear()
+        wert("AKTUELL").update(p)
+        return wert("AKTUELL")
+
+
+# ------------------------------------------------------------------ Oberflaeche & Grundfunktionen
+class OberflaecheTest(Basis):
+    def test_startseite(self):
+        html = self.holen("/").decode("utf-8")
+        self.assertIn("MAESTRO ASSISTENT".lower(), html.lower())
+
+    def test_config_und_version(self):
+        cfg = self.holen("/api/config")
+        self.assertEqual(cfg["version"], wert("VERSION"))
+
+    def test_versionsliste_passt(self):
+        text = (BASIS / "static" / "versionen.js").read_text(encoding="utf-8")
+        erste = re.search(r'version:\s*"([\d.]+)"', text).group(1)
+        self.assertEqual(erste, wert("VERSION"), "versionen.js und VERSION in der App stimmen nicht ueberein")
+
+    def test_icon_wird_ausgeliefert(self):
+        for name, typ in (("icon.svg", "image/svg+xml"), ("icon-192.png", "image/png"), ("icon.ico", "image/x-icon")):
+            with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/static/{name}", timeout=30) as r:
+                self.assertEqual(r.headers.get("Content-Type"), typ)
+                self.assertGreater(len(r.read()), 500)
+        html = self.holen("/").decode("utf-8")
+        self.assertIn('rel="icon"', html)
+        bat = (Path(__file__).resolve().parent.parent / "Desktop-Verknuepfung.bat").read_text()
+        self.assertIn("static\\icon.ico", bat)
+
+    def test_alle_elemente_vor_dem_skript(self):
+        """Elemente hinter dem Hauptskript existieren beim Start noch nicht -> $('id') waere null."""
+        import zustand
+        html = (zustand.STATIC / "index.html").read_text(encoding="utf-8")
+        start = html.index("<script>")
+        nach = re.findall(r'id="([^"]+)"', html[html.index("</script>", start):])
+        self.assertEqual(nach, [], f"Elemente nach dem Skript: {nach}")
+        skript = html[start:html.index("</script>", start)]
+        vorhanden = set(re.findall(r'id="([^"]+)"', html[:start]))
+        # $('id') ausserhalb von Funktionen wird sofort ausgefuehrt: jede feste ID muss im HTML stehen
+        fehlend = sorted({i for i in re.findall(r"\$\('([A-Za-z0-9_]+)'\)", skript)} - vorhanden
+                         - set(re.findall(r"id=\\?[\"']([A-Za-z0-9_]+)", skript)))
+        self.assertEqual(fehlend, [], f"Unbekannte Element-IDs: {fehlend}")
+
+    def test_javascript_syntax(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node nicht installiert")
+        html = (BASIS / "static" / "index.html").read_text(encoding="utf-8")
+        js = "\n".join(re.findall(r"<script>(.*?)</script>", html, re.S))
+        datei = self.tmp / "t.js"
+        datei.write_text(js, encoding="utf-8")
+        for d in (datei, BASIS / "static" / "versionen.js"):
+            r = subprocess.run([node, "--check", str(d)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_post_ohne_json_kennung(self):
+        """Windows bricht die Verbindung ab, wenn der Server den Anfrage-Inhalt nicht liest (WinError 10053)."""
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/prompt_check",
+                                     data=json.dumps({"prompt": "[Shot 1] Test."}).encode(), method="POST")
+        with urllib.request.urlopen(req, timeout=30) as r:
+            self.assertEqual(r.status, 200)
+            self.assertIsInstance(json.loads(r.read()), list)
+
+    def test_unbekannte_route(self):
+        self.senden("/api/gibt_es_nicht", erwarte=404)
+
+    def test_alle_routen_erreichbar(self):
+        """Jede Route antwortet (nicht 404) – wichtig beim Aufteilen von app.py."""
+        harmlos = ["/api/prompt_check", "/api/prompt_fix", "/api/eingaben_laden", "/api/projekt_laden",
+                   "/api/test_status", "/api/nachdreh/verwerfen", "/api/nachdreh/ki_antwort",
+                   "/api/nachdreh/ki_auftrag", "/api/nachdreh/prompt", "/api/darsteller_loeschen",
+                   "/api/galerie_loeschen", "/api/claude_antwort", "/api/rendern", "/api/nachdreh/starten",
+                   "/api/einblenden", "/api/song_abschnitte", "/api/test_starten", "/api/nachdreh/pruefen",
+                   "/api/konzept_uebernehmen", "/api/drehbuch_umschreiben", "/api/verbinden"]
+        for pfad in harmlos:
+            self.senden(pfad, {}, erwarte=None)
+            self.warte_aufgabe()
+            # absichtlich OHNE JSON-Kennung (wie manche Programme senden) – der Server muss trotzdem sauber antworten
+            req = urllib.request.Request(f"http://127.0.0.1:{self.port}{pfad}", data=b"{}", method="POST")
+            try:
+                urllib.request.urlopen(req, timeout=30).close()
+            except urllib.error.HTTPError as e:
+                e.close()
+                # 404 mit JSON = Route da, nur Inhalt nicht gefunden; 404 ohne JSON = Route fehlt
+                if e.code == 404:
+                    self.assertIn("json", e.headers.get("Content-Type", ""), f"Route fehlt: {pfad}")
+            self.warte_aufgabe()
+        for pfad in ["/api/projekte", "/api/eingaben", "/api/darsteller", "/api/aufgabe", "/api/galerie",
+                     "/api/nachdreh/status"]:
+            self.holen(pfad)
+
+    def test_config_speichern(self):
+        self.senden("/api/config", {"vram_gb": "8", "ollama_modell": "qwen3:8b"})
+        gespeichert = json.loads((self.tmp / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(gespeichert["vram_gb"], 8)
+
+
+# ------------------------------------------------------------------ Prompt-Pruefung
+class PromptTest(Basis):
+    def test_abgeschnittener_name(self):
+        self.projekt()
+        w = self.senden("/api/prompt_check", {"prompt": "MrMc and Cyntia each appear exactly once.", "dauer": 10})
+        regeln = [x["regel"] for x in w]
+        self.assertIn("name", regeln)
+        fix = self.senden("/api/prompt_fix", {"prompt": "MrMc waves. Cyn smiles.", "regeln": ["name"]})
+        self.assertIn("MrMcRap waves", fix["prompt"])
+        self.assertIn("Cyntia smiles", fix["prompt"])
+
+    def test_kein_fehlalarm(self):
+        funde = pruefung.namen_stellen("[Shot 1] Wide shot of the Halle. MrMcRap sings, Cyntia dances. Mic check.",
+                                       ["MrMcRap", "Cyntia"])
+        self.assertEqual(funde, [])
+
+    def test_fremde_zeitangaben(self):
+        sauber = planer.prompt_zeiten_saeubern("[Shot 1] Start. [Shot 2] At 00:05.000, she waves. At 7.0s he jumps.")
+        self.assertIn("[Shot 2] At 00:05.000", sauber)
+        self.assertNotIn("At 7.0s", sauber)
+
+    def test_ki_antwort_lesen(self):
+        text = 'Gern:\n```json\n{"video_prompt": "[Shot 1] MrMc runs. At 7.0s stop.", "prompt_de": "x",}\n```'
+        erg = nachdreh.ki_antwort_lesen(text, "alt", "16:9", ["MrMcRap"])
+        self.assertIn("MrMcRap runs", erg["prompt"])
+        self.assertNotIn("7.0s", erg["prompt"])
+        with self.assertRaises(ValueError):
+            claude_bruecke.antwort_lesen('{"x": 1}')
+
+
+# ------------------------------------------------------------------ Briefing-Vorschlag
+class BriefingTest(Basis):
+    SONG = {"art": "musikvideo", "format": "16:9", "name": "Euro Power", "style": "eurodance, 90s",
+            "liedtext": "[Intro]\nPump up the power\n[Chorus]\nWe got the power, feel the fire tonight",
+            "figuren": [{"label": "MrMcRap", "beschreibung": "silver jacket"}], "orte": [{"label": "Halle"}]}
+
+    def test_ollama(self):
+        self.ollama.antwort = {"briefing": "- Eine verlassene Halle erwacht im Neonlicht.\n- MrMcRap führt durch die Nacht, "
+                                           "Cyntia tanzt; Höhepunkt im Refrain.", "titel_idee": "Power Night"}
+        r = self.senden("/api/briefing_vorschlag", {**self.SONG, "ziel": "ollama"})
+        self.assertTrue(r["briefing"].startswith("Eine verlassene Halle"), r)   # Aufzaehlungszeichen entfernt
+        self.assertEqual(r["titel_idee"], "Power Night")
+
+    def test_claude_auftrag_und_antwort(self):
+        r = self.senden("/api/briefing_vorschlag", {**self.SONG, "ziel": "claude"})
+        self.assertIn("We got the power", r["auftrag"])
+        self.assertIn("MrMcRap", r["auftrag"])
+        self.assertIn("EIN Hauptschauplatz", r["auftrag"])
+        antwort = 'Gern!\n```json\n{"briefing": "Eine leere Industriehalle wird zur Bühne: Nebel, Neon, zwei Performer.", "titel_idee": "X",}\n```'
+        b = self.senden("/api/briefing_antwort", {"text": antwort})
+        self.assertIn("Industriehalle", b["briefing"])
+        # Klartext ohne JSON wird auch akzeptiert
+        b2 = self.senden("/api/briefing_antwort", {"text": "Eine leere Industriehalle wird zur Bühne, Neon und Nebel überall."})
+        self.assertIn("Neon", b2["briefing"])
+
+    def test_ohne_songtext(self):
+        r = self.senden("/api/briefing_vorschlag", {"art": "musikvideo", "ziel": "gemini"}, erwarte=400)
+        self.assertIn("Liedtext", r["fehler"])
+
+
+# ------------------------------------------------------------------ Figuren-Steckbrief
+class SteckbriefTest(Basis):
+    LOOK = "short spiky platinum-blond hair, dark sunglasses; royal-blue puffer vest. Silver cargo pants"
+
+    def _mit_steckbrief(self, **extra):
+        p = self.projekt(**extra)
+        p["bilder"][0]["steckbrief"] = self.LOOK
+        return p
+
+    def test_ort_und_kein_mikro_in_jedem_clip(self):
+        import steckbrief
+        p = self._mit_steckbrief()
+        for b in p["bilder"]:
+            if b["rolle"] == "character":
+                b["mikro"] = "kein"
+        p["bilder"][2]["steckbrief"] = "monumental abandoned industrial warehouse. raw concrete walls, steel roof trusses"
+        e = steckbrief.alles_einfuegen("[Shot 1] MrMcRap raps. Final state: x.", p)
+        self.assertIn(steckbrief.MARKE_ORT + " Halle = monumental abandoned industrial warehouse; raw concrete walls", e)
+        self.assertIn("no microphones and no microphone stands anywhere", e)
+        self.assertIn("empty hands", e)
+        self.assertLess(e.index(steckbrief.MARKE), e.index(steckbrief.MARKE_ORT))   # Figuren zuerst, dann Ort
+        self.assertEqual(steckbrief.alles_einfuegen(e, p), e)                        # nicht doppelt
+        self.assertEqual(steckbrief._alten_satz_weg(e).strip(), "[Shot 1] MrMcRap raps. Final state: x.")
+        # eingefuegte Saetze loesen selbst keine Warnungen aus, ein echtes Mikro im Text schon
+        w = self.senden("/api/prompt_check", {"prompt": e})
+        self.assertNotIn("mikro", [x["regel"] for x in w])
+        w = self.senden("/api/prompt_check", {"prompt": e.replace("MrMcRap raps.", "MrMcRap grabs the microphone and raps.")})
+        self.assertIn("mikro", [x["regel"] for x in w])
+        self.assertIn("NO MICROPHONES", planer.figuren_text(p))
+
+    def test_besetzung_ins_offene_projekt(self):
+        p = self.projekt(job_id="PB")
+        p["bilder"][0]["pfad"] = "C:/x/MrMcRap2.png"
+        r = self.senden("/api/besetzung_aktualisieren", {"bilder": [{"pfad": "C:/x/MrMcRap2.png", "mikro": "kein",
+                                                                     "steckbrief": "short blond hair"}]})
+        self.assertEqual(len(r["geaendert"]), 2)
+        self.assertEqual(wert("AKTUELL")["bilder"][0]["mikro"], "kein")
+        self.senden("/api/besetzung_aktualisieren", {"bilder": [{"pfad": "C:/x/MrMcRap2.png", "mikro": "quatsch"}]})
+        self.assertEqual(wert("AKTUELL")["bilder"][0]["mikro"], "kein")
+        self.assertEqual(wert("AKTUELL")["bilder"][0]["steckbrief"], "short blond hair")   # fehlendes Feld bleibt
+
+    def test_eigenes_mikro_nicht_weitergeben(self):
+        p = self.projekt()
+        p["bilder"][0]["mikro"] = "hand"
+        w = self.senden("/api/prompt_check", {"prompt": "[Shot 1] MrMcRap hands the microphone to Cyntia."})
+        self.assertIn("mikro", [x["regel"] for x in w])
+        w = self.senden("/api/prompt_check", {"prompt": "[Shot 1] MrMcRap raps into his microphone."})
+        self.assertNotIn("mikro", [x["regel"] for x in w])
+
+    def test_geraet_ohne_ausrichtung(self):
+        self.projekt()
+        w = self.senden("/api/prompt_check", {"prompt": "[Shot 1] MrMcRap plays a black synthesizer on a stand."})
+        self.assertIn("ausrichtung", [x["regel"] for x in w])
+        w = self.senden("/api/prompt_check", {"prompt": "[Shot 1] MrMcRap plays a black synthesizer on a stand, "
+                                                        "its keys facing him; the camera sees its back panel."})
+        self.assertNotIn("ausrichtung", [x["regel"] for x in w])
+
+    def test_ort_aus_konzept_wird_uebersetzt(self):
+        import planung, steckbrief
+        p = self.projekt(konzept={"orte": ["Halle: verlassene Industriehalle mit Betonwänden und Nebel"]})
+        self.assertEqual(steckbrief.orte_ohne_steckbrief(p), [("Halle", "verlassene Industriehalle mit Betonwänden und Nebel")])
+        self.ollama.antwort = {"ort": "abandoned industrial warehouse with concrete walls and fog"}
+        prompts = [{"video_prompt": "[Shot 1] MrMcRap raps. Final state: x."}]
+        try:
+            planung.vorbereiten(p, {}, p["fenster"][:1], prompts)
+        except Exception:
+            pass   # Maestro-Teil ist hier egal – es geht ums Einfuegen vorher
+        self.assertEqual(p["orte_auto"]["Halle"], "abandoned industrial warehouse with concrete walls and fog")
+        self.assertIn("Halle = abandoned industrial warehouse", prompts[0]["video_prompt"])
+
+    def test_einfuegen_nur_fuer_vorkommende_figuren_und_wiederholbar(self):
+        import steckbrief
+        briefe = {"MrMcRap": self.LOOK, "Cyntia": "long crimped ponytail"}
+        p = "[Shot 1] MrMcRap raps on stage. [Shot 2] At 00:05.000, the crowd cheers. Final state: x."
+        e = steckbrief.einfuegen(p, briefe)
+        self.assertTrue(e.startswith("[Shot 1] " + steckbrief.MARKE + " MrMcRap ("), e)
+        self.assertNotIn("Cyntia", e)
+        self.assertEqual(steckbrief.einfuegen(e, briefe), e)
+        self.assertIn("[Shot 2] At 00:05.000", e)
+
+    def test_prompt_check_warnt_bei_anderer_kleidung(self):
+        self._mit_steckbrief()
+        w = self.senden("/api/prompt_check", {"prompt": "[Shot 1] MrMcRap, wearing a red leather jacket, waves."})
+        self.assertIn("outfit", [x["regel"] for x in w])
+        w2 = self.senden("/api/prompt_check", {"prompt": "[Shot 1] MrMcRap waves the single silver microphone."})
+        self.assertNotIn("outfit", [x["regel"] for x in w2])
+
+    def _bild(self):
+        medien = Path(wert("CONFIG")["medien_ordner"])
+        medien.mkdir(parents=True, exist_ok=True)
+        bild = medien / "MrMcRap2.png"
+        bild.write_bytes(b"\x89PNG\r\n\x1a\nTEST")
+        fake = FakeBildOllama()
+        setze_ueberall("ollama_bild", lambda: fake)
+        return bild, fake
+
+    def test_steckbrief_aus_bild_ollama(self):
+        bild, fake = self._bild()
+        r = self.senden("/api/steckbrief_aus_bild", {"pfad": str(bild), "name": "MrMcRap", "ziel": "ollama"})
+        self.assertIn("royal-blue glossy puffer vest", r["look"])
+        self.assertEqual(len(fake.bilder), 1)
+        self.assertTrue(fake.bilder[0][0])            # Bild als base64 mitgeschickt
+        self.assertIn("turnaround", fake.system)       # Regel: mehrere Ansichten = eine Person
+        self.assertEqual(fake.entladen_n, 1)           # Grafikspeicher wieder frei
+
+    def test_steckbrief_aus_bild_ohne_modell(self):
+        bild, fake = self._bild()
+        fake.info = {"installiert": False, "sehen": None}
+        r = self.senden("/api/steckbrief_aus_bild", {"pfad": str(bild), "ziel": "ollama"}, erwarte=500)
+        self.assertIn("ollama pull qwen3-vl:8b-instruct", r["fehler"])
+        fake.info = {"installiert": True, "sehen": False}
+        r = self.senden("/api/steckbrief_aus_bild", {"pfad": str(bild), "ziel": "ollama"}, erwarte=500)
+        self.assertIn("keine Bilder sehen", r["fehler"])
+        self.assertEqual(fake.bilder, [])
+
+    def test_steckbrief_aus_bild_bruecke(self):
+        bild, _ = self._bild()
+        r = self.senden("/api/steckbrief_aus_bild", {"pfad": str(bild), "name": "MrMcRap", "ziel": "gemini"})
+        self.assertIn("MrMcRap2.png", r["auftrag"])
+        self.assertIn("gemini.google.com", r["url"])
+        a = self.senden("/api/steckbrief_antwort",
+                        {"text": "Hier ist der Steckbrief:\n\n`short platinum-blond hair, silver cargo pants`\nHinweis: Schuhe verdeckt"})
+        self.assertEqual(a["unsicher"], "Schuhe verdeckt")
+        self.assertIn("silver cargo pants", a["look"])
+        self.senden("/api/steckbrief_aus_bild", {"pfad": str(bild) + "x", "ziel": "claude"}, erwarte=404)
+
+    def test_uebersetzen_und_bibliothek(self):
+        self.ollama.antwort = {"look": "short platinum-blond hair, blue puffer vest, silver cargo pants"}
+        r = self.senden("/api/steckbrief_uebersetzen", {"text": "kurze platinblonde Haare, blaue Steppweste, silberne Cargohose"})
+        self.assertEqual(r["look"], "short platinum-blond hair, blue puffer vest, silver cargo pants")
+        liste = self.senden("/api/darsteller_speichern", {"name": "MrMcRap", "bild": "x.png", "steckbrief": r["look"]})
+        self.assertEqual([d for d in liste if d["name"] == "MrMcRap"][0]["steckbrief"], r["look"])
+
+    def test_nachdreh_bekommt_steckbrief(self):
+        self._mit_steckbrief(job_id="P1")
+        NachdrehTest._maestro_vorbereiten(self)
+        self.senden("/api/nachdreh/pruefen", {"clip_index": 0})
+        self.senden("/api/nachdreh/starten", {"bestaetigt": True, "kategorie": "other",
+                                              "problem": "Outfit falsch im ganzen Clip", "prompt": "[Shot 1] MrMcRap dances."})
+        polish = [x for n, x in self.maestro.aufrufe if n == "polish_take"][0]
+        self.assertIn("royal-blue puffer vest", polish["body"]["prompt"])
+
+    def test_planer_kennen_steckbrief(self):
+        import planer as pl
+        p = self._mit_steckbrief()
+        self.assertIn("FIXED LOOK", pl.figuren_text(p))
+        self.assertIn("FIXED LOOK", nachdreh.figuren_info(p))
+
+
+# ------------------------------------------------------------------ Werkstatt: Bild bearbeiten
+class BildBearbeitenTest(Basis):
+    def _png(self, pfad, b, h):
+        import struct
+        import zlib
+        roh = b"".join(b"\x00" + b"\x80" * (b * 3) for _ in range(h))
+        def chunk(t, d):
+            return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+        pfad.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", b, h, 8, 2, 0, 0, 0))
+                         + chunk(b"IDAT", zlib.compress(roh)) + chunk(b"IEND", b""))
+
+    def test_turnaround_behaelt_layout_und_format(self):
+        import werkstatt
+        bild = self.tmp / "turnaround.png"
+        self._png(bild, 1536, 1024)
+        self.assertEqual(werkstatt.bildgroesse(bild), (1536, 1024))
+        self.assertEqual(werkstatt.zielaufloesung((1536, 1024)), "1024x688")
+        self.ollama.antwort = {"area": "clothing", "new": "a colourful 90s rave tracksuit jacket and baggy pants"}
+        self.maestro.antworten.update({"get_creation_context": {"context_id": "C1", "model_type": "flux2_klein_9b"},
+                                       "prepare_authored_generation": {"prepared_id": "P1"}})
+        setze_ueberall("hochladen", lambda mcp, pfad, melden=None: "asset-1")
+        import planer as pl
+        alt = pl.hochladen
+        pl.hochladen = lambda mcp, pfad, melden=None: "asset-1"
+        try:
+            erg = werkstatt.bild_pruefen(self.maestro, self.ollama, wert("CONFIG"), str(bild), "neues 90er Outfit", "Neu", True)
+        finally:
+            pl.hochladen = alt
+        anw = erg["anweisung"]
+        self.assertIn("change only the clothing", anw)
+        self.assertIn("same multi-view layout", anw)
+        self.assertNotIn("Full body visible", anw)
+        body = [x for n, x in self.maestro.aufrufe if n == "get_creation_context"][0]["body"]
+        self.assertEqual(body["resolution"], "1024x688")
+        self.assertEqual(body["params"]["image_prompt_type"], "KI", "Ohne KI ignoriert FLUX das Ausgangsbild")
+
+
+class Maestro43Test(Basis):
+    """v1.14.0: Self Refiner, Maestro-Rejoin, Kandinsky (nur simuliert)."""
+
+    def test_self_refiner_im_kontext(self):
+        import planung, planer as pl
+        alt = pl.hochladen
+        pl.hochladen = lambda mcp, pfad, melden=None: "asset"
+        self.maestro.antworten["get_creation_context"] = {"context_id": "C1"}
+        try:
+            for an in (False, True):
+                p = self.projekt(art="kurzfilm", bilder=[], self_refiner=an, modell="h3_omni_pruned", briefing="Test")
+                planung.kontext_holen(p)
+                body = [x for n, x in self.maestro.aufrufe if n == "get_creation_context"][-1]["body"]
+                self.assertEqual("video_self_refiner" in body["params"], an)
+            self.maestro.fehler["get_creation_context"] = "unknown param video_self_refiner"
+            with self.assertRaises(planung.MaestroFehler) as e:
+                planung.kontext_holen(p)
+            self.assertIn("Self Refiner", str(e.exception))
+        finally:
+            pl.hochladen = alt
+
+    def test_maestro_rejoin(self):
+        import nachbearbeitung, schutz
+        schutz._OPS.pop("api.post_director_pipelines_by_pid_rejoin", None)
+        p = self.projekt(job_id="PJ1")
+        self.maestro.antworten["execute_operation"] = {"result": {"filename": "F:/out/PJ1_joined.mp4"}}
+        nachbearbeitung.maestro_rejoin()
+        op = [a for n, a in self.maestro.aufrufe if n == "execute_operation"][-1]
+        self.assertEqual(op["operation_id"], "api.post_director_pipelines_by_pid_rejoin")
+        self.assertEqual(op["path_params"], {"pid": "PJ1"})
+        self.assertNotIn("body", op)
+        self.assertEqual(wert("AKTUELL")["maestro_rejoins"][-1]["datei"], "PJ1_joined.mp4")
+        wert("AKTUELL")["verwaist"] = True
+        with self.assertRaises(nachbearbeitung.MaestroFehler):
+            nachbearbeitung.maestro_rejoin()
+        wert("AKTUELL")["verwaist"] = False
+        self.maestro.fehler["execute_operation"] = "binary transfers are not supported"
+        with self.assertRaises(nachbearbeitung.MaestroFehler) as e:
+            nachbearbeitung.maestro_rejoin()
+        self.assertIn("4.3.0", str(e.exception))
+
+    def test_kandinsky_als_methode(self):
+        import export
+        o = export.optionen_pruefen({"hochskalieren": "kandinsky_video_2x"})
+        self.assertEqual(o["hochskalieren"], "kandinsky_video_2x")
+        html = (BASIS / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('value="kandinsky_video_2x"', html)
+        self.assertIn('id="rejoinKnopf"', html)
+        self.assertLess(html.index('id="selfRefiner"'), html.index("<script"))
+
+
+class Layout115Test(Basis):
+    """v1.15.0: Jede ID nur einmal, jede vom Skript benutzte ID existiert; Kurzstand fuer die Kopfzeile."""
+
+    def test_ids_eindeutig_und_vorhanden(self):
+        import collections
+        html = (BASIS / "static" / "index.html").read_text(encoding="utf-8")
+        i = html.index('<script src="/static/versionen.js">')
+        ids = re.findall(r'\sid="([^"]+)"', html[:i])
+        doppelt = [k for k, c in collections.Counter(ids).items() if c > 1]
+        self.assertEqual(doppelt, [], "Doppelte IDs – ein Knopf waere wirkungslos")
+        benutzt = set(re.findall(r"\$\('([A-Za-z0-9_]+)'\)", html[i:]))
+        dynamisch = {"wsDl", "reiheOk", "reiheStart", "benchOk", "benchStart"}      # werden erst vom Skript erzeugt
+        self.assertEqual(sorted(benutzt - set(ids) - dynamisch), [])
+        for knopf in ("cfgSpeichernKnopf", "speichernKnopf", "planKnopf", "renderKnopf", "unterreiter", "projektKopf"):
+            self.assertIn(f'id="{knopf}"', html)
+
+    def test_stand_fuer_kopfzeile(self):
+        self.projekt(name="Shockwave", status="wartet_auf_ok", exporte=[{"video": "a.mp4"}])
+        r = self.holen("/api/stand")
+        self.assertEqual((r["name"], r["status_de"], r["clips"], r["exporte"]), ("Shockwave", "wartet auf Freigabe", 3, 1))
+
+
+class GrafikTest(Basis):
+    """v1.16.0: Wellenform, Clip-Vorschaubild, Zeitleisten-Daten (mit echtem ffmpeg, falls vorhanden)."""
+
+    def _clips(self, pid, fehlt=()):
+        aus = self.tmp / "ausgabe"
+        for i in range(3):
+            if i in fehlt:
+                continue
+            subprocess.run([ffmpeg(), "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=12",
+                            "-t", "2", "-pix_fmt", "yuv420p", str(aus / f"{pid}_c{i}.mp4")], check=True)
+            (aus / f"{pid}_c{i}.meta.json").write_text(json.dumps(
+                {"director_pipeline_id": pid, "director_artifact_kind": "clip", "director_clip_index": i}))
+        return aus
+
+    def test_wellenform_und_zwischenspeicher(self):
+        if not ffmpeg():
+            self.skipTest("ffmpeg nicht installiert")
+        import grafik
+        song = self.tmp / "song.wav"
+        subprocess.run([ffmpeg(), "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=f=220:d=3", str(song)], check=True)
+        w = grafik.wellenform(wert("CONFIG"), song, punkte=50)
+        self.assertAlmostEqual(w["dauer"], 3.0, delta=0.1)
+        self.assertEqual(len(w["spitzen"]), 50)
+        self.assertEqual(max(w["spitzen"]), 1.0)
+        self.assertEqual(grafik.wellenform(wert("CONFIG"), song, punkte=50), w)      # aus dem Zwischenspeicher
+
+    def test_zeitleiste_waehrend_des_renderns(self):
+        if not ffmpeg():
+            self.skipTest("ffmpeg nicht installiert")
+        self._clips("ZL1", fehlt=(2,))                     # Clip 3 noch nicht fertig: darf nicht stoeren
+        self.projekt(job_id="ZL1", art="kurzfilm",
+                     clips_anzeige=[{"nr": i + 1, "label": f"T{i}", "abschnitt": "Refrain" if i else "Intro"} for i in range(3)])
+        d = self.holen("/api/zeitleiste")
+        self.assertEqual(d["dateien"], {"1": "ZL1_c0.mp4", "2": "ZL1_c1.mp4"})
+        self.assertEqual([c["abschnitt"] for c in d["clips"]], ["Intro", "Refrain", "Refrain"])
+        self.assertEqual((d["clips"][1]["start"], d["clips"][1]["ende"]), (3.0, 6.0))
+        self.assertIsNone(d["welle"])                       # Kurzfilm: kein Song
+        bild = self.holen("/api/clipbild?name=ZL1_c0.mp4")
+        self.assertTrue(bild[:3] == b"\xff\xd8\xff", "JPG erwartet")
+
+    def test_originale_tolerant(self):
+        import schnitt
+        aus = self.tmp / "ausgabe"
+        (aus / "T_c1.mp4").write_bytes(b"x")
+        (aus / "T_c1.meta.json").write_text(json.dumps({"director_pipeline_id": "T", "director_artifact_kind": "clip",
+                                                        "director_clip_index": 1}))
+        self.assertEqual(schnitt.originale({"job_id": "T"}, aus), {1: "T_c1.mp4"})
+        with self.assertRaises(MaestroFehler):           # lokale_clips bleibt streng
+            schnitt.lokale_clips({"job_id": "T", "fenster": [{}, {}]}, aus)
+
+
+class TestVarianteTest(Basis):
+    """v1.16.1: Testlauf mit eigener Aufloesung, Self Refiner und festem Seed."""
+
+    def test_variante_im_kontext(self):
+        import render, planer as pl
+        alt, alt_plan = pl.hochladen, pl.plan_bauen
+        pl.hochladen = lambda mcp, pfad, melden=None: "asset"
+        pl.plan_bauen = lambda kontext, tf, prompts: {"clips": prompts}
+        self.maestro.antworten["get_creation_context"] = {"context_id": "C1", "timeline": {"windows": [
+            {"id": "w1", "index": 1, "start_seconds": 0, "end_seconds": 5, "duration_frames": 120}]}}
+        self.maestro.antworten["prepare_authored_generation"] = {"prepared_id": "P1"}
+        try:
+            self.projekt(bilder=[], briefing="Test", prompts=[{"video_prompt": "[Shot 1] Tom sings. Final state: Tom stands."}],
+                         fenster=[{"index": 1, "start_seconds": 0, "end_seconds": 5}], modell="minimax_h3_ref2va_fused_turbo")
+            render.testlauf_vorbereiten(1, False, "1152x640", True, 4242)
+            body = [x for n, x in self.maestro.aufrufe if n == "get_creation_context"][-1]["body"]
+            self.assertEqual(body["resolution"], "1152x640")
+            self.assertEqual(body["params"]["video_self_refiner"], 1)
+            self.assertNotIn("seed", body["params"])        # Director wuerfelt selbst (seed=-1 fest)
+            self.assertEqual(render.TEST["variante"], {"aufloesung": "1152x640", "self_refiner": True, "seed": None, "dauer": 5.0})
+            render.testlauf_vorbereiten(1, False)                       # ohne Angaben: wie bisher kleinste Aufloesung
+            body = [x for n, x in self.maestro.aufrufe if n == "get_creation_context"][-1]["body"]
+            self.assertNotIn("seed", body["params"])
+            self.assertNotIn("video_self_refiner", body["params"])
+        finally:
+            pl.hochladen, pl.plan_bauen = alt, alt_plan
+
+
+class NamenMehrteiligTest(unittest.TestCase):
+    """v1.16.3: mehrteilige Figurennamen werden nicht mehr fuer abgeschnitten gehalten und nicht verdoppelt."""
+
+    def test_mehrteiliger_name(self):
+        import pruefung
+        n = ["Chris Santa ohne Brille"]
+        p = "[Shot 1] Medium shot of Chris Santa ohne Brille dancing. Final state: Chris Santa ohne Brille stands."
+        self.assertEqual(pruefung.namen_stellen(p, n), [])
+        self.assertEqual(pruefung.namen_reparieren(p, n)[0], p)
+
+    def test_verdoppelt_aufraeumen(self):
+        import pruefung
+        n = ["Chris Santa ohne Brille"]
+        kaputt = "Shot of Chris Santa ohne Brille Santa ohne Brille Santa ohne Brille in the room, Chris waves."
+        sauber, k = pruefung.namen_entdoppeln(kaputt, n)
+        self.assertEqual(sauber, "Shot of Chris Santa ohne Brille in the room, Chris waves.")
+        self.assertEqual(k, 1)
+        repariert = pruefung.namen_reparieren(kaputt, n)[0]
+        self.assertEqual(repariert, "Shot of Chris Santa ohne Brille in the room, Chris Santa ohne Brille waves.")
+        self.assertEqual(pruefung.namen_reparieren(repariert, n)[0], repariert)      # bleibt stabil
+
+    def test_einteiliger_name_wie_bisher(self):
+        import pruefung
+        self.assertEqual(pruefung.namen_reparieren("MrMc sings.", ["MrMcRap"])[0], "MrMcRap sings.")
+
+
+class BildNachtraeglichTest(Basis):
+    """v1.16.4: Ortsbild in einen fertigen Plan aufnehmen."""
+
+    def test_ort_hinzufuegen(self):
+        bild = self.tmp / "Loft.png"
+        bild.write_bytes(b"x")
+        self.projekt(prompts=[{"video_prompt": "[Shot 1] Chris dances. Final state: Chris stands."}])
+        r = self.senden("/api/bild_hinzufuegen", {"pfad": str(bild), "rolle": "scene", "label": "Loft",
+                                                  "steckbrief": "a spacious industrial loft with an open kitchen"})
+        self.assertTrue(r["ok"])
+        import steckbrief
+        self.assertEqual(steckbrief.orte(wert("AKTUELL")), {"Loft": "a spacious industrial loft with an open kitchen"})
+        neu = steckbrief.alles_einfuegen(wert("AKTUELL")["prompts"][0]["video_prompt"], wert("AKTUELL"))
+        self.assertIn("Scene (identical in every clip): Loft = a spacious industrial loft", neu)
+        r = self.senden("/api/bild_hinzufuegen", {"pfad": str(bild), "rolle": "scene", "label": "Loft"})   # zweimal: kein Doppel
+        self.assertEqual(sum(1 for b in r["bilder"] if b["label"] == "Loft"), 1)
+        self.assertIn("fehler", self.senden("/api/bild_hinzufuegen", {"pfad": str(self.tmp / "fehlt.png")}, erwarte=400))
+
+    def test_ort_auch_in_eingaben(self):
+        """v1.19.0: das nachtraeglich aufgenommene Bild steht auch in den Formulareingaben (Besetzung)."""
+        import planer as pl
+        bild = self.tmp / "Loft.png"
+        bild.write_bytes(b"x")
+        self.projekt(name="Xmas", prompts=[{"video_prompt": "[Shot 1] Chris dances. Final state: Chris stands."}])
+        pl.eingaben_speichern("Xmas", {"name": "Xmas", "besetzung": {"chris.png": {"label": "Chris", "rolle": "character"}}})
+        self.senden("/api/bild_hinzufuegen", {"pfad": str(bild), "rolle": "scene", "label": "Loft", "steckbrief": "loft"})
+        bes = pl.eingaben_laden("Xmas")["besetzung"]
+        self.assertEqual(bes[str(bild)]["rolle"], "scene")
+        self.assertIn("chris.png", bes)
+
+
+# ------------------------------------------------------------------ Rendern
+class RenderTest(Basis):
+    def test_freigabe_an_gezeigte_fassung_gebunden(self):
+        self.projekt(prepared_id="NEU", status="wartet_auf_ok")
+        self.senden("/api/rendern", {"bestaetigt": True, "prepared_id": "ALT"})
+        a = self.warte_aufgabe()
+        self.assertIn("geändert", a["fehler"])
+        self.assertNotIn("submit_authored_generation", self.maestro.namen())
+
+    def test_ohne_freigabe_kein_render(self):
+        self.projekt(prepared_id="NEU", status="wartet_auf_ok")
+        self.senden("/api/rendern", {"prepared_id": "NEU"}, erwarte=400)
+
+    def test_zeitueberschreitung_fragt_nach(self):
+        self.projekt(prepared_id="NEU", status="wartet_auf_ok", request_submit="submit-ALT")
+        self.maestro.fehler["submit_authored_generation"] = "Zeitueberschreitung beim Warten"
+        self.maestro.antworten["get_submission"] = {"job_id": "J1"}
+        setze_ueberall("time", _ZeitOhneSchlaf())
+        try:
+            self.senden("/api/rendern", {"bestaetigt": True, "prepared_id": "NEU"})
+            a = self.warte_aufgabe()
+        finally:
+            setze_ueberall("time", time)
+        self.assertEqual(a["fehler"], "")
+        nachfrage = [x for n, x in self.maestro.aufrufe if n == "get_submission"]
+        self.assertEqual(nachfrage[0]["request_id"], "submit-NEU")
+        self.assertEqual(wert("AKTUELL")["job_id"], "J1")
+
+
+class _ZeitOhneSchlaf:
+    def __getattr__(self, name):
+        return getattr(time, name)
+
+    @staticmethod
+    def sleep(_):
+        pass
+
+
+# ------------------------------------------------------------------ Nachdreh
+class NachdrehTest(Basis):
+    def _maestro_vorbereiten(self):
+        clips = [{"video_filename": f"clip{i + 1}.mp4", "video_prompt": "subject_definitions Subject 1 is character, who"}
+                 for i in range(3)]
+        self.maestro.antworten.update({
+            "execute_operation": {"result": {"status": "completed", "clips": clips}},
+            "inspect_take": lambda a: {"review_id": "R-" + a["body"]["asset"]["filename"]},
+            "record_take_review": {"ok": True},
+            "create_polish_budget": {"budget_id": "B1"},
+            "polish_take": {"job_id": "N1"},
+            "get_job": {"status": "completed", "output_files": ["F:\\out\\neu3.mp4"]},
+        })
+
+    def test_ablauf_pruefen_starten_fertig_verwerfen(self):
+        self.projekt(job_id="P1", status="fertig")
+        self._maestro_vorbereiten()
+        pr = self.senden("/api/nachdreh/pruefen", {"clip_index": 2})
+        self.assertIn("MrMcRap", pr["prompt"], "Eigener Prompt mit Namen statt Maestros Fassung")
+        self.assertEqual(pr["budget"]["clip_benutzt"], 0)
+        self.senden("/api/nachdreh/starten", {"bestaetigt": True, "kategorie": "other",
+                                              "problem": "Cyntia trägt falsche Kleidung", "prompt": "[Shot 1] MrMcRap neu."})
+        polish = [x for n, x in self.maestro.aufrufe if n == "polish_take"][0]
+        self.assertEqual(polish["body"]["clip_index"], 2)
+        st = self.holen("/api/nachdreh/status")
+        self.assertEqual(st["phase"], "fertig")
+        self.assertEqual(st["clip"], 3)
+        # erneut pruefen: neueste Fassung + zuletzt benutzter Prompt + Budget zaehlt
+        pr2 = self.senden("/api/nachdreh/pruefen", {"clip_index": 2})
+        self.assertEqual(pr2["datei"], "neu3.mp4")
+        self.assertEqual(pr2["prompt"], "[Shot 1] MrMcRap neu.")
+        self.assertEqual(pr2["budget"]["clip_benutzt"], 1)
+        self.senden("/api/nachdreh/verwerfen", {})
+        self.assertEqual(wert("AKTUELL")["nachdreh"]["status"], "verworfen")
+
+    def test_budget_aufgebraucht(self):
+        self.projekt(job_id="P1", nachdreh_verlauf=[{"job_id": f"j{i}", "clip_index": 0, "status": "fertig"} for i in range(3)])
+        self._maestro_vorbereiten()
+        antwort = self.senden("/api/nachdreh/pruefen", {"clip_index": 0}, erwarte=409)
+        self.assertIn("3×", antwort["fehler"])
+
+    def test_ki_auftrag_enthaelt_regeln(self):
+        self.projekt(job_id="P1")
+        self._maestro_vorbereiten()
+        self.senden("/api/nachdreh/pruefen", {"clip_index": 0})
+        r = self.senden("/api/nachdreh/ki_auftrag", {"problem": "Falsche Kleidung bei Cyntia", "ziel": "gemini"})
+        self.assertIn("STRICT RULES", r["auftrag"])
+        self.assertIn("silver bomber jacket", r["auftrag"])
+        self.assertIn("gemini", r["url"])
+
+
+# ------------------------------------------------------------------ v1.17.0
+class V117Test(Basis):
+    """Nebenfiguren mit festem Aussehen, Nachdreh-Reihe, gelernte Zeiten."""
+
+    def _christmas(self, **extra):
+        return self.projekt(
+            bilder=[{"label": "Chris", "rolle": "character", "steckbrief": "red Santa jacket, crown t-shirt"}],
+            konzept={"figuren": [{"name": "Chris", "beschreibung": "Gastgeber"},
+                                 {"name": "Party Friends", "beschreibung": "Freunde in Winterkleidung"}]},
+            prompts=[{"video_prompt": "[Shot 1] Chris dances while Party Friends cheer. Final state: all dance."},
+                     {"video_prompt": "[Shot 1] Chris cooks alone, no other people. Final state: Chris cooks."},
+                     {"video_prompt": "[Shot 1] Chris waves at the guests. Final state: Chris waves."}], **extra)
+
+    def test_nebenfiguren_vorschlag_speichern_einfuegen(self):
+        import steckbrief
+        self._christmas()
+        self.ollama.antwort = {"aussehen": "eight adults in knit sweaters (green, grey) and jeans"}
+        r = self.senden("/api/nebenfiguren", {"name": "Party Friends", "vorschlag": True})
+        self.assertIn("knit sweaters", r["aussehen"])
+        liste = self.senden("/api/nebenfiguren", {"name": "Party Friends", "aussehen": r["aussehen"]})["liste"]
+        eintrag = [n for n in liste if n["name"] == "Party Friends"][0]
+        self.assertEqual((eintrag["quelle"], eintrag["clips"]), ("eigen", [1]))
+        self.assertNotIn("Chris", [n["name"] for n in liste], "Hauptfigur ist keine Nebenfigur")
+        p = wert("AKTUELL")
+        eins = steckbrief.alles_einfuegen(p["prompts"][0]["video_prompt"], p)
+        self.assertIn("Other people (identical in every clip): Party Friends = eight adults in knit sweaters", eins)
+        self.assertIn("only Chris wears the outfit", eins)
+        self.assertEqual(steckbrief.alles_einfuegen(eins, p), eins, "idempotent")
+        self.assertLess(eins.index("Fixed look"), eins.index("Other people"))
+        zwei = steckbrief.alles_einfuegen(p["prompts"][1]["video_prompt"], p)
+        self.assertNotIn("Other people", zwei, "nur in Clips, in denen die Nebenfigur vorkommt")
+        self.senden("/api/nebenfiguren", {"name": "Chris", "aussehen": "x"}, erwarte=400)
+
+    def test_nebenfiguren_automatisch_beim_nachdreh(self):
+        self._christmas(job_id="P1", status="fertig")
+        NachdrehTest._maestro_vorbereiten(self)
+        self.ollama.antwort = {"aussehen": "eight adults in plain winter sweaters and jeans"}
+        self.senden("/api/nachdreh/pruefen", {"clip_index": 0})
+        self.senden("/api/nachdreh/starten", {"bestaetigt": True, "kategorie": "subject_identity",
+                                              "problem": "Gäste tragen das Outfit von Chris",
+                                              "prompt": "[Shot 1] Chris dances while Party Friends cheer."})
+        polish = [x for n, x in self.maestro.aufrufe if n == "polish_take"][0]
+        self.assertIn("Party Friends = eight adults in plain winter sweaters", polish["body"]["prompt"])
+        self.assertIn("Party Friends", wert("AKTUELL")["nebenfiguren_auto"])
+
+    def test_promptcheck_gruppe_ohne_aussehen(self):
+        import pruefung as pc
+        regeln = lambda t, neben=None: [w["regel"] for w in pc.pruefen(t, nebenfiguren=neben or {})]
+        self.assertIn("nebenfigur", regeln("[Shot 1] Chris waves at the guests. Final state: Chris waves."))
+        self.assertNotIn("nebenfigur", regeln("[Shot 1] Chris cooks, no other people. Final state: Chris cooks."))
+        self.assertNotIn("nebenfigur", regeln("[Shot 1] Chris and the Party Friends dance. Final state: x.",
+                                               {"Party Friends": "eight adults in sweaters"}))
+
+    def test_nachdreh_reihe(self):
+        self.projekt(job_id="P1", status="fertig", self_refiner=True)
+        NachdrehTest._maestro_vorbereiten(self)
+        plan = self.senden("/api/nachdreh/reihe_pruefen", {"clips": [3, 1, 3, 9]})
+        self.assertEqual(plan["gehen"], [1, 3])
+        self.assertTrue(plan["ohne_refiner"])
+        self.senden("/api/nachdreh/reihe", {"bestaetigt": True, "clips": [1, 3], "problem": "kurz"}, erwarte=400)
+        self.senden("/api/nachdreh/reihe", {"clips": [1, 3], "problem": "Gäste tragen das Outfit"}, erwarte=400)
+        setze_ueberall("time", _ZeitOhneSchlaf())
+        try:
+            self.senden("/api/nachdreh/reihe", {"bestaetigt": True, "clips": [1, 3], "kategorie": "subject_identity",
+                                                "problem": "Gäste tragen das Outfit der Hauptfigur", "uebernehmen": False})
+            a = self.warte_aufgabe()
+        finally:
+            setze_ueberall("time", time)
+        self.assertEqual(a["fehler"], "")
+        polish = [x["body"]["clip_index"] for n, x in self.maestro.aufrufe if n == "polish_take"]
+        self.assertEqual(polish, [0, 2])
+        verlauf = wert("AKTUELL")["nachdreh_verlauf"]
+        self.assertEqual([(v["clip_index"], v["status"]) for v in verlauf], [(0, "fertig"), (2, "fertig")])
+        self.assertNotIn("_reihe", wert("AKTUELL"))
+        self.assertIn("2 von 2", " ".join(a["log"]))
+
+    def test_gruppen_unscharf(self):
+        import steckbrief as sb
+        import pruefung as pc
+        neben = {"Party Friends": "eight adults in knit sweaters and jeans", "Auntie": "older woman with two braids"}
+        self.assertTrue(sb.ist_gruppe("Party Friends", neben["Party Friends"]))
+        self.assertFalse(sb.ist_gruppe("Auntie", neben["Auntie"]))
+        satz = sb.neben_satz("[Shot 1] Auntie and the Party Friends cheer.", neben, ["Chris"])
+        self.assertIn("Party Friends = eight adults in knit sweaters and jeans, in wide shots they stay in the softly "
+                      "blurred background", satz)
+        self.assertNotIn("Auntie = older woman with two braids, in wide", satz)
+        regeln = lambda t: [w["regel"] for w in pc.pruefen(t, nebenfiguren=neben)]
+        self.assertIn("gruppe_scharf", regeln("[Shot 1] Wide shot of the loft as the Party Friends dance. Final state: x."))
+        self.assertNotIn("gruppe_scharf", regeln("[Shot 1] Wide shot of Chris, the Party Friends softly out of focus "
+                                                 "behind him. Final state: x."))
+        self.assertNotIn("gruppe_scharf", regeln("[Shot 1] Medium shot of the Party Friends laughing. Final state: x."))
+        self.assertTrue(sb.gruppe_im_prompt("[Shot 1] Chris greets the guests.", {}))
+        self.assertFalse(sb.gruppe_im_prompt("[Shot 1] Chris cooks, no other people.", {}))
+
+    def test_easy_modus_teile_vorhanden(self):
+        """v1.18.0: jedes Element, das der Easy-Modus umhaengt, gibt es genau einmal; Seite und Nav-Knopf existieren."""
+        html = (BASIS / "static" / "index.html").read_text(encoding="utf-8")
+        teile = set(re.findall(r"'([A-Za-z]+)'", " ".join(re.findall(r"teile:\[([^\]]*)\]", html))))
+        self.assertGreaterEqual(len(teile), 15)
+        for t in teile:
+            self.assertEqual(len(re.findall(r'id="%s"' % t, html)), 1, t)
+        self.assertIn('id="easy"', html)
+        self.assertIn('data-seite="easy"', html)
+        self.assertLess(html.index('id="easy"'), html.index("<script>"))
+
+    def test_zeiten_lernen(self):
+        import zeiten
+        alt = zeiten.DATEI
+        zeiten.DATEI = self.tmp / "zeiten.json"
+        try:
+            s = zeiten.schaetzen("flashvsr2", 251.2)
+            self.assertEqual(s["quelle"], "erfahrung")
+            self.assertAlmostEqual(s["sek"] / 60, 312, delta=5)
+            self.assertEqual(zeiten.abschnitte(251.2), 19)
+            self.assertGreater(zeiten.zeitlimit("flashvsr2", 600), 6 * 3600)
+            zeiten.merken("flashvsr2", 100, 5000)
+            zeiten.merken("flashvsr2", 100, 6000)
+            s = zeiten.schaetzen("flashvsr2", 100)
+            self.assertEqual((s["quelle"], s["basis"]), ("gelernt", 2))
+            self.assertIn("aus 2 eigenen Läufen", zeiten.text("flashvsr2", 100))
+        finally:
+            zeiten.DATEI = alt
+
+
+# ------------------------------------------------------------------ v1.19.0
+class BenchmarkTest(Basis):
+    """Benchmark: vorbereiten ohne Render, nur mit passender Freigabe starten, Bericht ohne Pfade."""
+
+    def test_benchmark_ablauf(self):
+        import benchmark, planer as pl, export, galerie, render
+        alt = (pl.hochladen, pl.plan_bauen, export.hochskalieren, export.exportieren, galerie.neue_videos,
+               render._pipeline_status, benchmark.hardware, benchmark.DATEI)
+        pl.hochladen = lambda mcp, pfad, melden=None: "asset"
+        pl.plan_bauen = lambda kontext, tf, prompts: {"clips": prompts}
+        bild = self.tmp / "Charaktere" / "person.png"
+        bild.parent.mkdir(parents=True, exist_ok=True)
+        bild.write_bytes(b"png")
+        self.maestro.antworten["get_creation_context"] = {"context_id": "C1", "timeline": {"windows": [
+            {"id": "w1", "index": 1, "start_seconds": 0, "end_seconds": 10, "duration_frames": 240}]}}
+        self.maestro.antworten["prepare_authored_generation"] = {"prepared_id": "P1"}
+        self.maestro.antworten["submit_authored_generation"] = {"job_id": "J1"}
+        render._pipeline_status = lambda pid: {"status": "completed"}
+        galerie.neue_videos = lambda cfg, seit: ["bench_clip.mp4", "bench_multiclip.mp4"]
+        aufrufe = []
+        export.hochskalieren = lambda mcp, name, methode, melden, **kw: aufrufe.append(("hoch", name, kw)) or "bench_up.mp4"
+        export.exportieren = lambda cfg, projekt, ordner, o, mcp=None, melden=print: aufrufe.append(("export", o["quelle"])) or {}
+        benchmark.hardware = lambda: {"gpu": "RTX 4060", "vram_gb": 8, "treiber": "1.0", "cpu": "i5", "ram_gb": 32,
+                                      "system": "Windows 11", "maestro": "4.3.1", "assistent": "1.19.0"}
+        benchmark.DATEI = self.tmp / "benchmark.json"
+        setze_ueberall("time", _ZeitOhneSchlaf())
+        try:
+            self.senden("/api/benchmark/pruefen", {"bild": str(bild)})
+            self.warte_aufgabe()
+            st = self.holen("/api/benchmark")
+            self.assertEqual(st["status"], "wartet_auf_ok")
+            self.assertNotIn("submit_authored_generation", [n for n, _ in self.maestro.aufrufe], "prüfen rendert nichts")
+            ctx = [x["body"] for n, x in self.maestro.aufrufe if n == "get_creation_context"]
+            self.assertEqual([c.get("params", {}).get("video_self_refiner") for c in ctx], [None, 1])
+            self.assertEqual({c["resolution"] for c in ctx}, {"960x544"})
+            self.senden("/api/benchmark/starten", {"prepared_ids": st["prepared_ids"]}, erwarte=400)
+            self.senden("/api/benchmark/starten", {"bestaetigt": True, "prepared_ids": ["x", "y"]}, erwarte=409)
+            self.senden("/api/benchmark/starten", {"bestaetigt": True, "prepared_ids": st["prepared_ids"]})
+            a = self.warte_aufgabe()
+            self.assertEqual(a["fehler"], "")
+            self.assertEqual(len([n for n, _ in self.maestro.aufrufe if n == "submit_authored_generation"]), 2)
+            self.assertEqual(aufrufe[0][:2], ("hoch", "bench_clip.mp4"))
+            self.assertEqual(aufrufe[1], ("export", "bench_up.mp4"))
+            st = self.holen("/api/benchmark")
+            self.assertEqual(st["status"], "fertig")
+            self.assertIn("GPU: RTX 4060 (8 GB VRAM)", st["bericht"])
+            self.assertNotIn(str(self.tmp), st["bericht"], "keine Pfade im Bericht")
+            self.assertNotIn("person.png", st["bericht"])
+            self.assertEqual(len(st["verlauf"]), 1)
+        finally:
+            setze_ueberall("time", time)
+            (pl.hochladen, pl.plan_bauen, export.hochskalieren, export.exportieren, galerie.neue_videos,
+             render._pipeline_status, benchmark.hardware, benchmark.DATEI) = alt
+
+    def test_laufzeit_endet(self):
+        import render
+        p = {"status": "fertig", "job_start": 1000.0, "job_ende": 4600.0}
+        self.assertEqual(render._ende(p, "completed", []), 4600.0)
+        self.assertGreater(render._ende({"status": "rendert"}, "running", []), 1e9)
+
+
+# ------------------------------------------------------------------ Galerie & Schnitt
+class GalerieSchnittTest(Basis):
+    def test_referenzbild_loeschen(self):
+        medien = Path(wert("CONFIG")["medien_ordner"])
+        (medien / "Bilder").mkdir(parents=True, exist_ok=True)
+        bild = medien / "Bilder" / "falsch.png"
+        bild.write_bytes(b"x")
+        self.assertIn(str(bild), self.holen("/api/dateien")["bilder"])
+        erg = self.senden("/api/bild_loeschen", {"pfad": str(bild)})
+        self.assertTrue(erg.get("ok"))
+        self.assertFalse(bild.exists())
+        self.assertNotIn(str(bild), self.holen("/api/dateien")["bilder"])
+        fremd = self.tmp / "fremd.png"
+        fremd.write_bytes(b"x")
+        self.assertIn("fehler", self.senden("/api/bild_loeschen", {"pfad": str(fremd)}, erwarte=403))
+        self.assertTrue(fremd.exists())
+
+    def _datei(self, name, meta):
+        (self.tmp / "ausgabe" / name).write_bytes(b"x")
+        (self.tmp / "ausgabe" / (Path(name).stem + ".meta.json")).write_text(json.dumps(meta), encoding="utf-8")
+
+    def test_galerie_clipnummern(self):
+        self.projekt(job_id="PG")
+        planer.projekt_speichern(wert("AKTUELL"))
+        self._datei("g_a.mp4", {"director_pipeline_id": "PG", "director_artifact_kind": "clip", "director_clip_index": 1})
+        dateien = {d["name"]: d for d in self.holen("/api/galerie")["dateien"]}
+        self.assertEqual(dateien["g_a.mp4"]["clip_nr"], 2)
+        self.assertEqual(dateien["g_a.mp4"]["clip_titel"], "Titel 2")
+
+    def test_zusammenschneiden_mit_blende(self):
+        if not ffmpeg():
+            self.skipTest("ffmpeg nicht installiert")
+        aus = self.tmp / "ausgabe"
+        for i, (gr, fps) in enumerate([("960x544", 24), ("962x540", 25), ("960x544", 24)]):
+            subprocess.run([ffmpeg(), "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"testsrc=size={gr}:rate={fps}",
+                            "-t", "3.3", "-c:v", "libx264", str(aus / f"s{i}.mp4")], check=True)
+        song = self.tmp / "song.mp3"
+        subprocess.run([ffmpeg(), "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=f=220", "-t", "9", str(song)], check=True)
+        p = self.projekt(job_id="PS", song=str(song), einstellungen={"resolution": "960x544"})
+        clips = schnitt.clip_liste(p, [{"video_filename": f"s{i}.mp4"} for i in range(3)], aus)
+        ziel = schnitt.zusammenschneiden(wert("CONFIG"), p, clips, aus, lambda t: None, "blende", 0.5)
+        if not ffprobe():
+            self.skipTest("ffprobe nicht gefunden")
+        dauer = float(subprocess.run([ffprobe(), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                      str(ziel)], capture_output=True, text=True).stdout.strip() or 0)
+        self.assertAlmostEqual(dauer, 9.0, delta=0.15)
+        meta = json.loads(ziel.with_suffix(".meta.json").read_text(encoding="utf-8"))
+        self.assertEqual(meta["director_artifact_kind"], "joined")
+
+
+class ExportTest(Basis):
+    """Export v1.13.0: Format, Lautheit, Vorschaubild, Hochskalieren ueber Maestro (simuliert)."""
+
+    def _video(self, name, groesse="320x180", sek=2):
+        aus = self.tmp / "ausgabe"
+        subprocess.run([ffmpeg(), "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"testsrc=size={groesse}:rate=24",
+                        "-f", "lavfi", "-i", "sine=f=440:sample_rate=48000", "-t", str(sek), "-c:v", "libx264",
+                        "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(aus / name)], check=True)
+        return aus / name
+
+    def test_filter_groessen(self):
+        import export
+        self.assertEqual(export.filter_bauen("original", "", 960, 544, False)[1:], (960, 544))
+        self.assertEqual(export.filter_bauen("original", "", 1920, 1088, True)[1:], (1920, 1080))
+        self.assertEqual(export.filter_bauen("shorts", "ausschnitt", 960, 544, False)[1:], (1080, 1920))
+        self.assertIn("boxblur", export.filter_bauen("shorts", "unschaerfe", 960, 544, False)[0])
+        o = export.optionen_pruefen({"format": "quatsch", "hochskalieren": "rm -rf", "quelle": "../../x.mp4"})
+        self.assertEqual((o["format"], o["hochskalieren"], o["quelle"]), ("original", "aus", "x.mp4"))
+
+    def test_quellen_schnitt_und_maestro_gesamtvideo(self):
+        import export
+        p = self.projekt(job_id="PX", schnitte=[{"datei": "mein_schnitt.mp4"}])
+        aus = self.tmp / "ausgabe"
+        (aus / "mein_schnitt.mp4").write_bytes(b"x")
+        (aus / "maestro_ganz.mp4").write_bytes(b"x")
+        (aus / "maestro_ganz.meta.json").write_text(json.dumps({"director_pipeline_id": "PX", "director_artifact_kind": "joined"}))
+        (aus / "fremd.mp4").write_bytes(b"x")
+        (aus / "fremd.meta.json").write_text(json.dumps({"director_pipeline_id": "ANDERS", "director_artifact_kind": "joined"}))
+        self.assertEqual(export.quellen(p, aus), ["mein_schnitt.mp4", "maestro_ganz.mp4"])
+
+    def test_export_shorts_mit_lautheit_und_vorschaubild(self):
+        if not ffmpeg():
+            self.skipTest("ffmpeg nicht installiert")
+        import export
+        quelle = self._video("ex_quelle.mp4")
+        p = self.projekt(job_id="PE", name="Export Test", schnitte=[{"datei": quelle.name}])
+        log = []
+        erg = export.exportieren(wert("CONFIG"), p, quelle.parent, {"format": "shorts", "shorts_modus": "unschaerfe",
+                                                                     "lautheit": True, "vorschaubild": True}, None, log.append)
+        ziel = quelle.parent / erg["video"]
+        info = export.video_info(ffmpeg(), ziel)
+        self.assertEqual((info["breite"], info["hoehe"]), (1080, 1920))
+        self.assertTrue(info["ton"])
+        self.assertTrue((quelle.parent / erg["vorschaubild"]).is_file())
+        meta = json.loads(ziel.with_suffix(".meta.json").read_text(encoding="utf-8"))
+        self.assertEqual(meta["export"]["format"], "shorts")
+        self.assertTrue(any("-14 LUFS" in t for t in log), log)
+        # Galerie zeigt es als Export
+        dateien = {d["name"]: d for d in self.holen("/api/galerie")["dateien"]}
+        self.assertTrue(dateien[erg["video"]]["art"].startswith("Export · Shorts"))
+
+    def test_hochskalieren_ueber_maestro(self):
+        if not ffmpeg():
+            self.skipTest("ffmpeg nicht installiert")
+        import export
+        quelle = self._video("hs_quelle.mp4", "480x272")
+        self._video("hs_quelle_upscaled.mp4", "960x544")   # das "liefert" Maestro
+
+        class FakeMCP:
+            def __init__(self):
+                self.aufrufe, self.n = [], 0
+
+            def aufruf(self, name, args=None, timeout=0):
+                self.aufrufe.append((name, args))
+                if name == "list_operations":
+                    return {"operations": [{"operation_id": "api.post_tools_upscale"}]}
+                if name == "execute_operation" and args["operation_id"] == "api.post_tools_upscale":
+                    return {"result": {"job_id": "up1", "status": "queued"}}
+                if name == "get_job":      # Maestro fuehrt Werkzeug-Jobs evtl. nicht unter get_job
+                    raise export.MaestroFehler("job not found")
+                self.n += 1
+                if self.n < 2:
+                    return {"status": "running", "progress": 40, "message": "Upscaling..."}
+                return {"status": "completed", "output_files": ["F:/x/outputs/hs_quelle_upscaled.mp4"]}
+        m = FakeMCP()
+        p = self.projekt(job_id="PH", schnitte=[{"datei": quelle.name}])
+        erg = export.exportieren(wert("CONFIG"), p, quelle.parent, {"hochskalieren": "flashvsr2", "vorschaubild": False},
+                                 m, lambda t: None)
+        op = next(a for n, a in m.aufrufe if n == "execute_operation")
+        self.assertTrue(any(n == "execute_operation" and a["operation_id"] == "api.get_status_by_job_id"
+                            for n, a in m.aufrufe))
+        self.assertEqual(op["operation_id"], "api.post_tools_upscale")
+        self.assertEqual(op["body"], {"media_path": "hs_quelle.mp4", "media_type": "video", "method": "flashvsr2",
+                                      "workspace": "default"})
+        self.assertTrue(op["request_id"])
+        self.assertEqual(erg["hochskaliert"], "hs_quelle_upscaled.mp4")
+        info = export.video_info(ffmpeg(), quelle.parent / erg["video"])
+        self.assertEqual((info["breite"], info["hoehe"]), (1920, 1080))
+
+    def test_export_route_und_info(self):
+        p = self.projekt(job_id="PR", schnitte=[])
+        r = self.holen("/api/export/info")
+        self.assertEqual(r["quellen"], [])
+        self.assertIn("flashvsr2", r["hochskalieren"])
+        self.senden("/api/export", {"format": "original"})
+        for _ in range(50):
+            a = self.holen("/api/aufgabe")
+            if not a.get("laeuft"):
+                break
+            time.sleep(0.1)
+        self.assertIn("Kein fertiges Video", a.get("fehler", ""))
+
+
+class NeuinstallationTest(Basis):
+    """v1.13.1: Nach Maestro-Neuinstallation kennt der neue Client alte Auftraege nicht mehr."""
+    FEHLER = "Error executing tool get_job: No owned durable job receipt was found"
+
+    def _clips_anlegen(self, pid, anzahl=3):
+        aus = self.tmp / "ausgabe"
+        for i in range(anzahl):
+            (aus / f"{pid}_c{i}.mp4").write_bytes(b"x")
+            (aus / f"{pid}_c{i}.meta.json").write_text(json.dumps(
+                {"director_pipeline_id": pid, "director_artifact_kind": "clip", "director_clip_index": i}))
+        (aus / f"{pid}_nd.mp4").write_bytes(b"x")          # Nachdreh-Fassung von Clip 2
+        (aus / f"{pid}_nd.meta.json").write_text(json.dumps(
+            {"director_pipeline_id": pid, "director_artifact_kind": "clip", "director_clip_index": 1}))
+        return aus
+
+    def test_verwaister_auftrag_haengt_nicht(self):
+        p = self.projekt(job_id="ALT1", status="rendert", clips_anzeige=[{"nr": 1}, {"nr": 2}, {"nr": 3}],
+                         nachdreh_verlauf=[{"clip_index": 1, "job_id": "nd1", "status": "fertig", "dateien": ["ALT1_nd.mp4"]}])
+        self._clips_anlegen("ALT1")
+        self.maestro.fehler["execute_operation"] = "not found"
+        self.maestro.fehler["get_job"] = self.FEHLER
+        j = self.holen("/api/job")
+        self.assertEqual(j["status"], "verwaist")
+        self.assertEqual(j["projekt_status"], "fertig")          # Oberflaeche hoert auf zu fragen
+        self.assertEqual(j["ausgaben"], ["ALT1_c0.mp4", "ALT1_c1.mp4", "ALT1_c2.mp4"])   # Nachdreh ist kein Original
+        self.assertEqual(j["fassungen"]["2"][0]["datei"], "ALT1_nd.mp4")
+        self.assertTrue(wert("AKTUELL")["verwaist"])
+        vorher = len(self.maestro.aufrufe)
+        self.holen("/api/job")
+        self.assertEqual(len(self.maestro.aufrufe), vorher)      # danach keine Maestro-Abfragen mehr
+        r = self.senden("/api/nachdreh/pruefen", {"clip_index": 0}, erwarte=409)
+        self.assertIn("früheren Maestro-Verbindung", r["fehler"])
+
+    def test_fassung_waehlen_und_lokal_schneiden(self):
+        import schnitt
+        p = self.projekt(job_id="ALT2", verwaist=True, fenster=[{}, {}, {}],
+                         nachdreh_verlauf=[{"clip_index": 1, "job_id": "nd2", "status": "fertig", "dateien": ["ALT2_nd.mp4"]}])
+        aus = self._clips_anlegen("ALT2")
+        r = self.senden("/api/nachdreh/fassung", {"aktion": "uebernehmen", "job_id": "nd2"})
+        self.assertEqual(r["fassungen"]["2"][0]["status"], "uebernommen")
+        liste = schnitt.clip_liste(p, schnitt.lokale_clips(p, aus), aus)
+        self.assertEqual([c["datei"].name for c in liste], ["ALT2_c0.mp4", "ALT2_nd.mp4", "ALT2_c2.mp4"])
+        self.senden("/api/nachdreh/fassung", {"aktion": "original", "clip_index": 1})
+        liste = schnitt.clip_liste(p, schnitt.lokale_clips(p, aus), aus)
+        self.assertEqual(liste[1]["datei"].name, "ALT2_c1.mp4")
+        # Original fehlt (Maestro hat es beim Nachdreh ersetzt) -> Nachdreh-Fassung springt ein
+        (aus / "ALT2_c1.mp4").unlink()
+        lokal = schnitt.lokale_clips(p, aus)
+        self.assertEqual(lokal[1], {"video_filename": "ALT2_nd.mp4", "ersatz": True})
+        (aus / "ALT2_c2.mp4").unlink()
+        with self.assertRaises(schnitt.MaestroFehler):
+            schnitt.lokale_clips(p, aus)
+
+    def test_nachdreh_status_bei_altem_auftrag(self):
+        self.projekt(job_id="ALT3", nachdreh={"job_id": "nd3", "clip_index": 0, "status": "rendert"},
+                     nachdreh_verlauf=[{"job_id": "nd3", "clip_index": 0, "status": "rendert"}])
+        self.maestro.fehler["get_job"] = self.FEHLER
+        r = self.holen("/api/nachdreh/status")
+        self.assertEqual(r["status"], "keiner")
+        self.assertEqual(wert("AKTUELL")["nachdreh_verlauf"][0]["status"], "fehler")
+
+
+# ------------------------------------------------------------------ Protokoll, Fehlerbehandlung, Update
+class ProtokollTest(Basis):
+    def test_nachdreh_landet_im_protokoll(self):
+        self.projekt(job_id="P1", name="Protokollprojekt")
+        NachdrehTest._maestro_vorbereiten(self)
+        self.senden("/api/nachdreh/pruefen", {"clip_index": 1})
+        self.senden("/api/nachdreh/starten", {"bestaetigt": True, "kategorie": "other",
+                                              "problem": "Figur steht falsch im Bild", "prompt": "[Shot 1] MrMcRap."})
+        self.holen("/api/nachdreh/status")
+        r = self.holen("/api/protokoll")
+        texte = [e["text"] for e in r["eintraege"]]
+        self.assertTrue(any("Nachdreh Clip 2 gestartet" in t for t in texte), texte)
+        self.assertTrue(any("Nachdreh Clip 2 fertig" in t for t in texte), texte)
+        text = self.holen("/api/protokoll_text?name=Protokollprojekt").decode("utf-8")
+        self.assertIn("Figur steht falsch", text)
+
+    def test_unerwarteter_fehler_gibt_json(self):
+        def kaputt():
+            raise RuntimeError("absichtlich kaputt")
+        self.maestro.starten = kaputt
+        antwort = self.senden("/api/verbinden", {}, erwarte=500)
+        self.assertIn("absichtlich kaputt", antwort["fehler"])
+
+
+class UpdateTest(Basis):
+    def _zip(self, dateien: dict, wurzel="MaestroAssistent/") -> bytes:
+        import io
+        import zipfile
+        puffer = io.BytesIO()
+        with zipfile.ZipFile(puffer, "w") as z:
+            for name, inhalt in dateien.items():
+                z.writestr(wurzel + name, inhalt)
+        return puffer.getvalue()
+
+    def test_einspielen_mit_sicherung(self):
+        ziel = self.tmp / "installation"
+        (ziel / "projekte" / "P").mkdir(parents=True)
+        (ziel / "projekte" / "P" / "projekt.json").write_text('{"name": "P"}', encoding="utf-8")
+        (ziel / "config.json").write_text('{"client_id": "geheim"}', encoding="utf-8")
+        (ziel / "app.py").write_text('VERSION = "1.0.0"\n', encoding="utf-8")
+        alt_basis, alt_sich = aktualisieren.BASIS, aktualisieren.SICHERUNGEN
+        aktualisieren.BASIS, aktualisieren.SICHERUNGEN = ziel, ziel / "sicherungen"
+        try:
+            roh = self._zip({"app.py": "# neu\n", "zustand.py": 'VERSION = "9.9.9"\n', "static/versionen.js": "x",
+                             "config.json": '{"client_id": ""}', "projekte/P/projekt.json": "{}"})
+            erg = aktualisieren.einspielen(roh, "1.0.0")
+        finally:
+            aktualisieren.BASIS, aktualisieren.SICHERUNGEN = alt_basis, alt_sich
+        self.assertEqual(erg["neu"], "9.9.9")
+        self.assertEqual((ziel / "app.py").read_text(encoding="utf-8"), "# neu\n")
+        self.assertIn("geheim", (ziel / "config.json").read_text(encoding="utf-8"), "config.json darf nie überschrieben werden")
+        self.assertEqual((ziel / "projekte" / "P" / "projekt.json").read_text(encoding="utf-8"), '{"name": "P"}')
+        import zipfile
+        with zipfile.ZipFile(ziel / "sicherungen" / erg["sicherung"]) as z:
+            self.assertIn("projekte/P/projekt.json", z.namelist())
+            self.assertIn("config.json", z.namelist())
+
+    def test_boese_zips_abgelehnt(self):
+        with self.assertRaises(aktualisieren.UpdateFehler):
+            aktualisieren.pruefen(b"kein zip")
+        with self.assertRaises(aktualisieren.UpdateFehler):
+            aktualisieren.pruefen(self._zip({"app.py": "x", "static/versionen.js": "x", "../boese.py": "x"}))
+        with self.assertRaises(aktualisieren.UpdateFehler):
+            aktualisieren.pruefen(self._zip({"readme.txt": "x"}))
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/update", data=b"kaputt",
+                                     headers={"Content-Type": "application/zip"}, method="POST")
+        with self.assertRaises(urllib.error.HTTPError) as fehler:
+            urllib.request.urlopen(req, timeout=30)
+        self.assertEqual(fehler.exception.code, 400)
+        fehler.exception.close()
+
+
+if __name__ == "__main__":
+    ergebnis = unittest.main(verbosity=2, exit=False).result
+    sys.exit(0 if ergebnis.wasSuccessful() else 1)
