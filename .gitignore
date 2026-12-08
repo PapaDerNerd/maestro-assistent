@@ -1,0 +1,16 @@
+# Eigene Daten – gehören nicht ins Repository
+config.json
+darsteller.json
+projekte/
+daten/
+logs/
+sicherungen/
+whisper-env/
+cuda-libs/
+modelle/
+static/update-*.zip
+*.zip
+
+# Python
+__pycache__/
+*.pyc
