@@ -21,6 +21,7 @@ import re
 import schutz
 import subprocess
 import suno
+import zeiten
 from mcp_client import MaestroFehler
 from ollama_client import OllamaFehler
 from pathlib import Path
@@ -202,14 +203,14 @@ def vorbereiten(projekt: dict, kontext: dict, fenster: list, prompts: list) -> N
         planer.projekt_speichern(projekt)
         raise MaestroFehler("Maestro hat den Plan abgelehnt:\n" + planer.entwurfsfehler(mcp(), str(e)))
     tabelle = [z for z in planer.einstellungen_tabelle(vorbereitet) if z[0] != "seed"] + [
-        ["Self Refiner", "an (ca. 50 % mehr Renderzeit)" if projekt.get("self_refiner") else "aus"],
+        ["Self Refiner", f"an ({zeiten.refiner_text()})" if projekt.get("self_refiner") else "aus"],
         ["seed", "zufällig je Clip (Maestros Director)"]]
     neben = steckbrief.nebenfiguren(projekt)
     mit_gruppe = [i + 1 for i, p in enumerate(projekt.get("prompts") or [])
                   if steckbrief.gruppe_im_prompt((p or {}).get("video_prompt", ""), neben)]
     if mit_gruppe and not projekt.get("self_refiner"):   # v1.17.1: kleine Gesichter profitieren am meisten vom Refiner
         tabelle.append(["⚠ Hinweis", f"Menschengruppen in {len(mit_gruppe)} Clips – Self Refiner empfohlen "
-                                     "(Gesichter deutlich besser, ca. 50 % mehr Renderzeit)"])
+                                     f"(Gesichter deutlich besser, {zeiten.refiner_text()})"])
     for k in karten:
         tabelle.append([{"opening": "Vorspann (Titelkarte)", "end": "Abspann (Titelkarte)"}[k["role"]],
                         f"„{k['text']}“" + (f" / {k['subtitle']}" if k.get("subtitle") else "") + f" · {k['duration_seconds']:.1f} s · {k['style']}"])
@@ -223,7 +224,7 @@ def vorbereiten(projekt: dict, kontext: dict, fenster: list, prompts: list) -> N
     projekt.update(
         plan=plan, vorbereitet=vorbereitet, prepared_id=vorbereitet.get("prepared_id"),
         tabelle=tabelle, einstellungen=einstellungen, ampel=[farbe, text],
-        renderzeit=planer.renderzeit_schaetzen(fenster, 1.55 if projekt.get("self_refiner") else 1.0), status="wartet_auf_ok",
+        renderzeit=planer.renderzeit_schaetzen(fenster, zeiten.refiner_faktor()[0] if projekt.get("self_refiner") else 1.0), status="wartet_auf_ok",
         frames=sum(int(f.get("native_duration_frames") or f.get("duration_frames") or 0) for f in fenster),
     )
     if not projekt["prepared_id"]:

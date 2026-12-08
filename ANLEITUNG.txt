@@ -1,4 +1,4 @@
-MAESTRO ASSISTENT 1.19.2 - Kurzanleitung
+MAESTRO ASSISTENT 1.19.3 - Kurzanleitung
 ========================================
 
 1. Ordner "MaestroAssistent" an einen beliebigen Ort entpacken (z. B. C:\MaestroAssistent).
@@ -143,3 +143,5 @@ BENCHMARK (ab 1.19.0)
 - Tabelle ansehen, Haken setzen, "Benchmark starten": A Clip 10 s, B mit Self Refiner, C FlashVSR 1080p,
   D Export. Dauer grob 30-40 Minuten.
 - Danach steht der Bericht zum Kopieren da (nur Hardware und Zeiten).
+- Ab 1.19.3: Der Benchmark-Clip zaehlt nicht mehr zur Musikvideo-Renderstatistik. Genutzt wird das
+  Verhaeltnis B/A als Self-Refiner-Aufschlag (statt fest +55 %). Der Bericht zeigt die RAM-Spitze je Test.

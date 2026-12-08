@@ -2,6 +2,12 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.19.3 (08.12.2026)
+
+- Fix Benchmark: Clip A fließt nicht mehr in die Renderzeit-Statistik der Musikvideos (der schlichte Studio-Clip rendert schneller als echte Szenen). Ein schon eingetragener Benchmark-Wert wird beim Öffnen der Benchmark-Seite automatisch entfernt
+- Self-Refiner-Aufschlag aus dem eigenen Benchmark: statt fest +55 % gilt der gemessene Wert (Verhältnis B/A, Median der letzten 5 Benchmarks) in Renderzeit-Schätzung, Freigabe-Tabelle und Hinweisen
+- Benchmark-Bericht zeigt die RAM-/VRAM-Spitze je Test (A, B, C) und den gemessenen Refiner-Aufschlag
+
 ## 1.19.2 (08.12.2026)
 
 - Fix „Läuft seit“ bei älteren fertigen Aufträgen: Maßgeblich sind jetzt Maestros Clips dieses Auftrags, nicht spätere Exporte oder Nachdrehs im selben Ordner (zeigte z. B. 82 Std)

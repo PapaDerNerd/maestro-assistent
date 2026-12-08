@@ -1,4 +1,9 @@
 window.VERSIONEN = [
+  { version: "1.19.3", datum: "08.12.2026", punkte: [
+    "Fix Benchmark: Clip A fließt nicht mehr in die Renderzeit-Statistik der Musikvideos (der schlichte Studio-Clip rendert schneller als echte Szenen). Ein schon eingetragener Benchmark-Wert wird beim Öffnen der Benchmark-Seite automatisch entfernt",
+    "Self-Refiner-Aufschlag aus dem eigenen Benchmark: statt fest +55 % gilt der gemessene Wert (Verhältnis B/A, Median der letzten 5 Benchmarks) in Renderzeit-Schätzung, Freigabe-Tabelle und Hinweisen",
+    "Benchmark-Bericht zeigt die RAM-/VRAM-Spitze je Test (A, B, C) und den gemessenen Refiner-Aufschlag"
+  ]},
   { version: "1.19.2", datum: "08.12.2026", punkte: [
     "Fix „Läuft seit“ bei älteren fertigen Aufträgen: Maßgeblich sind jetzt Maestros Clips dieses Auftrags, nicht spätere Exporte oder Nachdrehs im selben Ordner (zeigte z. B. 82 Std)",
     "GitHub-Vorbereitung: README (Deutsch/Englisch), CHANGELOG, .gitignore; keine persönlichen Pfade mehr in den Standardeinstellungen – ein neuer Assistent sucht Maestro selbst in den üblichen Pinokio-Ordnern"

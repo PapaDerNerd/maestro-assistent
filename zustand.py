@@ -12,7 +12,7 @@ import traceback
 from mcp_client import MCPClient, MaestroFehler
 from ollama_client import Ollama, OllamaFehler
 from pathlib import Path
-VERSION = "1.19.2"
+VERSION = "1.19.3"
 BASIS = Path(__file__).resolve().parent
 STATIC = BASIS / "static"
 CONFIG_DATEI = BASIS / "config.json"

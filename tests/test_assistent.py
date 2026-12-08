@@ -1027,10 +1027,41 @@ class BenchmarkTest(Basis):
             self.assertNotIn(str(self.tmp), st["bericht"], "keine Pfade im Bericht")
             self.assertNotIn("person.png", st["bericht"])
             self.assertEqual(len(st["verlauf"]), 1)
+            self.assertIn("Spitze je Test", st["bericht"])
         finally:
             setze_ueberall("time", time)
             (pl.hochladen, pl.plan_bauen, export.hochskalieren, export.exportieren, galerie.neue_videos,
              render._pipeline_status, benchmark.hardware, benchmark.DATEI) = alt
+
+    def test_v1193_getrennt_und_faktor(self):
+        import benchmark, planer as pl, zeiten
+        alt = (benchmark.DATEI, pl.STATS_DATEI, zeiten.DATEI)
+        benchmark.DATEI = self.tmp / "daten" / "benchmark.json"
+        zeiten.DATEI = self.tmp / "daten" / "zeiten.json"
+        pl.STATS_DATEI = self.tmp / "daten" / "renderzeiten.json"
+        benchmark.DATEI.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            self.assertEqual(zeiten.refiner_faktor(), (1.55, False))
+            pl._json_speichern(pl.STATS_DATEI, [
+                {"datum": "2026-12-07T20:00:00", "sek_pro_frame": 1.7, "frames": 240},
+                {"datum": "2026-12-08T20:46:30", "sek_pro_frame": 1.16, "frames": 243},   # Benchmark A
+                {"datum": "2026-12-08T22:30:00", "sek_pro_frame": 1.8, "frames": 240}])
+            e = {"datum": "08.12.2026 21:08", "hardware": {}, "sek": {"a": 282, "b": 412, "c": 761, "d": 7},
+                 "ram_max": 99, "vram_max": 7.3, "spitze": {"a": {"ram": 97, "vram": 7.1}, "c": {"ram": 99, "vram": 7.3}}}
+            benchmark.DATEI.write_text(json.dumps([e]), encoding="utf-8")
+            self.assertEqual(benchmark.stats_bereinigen(), 1)
+            self.assertEqual([x["frames"] for x in pl._json_laden(pl.STATS_DATEI, [])], [240, 240])
+            self.assertEqual(benchmark.stats_bereinigen(), 0, "nur einmal")
+            f, gemessen = zeiten.refiner_faktor()
+            self.assertTrue(gemessen)
+            self.assertAlmostEqual(f, 1.46, places=2)
+            self.assertIn("46 %", zeiten.refiner_text())
+            b = benchmark.bericht(e)
+            self.assertIn("Self Refiner: +46 %", b)
+            self.assertIn("A RAM 97 %", b)
+            self.assertIn("C RAM 99 %", b)
+        finally:
+            benchmark.DATEI, pl.STATS_DATEI, zeiten.DATEI = alt
 
     def test_laufzeit_endet(self):
         import render

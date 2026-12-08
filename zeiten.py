@@ -97,3 +97,30 @@ def abschnitte(video_sek: float, fps: float = FPS) -> int:
 def zeitlimit(art: str, video_sek: float, minimum: float = 6 * 3600) -> float:
     """Abbruchgrenze: doppelte obere Schaetzung, mindestens 6 Std (bis v1.16 fest 6 Std – zu knapp ab ~4:45 Min Video)."""
     return max(minimum, 2 * schaetzen(art, video_sek)["bis"])
+
+
+# ---------------------------------------------------------------- Self-Refiner-Aufschlag (seit v1.19.3)
+REFINER_STANDARD = 1.55     # Erfahrungswert, solange kein Benchmark gelaufen ist
+
+
+def refiner_faktor() -> tuple[float, bool]:
+    """Faktor fuer 'mit Self Refiner' aus den eigenen Benchmarks (Median B/A der letzten 5), sonst 1,55.
+    Liefert (faktor, gemessen)."""
+    try:
+        alle = json.loads((DATEI.parent / "benchmark.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        alle = []
+    werte = []
+    for e in (alle if isinstance(alle, list) else [])[-5:]:
+        s = (e or {}).get("sek") or {}
+        if s.get("a") and s.get("b") and s["a"] > 0:
+            werte.append(s["b"] / s["a"])
+    if not werte:
+        return REFINER_STANDARD, False
+    werte.sort()
+    return round(min(2.5, max(1.1, werte[len(werte) // 2])), 2), True
+
+
+def refiner_text() -> str:
+    f, gemessen = refiner_faktor()
+    return f"ca. {round((f - 1) * 100)} % mehr Renderzeit" + (" (gemessen im Benchmark)" if gemessen else "")
