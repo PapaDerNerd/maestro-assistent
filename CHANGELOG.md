@@ -2,6 +2,12 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.21.8 (09.12.2026)
+
+- Prompt-Check „Hände“: Hält eine Figur einen Gegenstand und gleichzeitig jemandes Hand, ohne dass gesagt wird welche Hand, gibt es eine gelbe Warnung; ist es dieselbe Hand, eine rote (aus Testclip 21: Rose und Händchenhalten in einer Hand)
+- Planung: Ollama, Claude und Gemini legen den Gegenstand dann in die Außenhand und nennen beide Hände und wer links im Bild steht
+- „the couple“-Erkennung erweitert: auch „the embracing couple“ und „the two hold …“
+
 ## 1.21.7 (09.12.2026)
 
 - Prompt-Check: „the couple“, „the pair“, „both of them“ u. Ä. statt Namen wird jetzt eigens erkannt. Mit 🔧 setzt der Assistent die beiden Namen ein (z. B. „Raven and Tom embrace“) und passt das Verb an

@@ -268,7 +268,9 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "Rendern nur nach ausdruecklicher Freigabe.": "Rendering only after explicit approval.",
 "Grundfunktion des Assistenten": "Core function of the assistant",
 "System (CUDA im PATH)": "System (CUDA in PATH)",
-"„the couple“ o. Ä. statt Namen – H3 erzeugt dafür evtl. ein zusätzliches Paar. Bitte die Figuren mit Namen nennen.": "“the couple” or similar instead of names – H3 may create an extra couple for it. Please name the characters."
+"„the couple“ o. Ä. statt Namen – H3 erzeugt dafür evtl. ein zusätzliches Paar. Bitte die Figuren mit Namen nennen.": "“the couple” or similar instead of names – H3 may create an extra couple for it. Please name the characters.",
+"Gegenstand und fremde Hand in derselben Hand – H3 lässt den Gegenstand dann schweben oder Hände verschmelzen. Den Gegenstand in die Außenhand legen.": "Prop and another character's hand in the same hand – H3 then lets the prop float or fuses the hands. Put the prop in the outer hand.",
+"Gegenstand in der Hand und gleichzeitig Händchenhalten, aber ohne Angabe, welche Hand die andere Figur hält – H3 nimmt oft dieselbe Hand. Besser z. B. „rose in her right hand (outer hand); her left hand holds Viktor's right hand“ und sagen, wer links im Bild steht.": "Prop in the hand while holding hands, but without saying which hand holds the other character – H3 often uses the same hand. Better e.g. “rose in her right hand (outer hand); her left hand holds Viktor's right hand” and say who stands on the left of the frame."
 });
 window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [

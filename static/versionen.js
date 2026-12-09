@@ -1,4 +1,13 @@
 window.VERSIONEN = [
+  { version: "1.21.8", datum: "09.12.2026", punkte: [
+    "Prompt-Check „Hände“: Hält eine Figur einen Gegenstand und gleichzeitig jemandes Hand, ohne dass gesagt wird welche Hand, gibt es eine gelbe Warnung; ist es dieselbe Hand, eine rote (aus Testclip 21: Rose und Händchenhalten in einer Hand)",
+    "Planung: Ollama, Claude und Gemini legen den Gegenstand dann in die Außenhand und nennen beide Hände und wer links im Bild steht",
+    "„the couple“-Erkennung erweitert: auch „the embracing couple“ und „the two hold …“"
+  ], punkte_en: [
+    "Prompt check “hands”: if a character holds a prop and someone’s hand at the same time without saying which hand, a yellow warning appears; if it is the same hand, a red one (from test clip 21: rose and holding hands in one hand)",
+    "Planning: Ollama, Claude and Gemini then put the prop in the outer hand and name both hands and who stands on the left of the frame",
+    "“the couple” detection extended: also “the embracing couple” and “the two hold …”"
+  ]},
   { version: "1.21.7", datum: "09.12.2026", punkte: [
     "Prompt-Check: „the couple“, „the pair“, „both of them“ u. Ä. statt Namen wird jetzt eigens erkannt. Mit 🔧 setzt der Assistent die beiden Namen ein (z. B. „Raven and Tom embrace“) und passt das Verb an",
     "Planung: Ollama, Claude und Gemini werden ausdrücklich angewiesen, Figuren immer beim Namen zu nennen statt „the couple“",

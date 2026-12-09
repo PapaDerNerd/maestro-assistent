@@ -735,6 +735,15 @@ class TestlaufNebenfigurenTest(Basis):
             pl.hochladen, pl.plan_bauen = alt, alt_plan
 
 
+class HaendeTest(unittest.TestCase):
+    def test_hand_konflikt(self):
+        import pruefung as p
+        self.assertEqual(p.hand_konflikt("Raven holds a rose in her left hand. They stand hand in hand.")["art"], "unklar")
+        self.assertEqual(p.hand_konflikt("The rose in her left hand; her left hand holds Viktor's right hand.")["art"], "gleich")
+        self.assertIsNone(p.hand_konflikt("The rose in her right hand (outer hand); her left hand holds Viktor's right hand; hand in hand."))
+        self.assertIsNone(p.hand_konflikt("Raven holds a rose in her left hand and smiles."))
+
+
 class PaarTest(unittest.TestCase):
     def test_couple_wird_zu_namen(self):
         import pruefung as p

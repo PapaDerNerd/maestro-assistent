@@ -180,6 +180,9 @@ H3_REGELN = """How MiniMax H3 prompts work (official Maestro guide, condensed):
   Refer to them by their exact names. Scene/style references are places/looks, never people.
   Never replace names with "the couple", "the pair", "the lovers", "the two of them" or "both of them" – H3 then
   invents an extra couple. Write the names instead (e.g. "Raven and Tom embrace").
+- HANDS: if a character holds a prop AND holds someone's hand, put the prop in the OUTER hand and name both hands
+  and the sides, e.g. "Raven stands on the left of the frame, the rose in her right hand (outer hand); her left
+  hand holds Tom's right hand". Never one hand for both – H3 then lets the prop float or fuses the hands.
 - Keep one instance of each character (no duplicates in the background).
 - CROWDS AND GROUPS (guests, friends, dancers): faces of small background people render badly. In wide shots keep
   groups in the background, softly out of focus (shallow depth of field). At most two supporting people are sharp,

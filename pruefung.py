@@ -201,6 +201,14 @@ def pruefen(prompt: str, dauer: float = 10.0, format_: str = "", figuren: list[s
     if halten and liegen:
         warnungen.append({"regel": "widerspruch", "stufe": "gelb", "fund": "hält … / liegt …", "stellen": [halten.group(0), liegen.group(0)],
                           "text": "Möglicher Widerspruch: ein Gegenstand wird gehalten und liegt gleichzeitig ab. Ein klares Endbild wählen."})
+    # Gegenstand in der Hand + Händchenhalten ohne klare Hand (seit 1.21.8)
+    hand = hand_konflikt(text_pruef)
+    if hand:
+        warnungen.append({"regel": "haende", "stufe": "rot" if hand["art"] == "gleich" else "gelb", "fund": hand["fund"],
+                          "stellen": [hand["fund"]], "korrigierbar": False,
+                          "text": "Gegenstand und fremde Hand in derselben Hand – H3 lässt den Gegenstand dann schweben oder Hände verschmelzen. Den Gegenstand in die Außenhand legen."
+                          if hand["art"] == "gleich" else
+                          "Gegenstand in der Hand und gleichzeitig Händchenhalten, aber ohne Angabe, welche Hand die andere Figur hält – H3 nimmt oft dieselbe Hand. Besser z. B. „rose in her right hand (outer hand); her left hand holds Viktor's right hand“ und sagen, wer links im Bild steht."})
     # "the couple" / "both of them" statt Namen (seit 1.21.7)
     paar = [t.group(0) for t in re.finditer(PAAR, text_pruef, re.I)]
     if paar:
@@ -229,8 +237,41 @@ def _mehrzahl(verb: str) -> str:
     else:
         return verb
     return neu
-PAAR = (r"\b(?:the|a|this|our|young) (?:happy |young |loving |two )?(?:couple|pair|lovers|newlyweds|duo)\b(?! of\b)(?:'s)?"
-        r"|\bthe two of them\b|\bboth of them\b|\bthe two lovers\b")
+HAND_PROP = re.compile(r"\b(?:holds?|holding|carries|carrying)\b[^.;]{0,60}?\b(?:in|with) (?:her|his|their) (left|right) hand\b"
+                       r"|\b(?:rose|glass|bottle|phone|smartphone|cup|mug|candle|book|flower|torch|sword|letter|ring)\b[^.;]{0,15}\bin (?:her|his) (left|right) hand\b", re.I)
+HAND_HALTEN = re.compile(r"\bhand in hand\b|\bhands? (?:joined|clasped|interlocked)\b|\bholding hands\b|\bjoin(?:s|ing)? hands\b"
+                         r"|\bholds? (?:\w+'s|his|her) (?:left |right )?hand\b|\btakes? (?:\w+'s|his|her) (?:left |right )?hand\b", re.I)
+HAND_KLAR = re.compile(r"\b(left|right) hand (?:holds|in|grips|clasps) (?:\w+'s|his|her) (?:left|right) hand\b"
+                       r"|\bholds? (?:\w+'s|his|her) (?:left |right )?hand with (?:her|his) (left|right)\b"
+                       r"|\boffers? (?:her|his) (left|right) hand\b", re.I)
+
+
+def hand_konflikt(text: str) -> dict | None:
+    """Gegenstand in der Hand + Händchenhalten: fehlt die Angabe der Hand (gelb) oder ist es dieselbe Hand (rot)?"""
+    t = re.sub(r"Final state:", " ", text or "")
+    prop = HAND_PROP.search(t)
+    halten = HAND_HALTEN.search(t)
+    if not prop or not halten:
+        return None
+    # Gegenstand vorher abgelegt ("lays the rose on the floor ... joining hands again") -> kein Konflikt
+    halten_danach = [m for m in HAND_HALTEN.finditer(t) if m.start() > prop.end()]
+    abgelegt = re.search(r"\b(?:lays?|laying|puts?|putting|places?|placing|drops?|dropping|sets? down|tosses?|throws?)\b",
+                         t[prop.end():], re.I)
+    if abgelegt and not [m for m in HAND_HALTEN.finditer(t) if m.start() < prop.end() + abgelegt.start()]:
+        return None
+    halten = ([m for m in HAND_HALTEN.finditer(t) if m.start() < prop.end() + (abgelegt.start() if abgelegt else len(t))]
+              or halten_danach or [halten])[0]
+    seite_prop = (prop.group(1) or prop.group(2) or "").lower()
+    klar = [(m.group(1) or m.group(2) or m.group(3) or "").lower() for m in HAND_KLAR.finditer(t)]
+    if not klar:
+        return {"art": "unklar", "fund": halten.group(0)}
+    if seite_prop in klar:
+        return {"art": "gleich", "fund": prop.group(0)[:60]}
+    return None
+
+
+PAAR = (r"\b(?:the|a|this|our|young) (?:\w+ ){0,2}?(?:couple|pair|lovers|newlyweds|duo)\b(?! of\b)(?:'s)?"
+        r"|\bthe two of them\b|\bboth of them\b|\bthe two\b(?!\s+(?:of\b|\w+s\b|\w+'s\b|men\b|women\b|people\b|children\b|feet\b|teeth\b))")
 
 
 def paar_namen(text: str, figuren: list[str] | None) -> tuple[str, str] | None:
