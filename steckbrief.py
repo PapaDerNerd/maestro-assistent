@@ -183,6 +183,15 @@ def _einzeln_sichern(name: str, text: str) -> str:
     return "A single " + t[0].lower() + t[1:]
 
 
+LEER_WOERTER = {"none", "nothing", "n/a", "na", "null", "-", "—", "keine", "keins", "nichts", "nichts.", "none.", "nothing."}
+
+
+def _nichts_leer(text) -> str:
+    """„None“, „nichts“ & Co. aus der Bild-KI als leer behandeln (sonst stand „Schwer zu erkennen: None“, v1.21.5)."""
+    t = planer.eine_zeile(text)
+    return "" if t.strip().lower() in LEER_WOERTER else t
+
+
 def nebenfigur_uebersetzen(ollama, name: str, text: str, hauptfiguren: list[str] | None = None, anzahl: int = 0) -> str:
     """Konzept-Beschreibung einer Nebenfigur/Gruppe -> eine englische Zeile mit festem Aussehen (Kleidung, Farben).
     v1.21.4: Gruppen mit genauer Zahl und fester Aufteilung (z. B. four men and four women), Einzelne/Tiere mit
@@ -475,7 +484,7 @@ def aus_bild(ollama_bild, pfad: str, name: str = "", beschreibung: str = "", ort
     look = planer.eine_zeile(d.get("look"))
     if not look:
         raise OllamaFehler("Das Bildmodell hat keine Beschreibung geliefert – bitte noch einmal versuchen.")
-    return {"look": look, "unsicher": planer.eine_zeile(d.get("unsicher")), "modell": ollama_bild.modell, "bild": p.name}
+    return {"look": look, "unsicher": _nichts_leer(d.get("unsicher")), "modell": ollama_bild.modell, "bild": p.name}
 
 
 @sprache.ki_text
@@ -511,7 +520,7 @@ def antwort_lesen(text: str) -> dict:
     look = max(englisch, key=len) if englisch else ""
     if not look:
         raise ValueError("In der Antwort steht keine Beschreibung.")
-    return {"look": planer.eine_zeile(look), "unsicher": hinweis}
+    return {"look": planer.eine_zeile(look), "unsicher": _nichts_leer(hinweis)}
 
 
 def ort_uebersetzen(ollama, name: str, text: str) -> str:

@@ -225,7 +225,10 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
   'Noch keine Einträge (das Protokoll gibt es ab v1.9.0).': 'No entries yet (the log exists from v1.9.0).',
 
   // Nachträge aus der Prüfung im Browser (v1.21.0)
-  'gewählt': 'chosen', 'wird neu gedreht': 'being reshot', 'neue Fassung fertig': 'new version ready', 'Nachdreh fehlgeschlagen': 'Reshoot failed',
+  'gewählt': 'chosen', '✅ gespeichert': '✅ saved',
+  '👕 Steckbrief – festes Aussehen (empfohlen)': '👕 Character sheet – fixed look (recommended)',
+  '🏭 Ort-Steckbrief – so sieht der Ort in jedem Clip aus (empfohlen)': '🏭 Location sheet – this is what the location looks like in every clip (recommended)',
+  'KI entscheidet': 'AI decides', 'In der Darsteller-Bibliothek speichern': 'Save in the cast library', 'Abschnitt anhören': 'Listen to section', 'wird neu gedreht': 'being reshot', 'neue Fassung fertig': 'new version ready', 'Nachdreh fehlgeschlagen': 'Reshoot failed',
   '(ältere Fassung)': '(older version)', '🎞 im Video: Original': '🎞 in the video: original',
   'Name': 'Name', 'im Konzept': 'in the concept', 'Aussehen (Englisch, kommt so in jeden Clip)': 'Look (English, inserted like this into every clip)',
   'in keinem Prompt': 'in no prompt', 'wird beim nächsten Prüfen automatisch vorgeschlagen': 'is suggested automatically at the next check',
@@ -373,6 +376,9 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
   [String.raw`OK – diese (\d+) Clips nacheinander neu drehen`, 'OK – reshoot these $1 clips one after another'],
   [String.raw`⏳ Maestro arbeitet … (\d+) s`, '⏳ Maestro is working … $1 s'],
   [String.raw`Clip (\d+) neu drehen`, 'Reshoot clip $1'],
+  [String.raw`👕 Steckbrief – festes Aussehen ✓ <span>([\s\S]*)</span>`, '👕 Character sheet – fixed look ✓ <span>$1</span>'],
+  [String.raw`🏭 Ort-Steckbrief – so sieht der Ort in jedem Clip aus ✓ <span>([\s\S]*)</span>`, '🏭 Location sheet – this is what the location looks like in every clip ✓ <span>$1</span>'],
+  [String.raw`(.*?)(✅ )?Bitte kurz mit dem Bild vergleichen, dann mit ★ in der Bibliothek speichern\.`, '$1$2Please compare briefly with the image, then save it in the library with ★.'],
   [String.raw`Clip (\d+) · ([\d:]+–[\d:]+)(.*) – Klick: ansehen`, 'Clip $1 · $2$3 – click: view'],
   [String.raw`(\d+x\d+): (.+)`, '$1: $2'],
   [String.raw`Ordner: (.+)`, 'Folder: $1'],

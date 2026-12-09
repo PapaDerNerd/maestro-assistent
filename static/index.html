@@ -255,6 +255,7 @@ a{color:var(--akzent)}a:visited{color:#8fd8ff}
   <div id="easyInhalt"></div>
   <div class="easy-nav">
     <button class="knopf zweit" style="margin:0" id="easyZurueck">← Zurück</button>
+    <button class="knopf zweit" style="margin:0" id="easySpeichern" title="Alle Eingaben speichern (Strg+S)">💾 Speichern</button>
     <div style="flex:1;min-width:0"><pre id="easyLog"></pre><div class="fehler" id="easyFehler"></div></div>
     <div class="rechts"><button class="knopf" style="margin:0" id="easyWeiter">Weiter →</button></div>
   </div>
@@ -1125,7 +1126,7 @@ function bilderZeigen(){
 function bildUmschalten(p){
   if (GEWAEHLT[p]) delete GEWAEHLT[p];
   else { const n = Object.values(GEWAEHLT).filter(g => g.rolle === 'character').length + 1;
-         GEWAEHLT[p] = {label: `Figur ${n}`, rolle:'character', beschreibung:''}; }
+         GEWAEHLT[p] = {label: `${t('Figur')} ${n}`, rolle:'character', beschreibung:''}; }   // v1.21.5: im Englisch-Modus „Character 1“
   bilderZeigen();
 }
 function sichtbareBilder(){
@@ -1456,6 +1457,12 @@ async function eingabenSpeichern(still){
   return r.name;
 }
 $('speichernKnopf').onclick = () => eingabenSpeichern(false).catch(e => $('speicherInfo').textContent = '❌ ' + e.message);
+$('easySpeichern').onclick = async () => {   // v1.21.5: Speichern in jedem Easy-Schritt
+  const b = $('easySpeichern'), alt = b.textContent;
+  try { await eingabenSpeichern(false); b.textContent = t('✅ gespeichert'); $('easyFehler').textContent = ''; }
+  catch(e) { $('easyFehler').textContent = '❌ ' + e.message; }
+  setTimeout(() => { b.textContent = alt; }, 2500);
+};
 $('oeffnenKnopf').onclick = async () => {
   const n = $('eingabenListe').value; if (!n) { $('speicherInfo').textContent = 'Bitte zuerst ein Projekt in der Liste wählen.'; return; }
   try {

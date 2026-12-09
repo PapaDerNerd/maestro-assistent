@@ -2,6 +2,12 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.21.5 (09.12.2026)
+
+- Easy-Modus: „💾 Speichern“ jetzt in jedem Schritt (neben „Zurück“), mit kurzer Bestätigung
+- Englisch-Modus: Steckbrief-Überschriften („festes Aussehen (empfohlen)“, Ort-Steckbrief), die Meldung nach „Aus Bild beschreiben“ und die Mikrofon-Wahl „KI entscheidet“ sind englisch; neue Figuren heißen „Character 1, 2 …“ statt „Figur 1, 2 …“
+- Fix: Meldet die Bild-KI „None“ oder „nichts“, steht nicht mehr „Schwer zu erkennen: None“ da
+
 ## 1.21.4 (09.12.2026)
 
 - Nebenfiguren genauer (aus dem Testlauf Clip 13): Gruppen bekommen die genaue Personenzahl aus den Prompts (z. B. „eight Party Friends“) und eine feste Aufteilung statt „gemischt“ (z. B. four men and four women)

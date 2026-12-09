@@ -1,4 +1,13 @@
 window.VERSIONEN = [
+  { version: "1.21.5", datum: "09.12.2026", punkte: [
+    "Easy-Modus: „💾 Speichern“ jetzt in jedem Schritt (neben „Zurück“), mit kurzer Bestätigung",
+    "Englisch-Modus: Steckbrief-Überschriften („festes Aussehen (empfohlen)“, Ort-Steckbrief), die Meldung nach „Aus Bild beschreiben“ und die Mikrofon-Wahl „KI entscheidet“ sind englisch; neue Figuren heißen „Character 1, 2 …“ statt „Figur 1, 2 …“",
+    "Fix: Meldet die Bild-KI „None“ oder „nichts“, steht nicht mehr „Schwer zu erkennen: None“ da"
+  ], punkte_en: [
+    "Easy mode: “💾 Save” is now available in every step (next to “Back”), with a short confirmation",
+    "English mode: character sheet headings (“fixed look (recommended)”, location sheet), the message after “Describe from image” and the microphone choice “AI decides” are English; new characters are called “Character 1, 2 …” instead of “Figur 1, 2 …”",
+    "Fix: if the image AI answers “None” or “nothing”, “Hard to see: None” is no longer shown"
+  ]},
   { version: "1.21.4", datum: "09.12.2026", punkte: [
     "Nebenfiguren genauer (aus dem Testlauf Clip 13): Gruppen bekommen die genaue Personenzahl aus den Prompts (z. B. „eight Party Friends“) und eine feste Aufteilung statt „gemischt“ (z. B. four men and four women)",
     "Einzelne Figuren und Tiere beginnen mit „A single …“ – H3 zeigte sonst z. B. zwei Katzen",
