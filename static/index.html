@@ -219,6 +219,9 @@ a{color:var(--akzent)}a:visited{color:#8fd8ff}
 #easyLog{white-space:pre-wrap;font-size:12px;color:var(--leise);max-height:120px;overflow:auto;margin:0}
 .easy-hinweis{border:1px dashed var(--rand);border-radius:10px;padding:10px 14px;color:var(--leise);margin-bottom:12px}
 #clipTab td:nth-child(4){width:13%}#clipTab td:nth-child(5){width:45%}#clipTab td:nth-child(6){width:22%}
+.planer-wahl{display:inline-flex;gap:8px;align-items:center}
+#easyInhalt .planer-wahl{display:flex;flex-wrap:wrap;margin:14px 0;padding:12px 16px;border:1px solid var(--rand, #2a3442);border-radius:10px}
+#easyInhalt .planer-wahl label{font-size:14px}
 </style>
 </head>
 <body>
@@ -433,8 +436,8 @@ a{color:var(--akzent)}a:visited{color:#8fd8ff}
     <span class="hinweis" id="speicherInfo"></span>
     <div class="rechts">
       <span class="hinweis">Es wird noch nichts gerendert.</span>
-      <label class="hinweis" for="planerWahl">Planen mit</label>
-      <select id="planerWahl" style="width:auto"><option value="ollama">Ollama (lokal, automatisch)</option><option value="claude">Claude (claude.ai, kostenlos per Kopieren)</option><option value="gemini">Gemini (gemini.google.com, kostenlos per Kopieren)</option></select>
+      <span id="kPlaner" class="planer-wahl"><label class="hinweis" for="planerWahl">Planen mit</label>
+      <select id="planerWahl" style="width:auto"><option value="ollama">Ollama (lokal, automatisch)</option><option value="claude">Claude (claude.ai, kostenlos per Kopieren)</option><option value="gemini">Gemini (gemini.google.com, kostenlos per Kopieren)</option></select></span>
       <button class="knopf" id="planKnopf">Plan erstellen lassen →</button>
     </div>
   </div>
@@ -1745,7 +1748,7 @@ function zurStelle(div){
 }
 function warnHtml(liste, mitKnoepfen = true){
   const auto = (liste || []).filter(w => w.korrigierbar).length;
-  return (liste || []).map(w => `<div class="w-${w.stufe}"${w.stellen && w.stellen.length ? ` data-stelle="${esc(JSON.stringify(w.stellen))}" title="Klicken: Stelle im Prompt markieren"` : ''}>${w.stufe === 'rot' ? '🔴' : '🟡'} ${esc(w.text)}${w.fund ? ` <i>(„${esc(w.fund)}“)</i>` : ''}${mitKnoepfen && w.korrigierbar ? ` <button class="knopf zweit" style="margin:0 0 0 4px;padding:0 6px;font-size:11px" data-fix="${w.regel}" title="Nur diese Stelle korrigieren">🔧</button>` : ''}</div>`).join('')
+  return (liste || []).map(w => `<div class="w-${w.stufe}"${w.stellen && w.stellen.length ? ` data-stelle="${esc(JSON.stringify(w.stellen))}" title="Klicken: Stelle im Prompt markieren"` : ''}>${w.stufe === 'rot' ? '🔴' : '🟡'} <span>${esc(w.text)}</span>${w.fund ? ` <i>(„${esc(w.fund)}“)</i>` : ''}${mitKnoepfen && w.korrigierbar ? ` <button class="knopf zweit" style="margin:0 0 0 4px;padding:0 6px;font-size:11px" data-fix="${w.regel}" title="Nur diese Stelle korrigieren">🔧</button>` : ''}</div>`).join('')
     + (mitKnoepfen && auto ? `<button class="knopf zweit" style="margin:4px 0 0;padding:3px 10px;font-size:12px" data-fix="alle">🔧 ${auto > 1 ? 'Alle ' + auto + ' Stellen' : 'Stelle'} automatisch korrigieren</button>` : '')
     + (mitKnoepfen && (liste || []).some(w => !w.korrigierbar) ? '<div class="hinweis" style="font-size:11px">Ohne 🔧: bitte selbst entscheiden und ändern.</div>' : '');
 }
@@ -2816,8 +2819,8 @@ const EASY_SCHRITTE = [
     teile:['feldBriefing'],
     pruefen: () => (!$('briefing').value.trim() && !(!easyMusik() && $('szenen').value.trim())) ? 'Bitte ein kurzes Briefing schreiben (oder einen Vorschlag holen).' : '' },
   { titel:'Figuren & Ort', frage:'Wer spielt mit, und wo?',
-    text:'Bild anklicken = in die Besetzung. Pro Figur ein Bild und ein eindeutiger Name; ein Bild vom Ort mit der Rolle „Szene“ hält den Raum in allen Clips gleich. In der Besetzung beschreibt 👁 das Aussehen automatisch. Gäste ohne Bild bekommen später automatisch ein festes Aussehen.',
-    teile:['kBesetzung'], weiterText:'Konzept erstellen lassen →',
+    text:'Bild anklicken = in die Besetzung. Pro Figur ein Bild und ein eindeutiger Name; ein Bild vom Ort mit der Rolle „Szene“ hält den Raum in allen Clips gleich. In der Besetzung beschreibt 👁 das Aussehen automatisch. Gäste ohne Bild bekommen später automatisch ein festes Aussehen. Unter der Besetzung wählst du, wer das Konzept plant: Ollama (lokal) oder Claude bzw. Gemini (kostenlos per Kopieren).',
+    teile:['kBesetzung','kPlaner'], weiterText:'Konzept erstellen lassen →',   // v1.21.6: Planer auch im Easy-Modus wählbar
     pruefen: () => {
       const g = Object.values(GEWAEHLT);
       if (!g.some(x => x.rolle === 'character')) return 'Bitte mindestens ein Bild als Figur wählen.';

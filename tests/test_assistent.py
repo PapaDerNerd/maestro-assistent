@@ -735,6 +735,23 @@ class TestlaufNebenfigurenTest(Basis):
             pl.hochladen, pl.plan_bauen = alt, alt_plan
 
 
+class PaarTest(unittest.TestCase):
+    def test_couple_wird_zu_namen(self):
+        import pruefung as p
+        t = "[Shot 1] Raven and Tom stand in the ruin. The couple slowly embraces, a couple of petals fall. Final state: the couple's hands touch."
+        w = [x for x in p.pruefen(t, 10, "16:9", ["Raven", "Tom"]) if x["regel"] == "paar"]
+        self.assertTrue(w and w[0]["korrigierbar"])
+        neu = p.korrigieren(t, ["paar"], None, ["Raven", "Tom"])["prompt"]
+        self.assertIn("Raven and Tom slowly embrace,", neu)
+        self.assertIn("Raven and Tom's hands", neu)
+        self.assertIn("a couple of petals", neu)
+
+    def test_drei_figuren_nicht_automatisch(self):
+        import pruefung as p
+        w = [x for x in p.pruefen("The couple dances.", 10, "16:9", ["A", "B", "C"]) if x["regel"] == "paar"]
+        self.assertTrue(w and not w[0]["korrigierbar"])
+
+
 class NebenfigurenGenauTest(unittest.TestCase):
     """v1.21.4: Gruppen mit genauer Zahl, Einzelne/Tiere mit „A single …“, Zahl geht an Ollama."""
 

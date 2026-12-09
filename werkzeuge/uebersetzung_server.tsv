@@ -428,3 +428,39 @@ Steckbriefe, Ort{}	Character sheets, location{}
  – schon im Prompt	 – already in the prompt
 fünf	-
 zwölf	-
+# --- Nachtraege 1.21.6 (Erkennung deutscher Texte erweitert)
+Im ZIP fehlt: 	Missing in the ZIP: 
+alle bestanden	all passed
+FEHLER gefunden	ERRORS found
+ohne	none
+ (Modell war schon geladen)	 (model was already loaded)
+ (inkl. Laden des Modells)	 (including loading the model)
+Bessert nach	Refining
+Einzelne Bildbereiche werden nachgebessert.	Individual image areas are being refined.
+Unterbrochen, weil Maestro beendet wurde; kann fortgesetzt werden	Interrupted because Maestro was closed; can be continued
+Abgebrochen (Sicherheitsrichtlinie des Modells)	Cancelled (the model’s safety policy)
+Verarbeitet den Prompt	Processing the prompt
+Keine Schriftart gefunden (z. B. C:\Windows\Fonts\arialbd.ttf).	No font found (e.g. C:\Windows\Fonts\arialbd.ttf).
+Der Maestro-MCP-Prozess wurde beendet. Details in logs/mcp.log	The Maestro MCP process has ended. Details in logs/mcp.log
+Zeitueberschreitung bei '{}'.	Timeout at '{}'.
+Maestro schlaegt {} Shots vor. Modell: {}	Maestro suggests {} shots. Model: {}
+{} Abschnitte erkannt ({}).	{} sections detected ({}).
+Verdoppelte Figurennamen in den Prompts zusammengefasst ({} Stellen).	Doubled character names in the prompts merged ({} places).
+Whisper hoert den Gesang ab ({}) ...	Whisper is listening to the vocals ({}) ...
+gefunden	found
+Whisper hat verstanden: "{}{}"	Whisper understood: "{}{}"
+Whisper fehlgeschlagen ({}). Textstellen werden nur geschaetzt.	Whisper failed ({}). Lyric positions are only estimated.
+Maestro lehnt den Self Refiner ab (	-
+Maestro lehnt den Self Refiner ab ({}). Bitte das Häkchen „Self Refiner“ entfernen – die Funktion braucht Maestro 4.3 und ein H3-Fused-Modell.	Maestro rejects the Self Refiner ({}). Please untick “Self Refiner” – the feature needs Maestro 4.3 and an H3 Fused model.
+Gedrehte/gekippte Kamera – im Hochformat besonders riskant.	Rotated/tilted camera – especially risky in portrait format.
+Render gestartet	Render started
+Testlauf gestartet	Test run started
+Name fehlt.	Name is missing.
+Rendern nur nach ausdruecklicher Freigabe.	Rendering only after explicit approval.
+ Never give them a costume, uniform, signature outfit, hat or accessory of the main character(s) 	-
+Grundfunktion des Assistenten	Core function of the assistant
+System (CUDA im PATH)	System (CUDA in PATH)
+CUDA-Bibliotheken gefunden: {}	CUDA libraries found: {}
+ (gemessen im Benchmark)	 (measured in the benchmark)
+„the couple“ o. Ä. statt Namen – H3 erzeugt dafür evtl. ein zusätzliches Paar. 🔧 setzt „{} and {}“ ein.	“the couple” or similar instead of names – H3 may create an extra couple for it. 🔧 inserts “{} and {}”.
+„the couple“ o. Ä. statt Namen – H3 erzeugt dafür evtl. ein zusätzliches Paar. Bitte die Figuren mit Namen nennen.	“the couple” or similar instead of names – H3 may create an extra couple for it. Please name the characters.

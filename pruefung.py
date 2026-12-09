@@ -27,7 +27,7 @@ REGELN = [
                     r"360|upside[- ]down|rotat\w* (the )?(frame|image|view)|zooms? in on (her|his|the) hands?)\b",
      "Gedrehte/gekippte Kamera – im Hochformat besonders riskant."),
     ("person", "gelb", False, r"\b(a|another|the|two|three) (woman|man|girl|boy|guy|lady|stranger|bartender|waitress|waiter|guest|"
-                    r"person|people|crowd|couple|friend)s?\b",
+                    r"person|people|crowd|friend)s?\b",
      "Unbenannte Person im Bild – H3 erzeugt eine zusätzliche Figur. Gewollt? Sonst die Figur mit Namen nennen."),
 ]
 
@@ -201,13 +201,53 @@ def pruefen(prompt: str, dauer: float = 10.0, format_: str = "", figuren: list[s
     if halten and liegen:
         warnungen.append({"regel": "widerspruch", "stufe": "gelb", "fund": "hält … / liegt …", "stellen": [halten.group(0), liegen.group(0)],
                           "text": "Möglicher Widerspruch: ein Gegenstand wird gehalten und liegt gleichzeitig ab. Ein klares Endbild wählen."})
+    # "the couple" / "both of them" statt Namen (seit 1.21.7)
+    paar = [t.group(0) for t in re.finditer(PAAR, text_pruef, re.I)]
+    if paar:
+        zwei = paar_namen(text_pruef, figuren)
+        warnungen.append({"regel": "paar", "stufe": "gelb", "fund": paar[0], "stellen": sorted(set(paar)),
+                          "korrigierbar": bool(zwei),
+                          "text": f"„the couple“ o. Ä. statt Namen – H3 erzeugt dafür evtl. ein zusätzliches Paar. 🔧 setzt „{zwei[0]} and {zwei[1]}“ ein."
+                          if zwei else "„the couple“ o. Ä. statt Namen – H3 erzeugt dafür evtl. ein zusätzliches Paar. Bitte die Figuren mit Namen nennen."})
     for w in warnungen:
-        w["korrigierbar"] = w.get("regel") in AUTO
+        w["korrigierbar"] = w.get("regel") in AUTO and w.get("korrigierbar", True)
     return warnungen
 
 
+def _mehrzahl(verb: str) -> str:
+    """'embraces' -> 'embrace', 'is' -> 'are' (nach 'Raven and Tom' statt 'the couple')."""
+    v = verb.lower()
+    fest = {"is": "are", "has": "have", "was": "were", "does": "do", "goes": "go"}
+    if v in fest:
+        neu = fest[v]
+    elif re.search(r"(ss|sh|ch|x|z)es$", v):
+        neu = verb[:-2]
+    elif re.search(r"[^aeiou]ies$", v):
+        neu = verb[:-3] + "y"
+    elif v.endswith("s") and not v.endswith("ss") and len(v) > 3:
+        neu = verb[:-1]
+    else:
+        return verb
+    return neu
+PAAR = (r"\b(?:the|a|this|our|young) (?:happy |young |loving |two )?(?:couple|pair|lovers|newlyweds|duo)\b(?! of\b)(?:'s)?"
+        r"|\bthe two of them\b|\bboth of them\b|\bthe two lovers\b")
+
+
+def paar_namen(text: str, figuren: list[str] | None) -> tuple[str, str] | None:
+    """Die zwei gemeinten Figuren: die beiden, die im Clip vorkommen – sonst die beiden einzigen Hauptfiguren."""
+    figuren = [f for f in (figuren or []) if f]
+    im_text = sorted((m.start(), f) for f in figuren
+                     for m in [re.search(rf"\b{re.escape(f)}\b", text or "")] if m)
+    namen = [f for _, f in im_text]
+    if len(namen) == 2:
+        return namen[0], namen[1]
+    if len(figuren) == 2 and len(namen) < 2:
+        return (namen[0], [f for f in figuren if f != namen[0]][0]) if namen else (figuren[0], figuren[1])
+    return None
+
+
 # ------------------------------------------------------------ Automatische Korrektur (seit 1.5.0)
-AUTO = {"name", "zeit", "nebeneinander", "stimmen", "lachen", "lippen", "schrift", "kamera", "zitat", "deutsch"}
+AUTO = {"paar", "name", "zeit", "nebeneinander", "stimmen", "lachen", "lippen", "schrift", "kamera", "zitat", "deutsch"}
 ERSETZEN_NEBEN = [
     (r"\bnext to (him|her)\b", r"facing \1 at a slight angle, one step closer to the camera"),
     (r"\b(next to each other|side by side|beside each other|shoulder to shoulder|next to them)\b",
@@ -271,6 +311,19 @@ def korrigieren(prompt: str, regeln: list[str] | None = None, uebersetzer=None, 
         prompt, aen = namen_reparieren(prompt, figuren)
         aenderungen += aen
     text, dialoge = _teile(prompt)
+    if "paar" in regeln:
+        zwei = paar_namen(_zurueck(text, dialoge), figuren)
+        if zwei:
+            beide = f"{zwei[0]} and {zwei[1]}"
+            for m in list(re.finditer(PAAR, text, re.I)):
+                aenderungen.append({"regel": "paar", "alt": m.group(0),
+                                    "neu": beide + ("'s" if m.group(0).endswith("'s") else "")})
+            def tauschen(m):
+                wort, luecke, verb = m.group(1), m.group(2) or "", m.group(3) or ""
+                einzahl = re.search(r"\b(couple|pair|duo)\b", wort, re.I)
+                return (beide + ("'s" if wort.endswith("'s") else "") + luecke
+                        + (_mehrzahl(verb) if einzahl and verb and not wort.endswith("'s") else verb))
+            text = re.sub(rf"({PAAR})(\s+(?:\w+ly\s+)?)?(\w+)?", tauschen, text, flags=re.I)
 
     def ersetzen(liste, regel):
         nonlocal text

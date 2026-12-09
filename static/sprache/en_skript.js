@@ -48,8 +48,8 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
     'Mood, story, look and location in a few sentences. No idea? “🤖 Ollama” suggests a briefing from the lyrics.',
   'Bitte ein kurzes Briefing schreiben (oder einen Vorschlag holen).': 'Please write a short briefing (or get a suggestion).',
   'Wer spielt mit, und wo?': 'Who is in it, and where?',
-  'Bild anklicken = in die Besetzung. Pro Figur ein Bild und ein eindeutiger Name; ein Bild vom Ort mit der Rolle „Szene“ hält den Raum in allen Clips gleich. In der Besetzung beschreibt 👁 das Aussehen automatisch. Gäste ohne Bild bekommen später automatisch ein festes Aussehen.':
-    'Click an image = add to the cast. One image and a unique name per character; an image of the location with the role “Scene” keeps the room the same in all clips. In the cast, 👁 describes the look automatically. Guests without an image get a fixed look automatically later.',
+  'Bild anklicken = in die Besetzung. Pro Figur ein Bild und ein eindeutiger Name; ein Bild vom Ort mit der Rolle „Szene“ hält den Raum in allen Clips gleich. In der Besetzung beschreibt 👁 das Aussehen automatisch. Gäste ohne Bild bekommen später automatisch ein festes Aussehen. Unter der Besetzung wählst du, wer das Konzept plant: Ollama (lokal) oder Claude bzw. Gemini (kostenlos per Kopieren).':
+    'Click an image = add to the cast. One image and a unique name per character; an image of the location with the role “Scene” keeps the room the same in all clips. In the cast, 👁 describes the look automatically. Guests without an image get a fixed look automatically later. Below the cast you choose who plans the concept: Ollama (local) or Claude or Gemini (free via copy & paste).',
   'Konzept erstellen lassen →': 'Create concept →',
   'Bitte mindestens ein Bild als Figur wählen.': 'Please choose at least one image as a character.',
   'Passt die Idee fürs ganze Video?': 'Does the idea work for the whole video?',

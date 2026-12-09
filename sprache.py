@@ -71,6 +71,8 @@ ANTWORT_EN = [
     ('"label", "idee" und "prompt_de" auf Deutsch', '"label", "idee" und "prompt_de" auf Englisch (English)'),
     ("auf **DEUTSCH**", "auf **ENGLISCH (English)**"),
     ("kurze deutsche Zusammenfassung", "short English summary"),
+    ("kurzer deutscher Titel", "short English title"),
+    ("deutsche Idee in einem Satz", "idea in one English sentence"),
     ("ein kurzer deutscher Satz", "ein kurzer englischer Satz (English)"),
     ("IDEA FOR THIS SHOT (German, translate the idea into the prompt)", "IDEA FOR THIS SHOT (use this idea in the prompt)"),
     ("PROBLEM (from the user, German)", "PROBLEM (from the user)"),

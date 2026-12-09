@@ -249,7 +249,26 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "eigene Umgebung (whisper-env)": "own environment (whisper-env)",
 "Maestros Python (keine Installation noetig)": "Maestro’s Python (no installation needed)",
 "System-Python": "system Python",
-"Feste Beschreibungen": "Fixed descriptions"
+"Feste Beschreibungen": "Fixed descriptions",
+"alle bestanden": "all passed",
+"FEHLER gefunden": "ERRORS found",
+"ohne": "none",
+"Bessert nach": "Refining",
+"Einzelne Bildbereiche werden nachgebessert.": "Individual image areas are being refined.",
+"Unterbrochen, weil Maestro beendet wurde; kann fortgesetzt werden": "Interrupted because Maestro was closed; can be continued",
+"Abgebrochen (Sicherheitsrichtlinie des Modells)": "Cancelled (the model’s safety policy)",
+"Verarbeitet den Prompt": "Processing the prompt",
+"Keine Schriftart gefunden (z. B. C:\\Windows\\Fonts\\arialbd.ttf).": "No font found (e.g. C:\\Windows\\Fonts\\arialbd.ttf).",
+"Der Maestro-MCP-Prozess wurde beendet. Details in logs/mcp.log": "The Maestro MCP process has ended. Details in logs/mcp.log",
+"gefunden": "found",
+"Gedrehte/gekippte Kamera – im Hochformat besonders riskant.": "Rotated/tilted camera – especially risky in portrait format.",
+"Render gestartet": "Render started",
+"Testlauf gestartet": "Test run started",
+"Name fehlt.": "Name is missing.",
+"Rendern nur nach ausdruecklicher Freigabe.": "Rendering only after explicit approval.",
+"Grundfunktion des Assistenten": "Core function of the assistant",
+"System (CUDA im PATH)": "System (CUDA in PATH)",
+"„the couple“ o. Ä. statt Namen – H3 erzeugt dafür evtl. ein zusätzliches Paar. Bitte die Figuren mit Namen nennen.": "“the couple” or similar instead of names – H3 may create an extra couple for it. Please name the characters."
 });
 window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
@@ -293,6 +312,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Clip $1 has already been reshot $2× – Maestro’s reshoot budget per clip allows no more. Alternative: change the clip in the project and render again."
 ],
 [
+"Maestro lehnt den Self Refiner ab \\((.+?)\\)\\. Bitte das Häkchen „Self Refiner“ entfernen – die Funktion braucht Maestro 4\\.3 und ein H3\\-Fused\\-Modell\\.",
+"Maestro rejects the Self Refiner ($1). Please untick “Self Refiner” – the feature needs Maestro 4.3 and an H3 Fused model."
+],
+[
 "Hochskalieren dauert länger als (.+?) – der Assistent wartet nicht mehr\\. Maestro rechnet evtl\\. weiter: bitte in Maestro nachsehen\\.",
 "Upscaling takes longer than $1 – the assistant stops waiting. Maestro may still be computing: please check in Maestro."
 ],
@@ -315,6 +338,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Steckbrief ist lang \\((.+?) Zeichen\\) – besser unter (.+?), sonst bleibt im Prompt weniger Platz für die Handlung\\.",
 "Character sheet is long ($1 characters) – better under $2, otherwise less room is left in the prompt for the action."
+],
+[
+"„the couple“ o\\. Ä\\. statt Namen – H3 erzeugt dafür evtl\\. ein zusätzliches Paar\\. 🔧 setzt „(.+?) and (.+?)“ ein\\.",
+"“the couple” or similar instead of names – H3 may create an extra couple for it. 🔧 inserts “$1 and $2”."
 ],
 [
 "Maestro skaliert hoch \\((.+?)\\), Auftrag (.+?) – beim ersten Mal lädt Maestro die FlashVSR\\-Gewichte herunter …",
@@ -393,6 +420,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Joining $1 clips ($2x$3, $4 fps, $5) – this takes a few minutes …"
 ],
 [
+"Verdoppelte Figurennamen in den Prompts zusammengefasst \\((.+?) Stellen\\)\\.",
+"Doubled character names in the prompts merged ($1 places)."
+],
+[
 "knapp: Clips bis ca\\. (.+?) s, Maestro lagert in den RAM aus \\(langsamer\\)",
 "tight: clips up to approx. $1 s, Maestro swaps to RAM (slower)"
 ],
@@ -415,6 +446,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "unbekannt \\((.+?) Frames\\); wird nach dem ersten fertigen Render gelernt",
 "unknown ($1 frames); learned after the first finished render"
+],
+[
+"Whisper fehlgeschlagen \\((.+?)\\)\\. Textstellen werden nur geschaetzt\\.",
+"Whisper failed ($1). Lyric positions are only estimated."
 ],
 [
 "Maestro hat keinen Auftrag für das Hochskalieren angelegt:\\s*(.*)",
@@ -609,12 +644,20 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Sections from the cache: $1."
 ],
 [
+"Whisper hoert den Gesang ab \\((.+?)\\) \\.\\.\\.",
+"Whisper is listening to the vocals ($1) ..."
+],
+[
 "passt: Clips bis ca\\. (.+?) s pro Durchgang",
 "fits: clips up to approx. $1 s per pass"
 ],
 [
 "Testlauf: Clip (.+?), (.+?) s, Auflösung (.+?) \\.\\.\\.",
 "Test run: clip $1, $2 s, resolution $3 ..."
+],
+[
+"Maestro schlaegt (.+?) Shots vor\\. Modell: (.*)",
+"Maestro suggests $1 shots. Model: $2"
 ],
 [
 "Bitte kürzer \\(höchstens (.+?) Zeichen\\)\\.",
@@ -717,12 +760,28 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Reshoot clip $1 done after $2"
 ],
 [
+"(.*?) \\(Modell war schon geladen\\)",
+"$1 (model was already loaded)"
+],
+[
+"(.*?) \\(inkl\\. Laden des Modells\\)",
+"$1 (including loading the model)"
+],
+[
+"CUDA\\-Bibliotheken gefunden: (.*)",
+"CUDA libraries found: $1"
+],
+[
 "Steckbrief aus Bild \\((.+?), (.+?)\\): (.*)",
 "Character sheet from image ($1, $2): $3"
 ],
 [
 "(.+?); Speicher\\-Warnung moeglich",
 "$1; memory warning possible"
+],
+[
+"Zeitueberschreitung bei '(.+?)'\\.",
+"Timeout at '$1'."
 ],
 [
 "Stimmprobe nicht gefunden: (.*)",
@@ -763,6 +822,18 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Erkenne Gesang auf (.+?) \\.\\.\\.",
 "Detecting vocals on $1 ..."
+],
+[
+"(.+?) Abschnitte erkannt \\((.+?)\\)\\.",
+"$1 sections detected ($2)."
+],
+[
+"Whisper hat verstanden: \"(.+?)(.+?)\"",
+"Whisper understood: \"$1$2\""
+],
+[
+"(.*?) \\(gemessen im Benchmark\\)",
+"$1 (measured in the benchmark)"
 ],
 [
 "Benchmark C: fertig nach (.*)",
@@ -879,6 +950,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "(.*?), Nebenfiguren: (.*)",
 "$1, supporting characters: $2"
+],
+[
+"Im ZIP fehlt:\\s*(.*)",
+"Missing in the ZIP: $1"
 ],
 [
 "(.*?) · noch ca\\. (.*)",

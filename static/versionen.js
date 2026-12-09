@@ -1,4 +1,20 @@
 window.VERSIONEN = [
+  { version: "1.21.7", datum: "09.12.2026", punkte: [
+    "Prompt-Check: „the couple“, „the pair“, „both of them“ u. Ä. statt Namen wird jetzt eigens erkannt. Mit 🔧 setzt der Assistent die beiden Namen ein (z. B. „Raven and Tom embrace“) und passt das Verb an",
+    "Planung: Ollama, Claude und Gemini werden ausdrücklich angewiesen, Figuren immer beim Namen zu nennen statt „the couple“",
+    "Englisch-Modus: Die Hinweise im Prompt-Check (🟡/🔴) erscheinen jetzt englisch; Claude/Gemini schreiben auch Titel und Idee der Clips auf Englisch"
+  ], punkte_en: [
+    "Prompt check: “the couple”, “the pair”, “both of them” and similar instead of names is now detected separately. With 🔧 the assistant inserts both names (e.g. “Raven and Tom embrace”) and adjusts the verb",
+    "Planning: Ollama, Claude and Gemini are explicitly told to always name the characters instead of “the couple”",
+    "English mode: the hints in the prompt check (🟡/🔴) now appear in English; Claude/Gemini also write clip titles and ideas in English"
+  ]},
+  { version: "1.21.6", datum: "09.12.2026", punkte: [
+    "Easy-Modus: Im Schritt „Figuren & Ort“ wählst du jetzt, wer das Konzept plant – Ollama (lokal), Claude oder Gemini. Bisher galt still die zuletzt in der Profi-Ansicht gewählte Einstellung",
+    "Englisch-Modus: weitere 31 Server-Meldungen übersetzt (u. a. „Whisper hat verstanden …“, Whisper-Status, Maestro-Phasen, Selbsttest); die Erkennung deutscher Texte im Test wurde erweitert, damit solche Lücken auffallen"
+  ], punkte_en: [
+    "Easy mode: in the step “Characters & location” you now choose who plans the concept – Ollama (local), Claude or Gemini. So far the setting last chosen in the pro view applied silently",
+    "English mode: 31 more server messages translated (e.g. “Whisper understood …”, Whisper status, Maestro phases, self-test); the test now detects German texts more broadly so such gaps are caught"
+  ]},
   { version: "1.21.5", datum: "09.12.2026", punkte: [
     "Easy-Modus: „💾 Speichern“ jetzt in jedem Schritt (neben „Zurück“), mit kurzer Bestätigung",
     "Englisch-Modus: Steckbrief-Überschriften („festes Aussehen (empfohlen)“, Ort-Steckbrief), die Meldung nach „Aus Bild beschreiben“ und die Mikrofon-Wahl „KI entscheidet“ sind englisch; neue Figuren heißen „Character 1, 2 …“ statt „Figur 1, 2 …“",

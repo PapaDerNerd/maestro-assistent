@@ -182,7 +182,7 @@ Erstelle auf Basis der untenstehenden Projektdaten das Regie-Konzept und die Cli
 - **Projektname:** {projekt.get('name') or '-'}
 - **Art & Format:** {'Kurzfilm' if film else 'Musikvideo'} · **{format_} {'Hochformat' if hoch else 'Querformat' if format_ in ('16:9', '21:9') else ''}**
 - **Story / Idee:** {' '.join((projekt.get('briefing') or '-').split())}
-- **Figuren (Namen EXAKT so verwenden):** {', '.join(figuren) or 'keine Referenzbilder'}
+- **Figuren (Namen EXAKT so verwenden, nie „the couple“, „the pair“, „both of them“ – sonst erfindet H3 ein zusätzliches Paar):** {', '.join(figuren) or 'keine Referenzbilder'}
 - **Orte / Requisiten (EXAKT so verwenden):** {', '.join(orte) or '-'}
 - **Referenz-Logik:** Figuren übernehmen nur Identität/Aussehen (nicht Pose/Hintergrund). Location-Referenzen definieren Architektur, Licht und Materialien (ohne zufällige Hintergrundpersonen).
 - **Maestros Referenz-Zuordnung:** {' '.join((planer._referenz_inventar(kontext) or '-').split())}

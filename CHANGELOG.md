@@ -2,6 +2,17 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.21.7 (09.12.2026)
+
+- Prompt-Check: „the couple“, „the pair“, „both of them“ u. Ä. statt Namen wird jetzt eigens erkannt. Mit 🔧 setzt der Assistent die beiden Namen ein (z. B. „Raven and Tom embrace“) und passt das Verb an
+- Planung: Ollama, Claude und Gemini werden ausdrücklich angewiesen, Figuren immer beim Namen zu nennen statt „the couple“
+- Englisch-Modus: Die Hinweise im Prompt-Check (🟡/🔴) erscheinen jetzt englisch; Claude/Gemini schreiben auch Titel und Idee der Clips auf Englisch
+
+## 1.21.6 (09.12.2026)
+
+- Easy-Modus: Im Schritt „Figuren & Ort“ wählst du jetzt, wer das Konzept plant – Ollama (lokal), Claude oder Gemini. Bisher galt still die zuletzt in der Profi-Ansicht gewählte Einstellung
+- Englisch-Modus: weitere 31 Server-Meldungen übersetzt (u. a. „Whisper hat verstanden …“, Whisper-Status, Maestro-Phasen, Selbsttest); die Erkennung deutscher Texte im Test wurde erweitert, damit solche Lücken auffallen
+
 ## 1.21.5 (09.12.2026)
 
 - Easy-Modus: „💾 Speichern“ jetzt in jedem Schritt (neben „Zurück“), mit kurzer Bestätigung

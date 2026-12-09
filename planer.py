@@ -178,6 +178,8 @@ H3_REGELN = """How MiniMax H3 prompts work (official Maestro guide, condensed):
   (nobody re-enters or sits down again). Carry states (holding a glass, door open) visibly.
 - Characters from reference pictures keep their APPEARANCE only, not pose, background or framing.
   Refer to them by their exact names. Scene/style references are places/looks, never people.
+  Never replace names with "the couple", "the pair", "the lovers", "the two of them" or "both of them" – H3 then
+  invents an extra couple. Write the names instead (e.g. "Raven and Tom embrace").
 - Keep one instance of each character (no duplicates in the background).
 - CROWDS AND GROUPS (guests, friends, dancers): faces of small background people render badly. In wide shots keep
   groups in the background, softly out of focus (shallow depth of field). At most two supporting people are sharp,

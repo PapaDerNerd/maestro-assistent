@@ -4,7 +4,7 @@ from __future__ import annotations
 import ast, re, sys
 from pathlib import Path
 
-DEUTSCH = re.compile(r"[äöüßÄÖÜ„“]|\b(der|die|das|und|nicht|bitte|Bitte|ist|wird|noch|kein|keine|mit|für|fuer|oder|auf|ein|eine|zuerst|läuft|laeuft|fertig|gespeichert|Fehler|Projekt|Clip|Clips|Bild|Datei|Ordner|Minuten|Sekunden|Hinweis|Abschnitt|Szene|Nachdreh|Auftrag|gerendert|wartet|Plan|erstellt|Std|Min|ca\.|aus|von|neu|Schnitt|Video|Song)\b")
+DEUTSCH = re.compile(r"[äöüßÄÖÜ„“]|\b(der|die|das|und|nicht|bitte|Bitte|ist|wird|noch|kein|keine|mit|für|fuer|oder|auf|ein|eine|zuerst|läuft|laeuft|fertig|gespeichert|Fehler|Projekt|Clip|Clips|Bild|Datei|Ordner|Minuten|Sekunden|Hinweis|Abschnitt|Szene|Nachdreh|Auftrag|gerendert|wartet|Plan|erstellt|Std|Min|ca\.|aus|von|neu|Schnitt|Video|Song|hat|haben|sind|wurde|wurden|werden|kann|konnte|jetzt|nur|auch|schon|dann|wenn|nach|vor|bei|zum|zur|im|vom|den|dem|des|sich|einen|einem|einer|verstanden|erkannt|gefunden|gestartet|geladen|bereit|fehlt|keinen|alle|ohne|unter|über|zwischen)\b")
 AUSLASSEN = {"tests", "werkzeuge", "whisper-env", "cuda-libs"}
 
 def texte(datei: Path):
