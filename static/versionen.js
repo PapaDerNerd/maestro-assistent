@@ -1,4 +1,20 @@
 window.VERSIONEN = [
+  { version: "1.21.4", datum: "09.12.2026", punkte: [
+    "Nebenfiguren genauer (aus dem Testlauf Clip 13): Gruppen bekommen die genaue Personenzahl aus den Prompts (z. B. „eight Party Friends“) und eine feste Aufteilung statt „gemischt“ (z. B. four men and four women)",
+    "Einzelne Figuren und Tiere beginnen mit „A single …“ – H3 zeigte sonst z. B. zwei Katzen",
+    "Ollama verbietet ausdrücklich Teile des Hauptfiguren-Outfits, auch Mützen und Accessoires (z. B. „no Santa hats“)"
+  ], punkte_en: [
+    "More precise supporting characters (from the clip 13 test run): groups get the exact number of people from the prompts (e.g. “eight Party Friends”) and a fixed split instead of “mixed” (e.g. four men and four women)",
+    "Single characters and animals start with “A single …” – otherwise H3 showed e.g. two cats",
+    "Ollama explicitly forbids parts of the main character’s outfit, including hats and accessories (e.g. “no Santa hats”)"
+  ]},
+  { version: "1.21.3", datum: "09.12.2026", punkte: [
+    "Fix Testlauf: Wie beim Nachdreh werden Steckbriefe, Ort und Nebenfiguren (mit „Gruppen unscharf im Hintergrund“) frisch in den Prompt eingesetzt – bisher testete der Testlauf ältere Projekte mit dem alten Prompt ohne Gäste-Beschreibung. Die Tabelle zeigt die Zeile „Feste Beschreibungen“",
+    "Zeitleiste: Zeiten wie 1:59,6 werden als 2:00 statt 1:60 angezeigt"
+  ], punkte_en: [
+    "Test run fix: like a reshoot, character sheets, location and supporting characters (with “groups blurred in the background”) are inserted fresh into the prompt – so far the test run used the old prompt without the guest description for older projects. The table shows the row “Fixed descriptions”",
+    "Timeline: times like 1:59.6 are shown as 2:00 instead of 1:60"
+  ]},
   { version: "1.21.2", datum: "09.12.2026", punkte: [
     "Englische Oberfläche, Teil 3: Meldungen und Tabellen vom Server sind im Englisch-Modus englisch – Fortschritt, Fehler, Maestro-Status und Phasen, Freigabe- und Benchmark-Tabelle, VRAM-Ampel, Renderzeit, Prompt-Check-Hinweise, Protokoll-Arten (Wörterbuch werkzeuge/uebersetzung_server.tsv → static/sprache/en_server.js; ein Test prüft, dass jede Meldung eine englische Fassung hat)",
     "Aufträge an Claude/Gemini: Die fein abgestimmten Anweisungen bleiben deutsch; im Englisch-Modus steht oben ein englischer Hinweis, dass alle Texte der Antwort englisch sein sollen",

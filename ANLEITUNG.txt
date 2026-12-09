@@ -1,4 +1,4 @@
-MAESTRO ASSISTENT 1.21.2 - Kurzanleitung
+MAESTRO ASSISTENT 1.21.4 - Kurzanleitung
 ========================================
 
 1. Ordner "MaestroAssistent" an einen beliebigen Ort entpacken (z. B. C:\MaestroAssistent).

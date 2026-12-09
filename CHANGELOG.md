@@ -2,6 +2,17 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.21.4 (09.12.2026)
+
+- Nebenfiguren genauer (aus dem Testlauf Clip 13): Gruppen bekommen die genaue Personenzahl aus den Prompts (z. B. „eight Party Friends“) und eine feste Aufteilung statt „gemischt“ (z. B. four men and four women)
+- Einzelne Figuren und Tiere beginnen mit „A single …“ – H3 zeigte sonst z. B. zwei Katzen
+- Ollama verbietet ausdrücklich Teile des Hauptfiguren-Outfits, auch Mützen und Accessoires (z. B. „no Santa hats“)
+
+## 1.21.3 (09.12.2026)
+
+- Fix Testlauf: Wie beim Nachdreh werden Steckbriefe, Ort und Nebenfiguren (mit „Gruppen unscharf im Hintergrund“) frisch in den Prompt eingesetzt – bisher testete der Testlauf ältere Projekte mit dem alten Prompt ohne Gäste-Beschreibung. Die Tabelle zeigt die Zeile „Feste Beschreibungen“
+- Zeitleiste: Zeiten wie 1:59,6 werden als 2:00 statt 1:60 angezeigt
+
 ## 1.21.2 (09.12.2026)
 
 - Englische Oberfläche, Teil 3: Meldungen und Tabellen vom Server sind im Englisch-Modus englisch – Fortschritt, Fehler, Maestro-Status und Phasen, Freigabe- und Benchmark-Tabelle, VRAM-Ampel, Renderzeit, Prompt-Check-Hinweise, Protokoll-Arten (Wörterbuch werkzeuge/uebersetzung_server.tsv → static/sprache/en_server.js; ein Test prüft, dass jede Meldung eine englische Fassung hat)

@@ -161,6 +161,18 @@ def testlauf_vorbereiten(clip_nr: int, kurz: bool, aufl_wahl: str = "", self_ref
     kontext = kontext_holen(test)
     tf = planer.fenster_aus_kontext(kontext)
     p = dict(prompts[idx])
+    # v1.21.3: wie beim Nachdreh Steckbriefe, Ort und Nebenfiguren (mit Gruppen-Unschaerfe) frisch einsetzen –
+    # sonst testet der Testlauf aeltere Projekte ohne die festen Beschreibungen
+    if steckbrief.nebenfiguren_ohne_steckbrief(haupt):
+        try:
+            neu = steckbrief.nebenfiguren_ergaenzen(haupt, ollama(), melden)
+            if neu:
+                melden("Nebenfiguren bekommen ein festes Aussehen: " + ", ".join(neu))
+        except Exception as e:
+            melden(f"Nebenfiguren konnten nicht beschrieben werden ({e}).")
+    vorher = p.get("video_prompt", "")
+    p["video_prompt"] = steckbrief.alles_einfuegen(vorher, haupt)
+    eingefuegt = p["video_prompt"] != vorher
     weg = []
     if dauer < voll - 0.3:
         p["video_prompt"], weg = prompt_kuerzen(p["video_prompt"], dauer)
@@ -176,6 +188,10 @@ def testlauf_vorbereiten(clip_nr: int, kurz: bool, aufl_wahl: str = "", self_ref
                    z for z in planer.einstellungen_tabelle(vorbereitet) if z[0] != "seed"]
     if weg:
         tabelle.append(["Entfällt durch Kürzen", " / ".join(weg)])
+    neben = steckbrief.nebenfiguren(haupt)
+    if eingefuegt or neben:
+        tabelle.insert(4, ["Feste Beschreibungen", "Steckbriefe, Ort" + (", Nebenfiguren: " + ", ".join(neben) if neben else "")
+                           + (" – frisch eingesetzt" if eingefuegt else " – schon im Prompt")])
     TEST.clear()
     TEST.update(status="wartet_auf_ok", prepared_id=vorbereitet.get("prepared_id"), tabelle=tabelle, clip=idx + 1,
                 variante={"aufloesung": aufl, "self_refiner": refiner, "seed": seed, "dauer": dauer},

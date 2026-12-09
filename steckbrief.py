@@ -154,24 +154,58 @@ def nebenfiguren_ohne_steckbrief(projekt: dict) -> list[tuple[str, str]]:
     return [(n, t) for n, t in nebenfiguren_konzept(projekt) if n not in vorhanden and t]
 
 
-def nebenfigur_uebersetzen(ollama, name: str, text: str, hauptfiguren: list[str] | None = None) -> str:
-    """Konzept-Beschreibung einer Nebenfigur/Gruppe -> eine englische Zeile mit festem Aussehen (Kleidung, Farben)."""
+ZAHLWORT = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+            "eleven": 11, "twelve": 12, "zwei": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7, "acht": 8,
+            "neun": 9, "zehn": 10, "elf": 11, "zwölf": 12}
+
+
+def gruppen_anzahl(projekt: dict, name: str, text: str = "") -> int:
+    """Wie viele Personen hat die Gruppe? Aus den Prompts („eight Party Friends“) oder dem Konzepttext (v1.21.4)."""
+    quellen = [str(p.get("video_prompt") or "") for p in (projekt.get("prompts") or [])] + [text or ""]
+    zahl = r"(\d{1,2}|" + "|".join(ZAHLWORT) + r")"
+    zaehlung = {}
+    for q in quellen:
+        for m in re.finditer(zahl + r"\s+(?:[\w-]+\s+){0,2}?" + re.escape(name), q, re.I):
+            w = m.group(1).lower()
+            n = int(w) if w.isdigit() else ZAHLWORT.get(w, 0)
+            if 2 <= n <= 30:
+                zaehlung[n] = zaehlung.get(n, 0) + 1
+    return max(zaehlung, key=zaehlung.get) if zaehlung else 0
+
+
+def _einzeln_sichern(name: str, text: str) -> str:
+    """Einzelne Figur oder Tier: „A single …“ voranstellen, damit H3 sie nicht doppelt zeigt (Requisiten-Regel, v1.21.4)."""
+    t = text.strip()
+    if not t or ist_gruppe(name, t) or re.match(r"(?i)(a single|one|exactly one)\b", t):
+        return t
+    if re.match(r"(?i)an?\s", t):
+        return re.sub(r"(?i)^an?\s+", "A single ", t, count=1)
+    return "A single " + t[0].lower() + t[1:]
+
+
+def nebenfigur_uebersetzen(ollama, name: str, text: str, hauptfiguren: list[str] | None = None, anzahl: int = 0) -> str:
+    """Konzept-Beschreibung einer Nebenfigur/Gruppe -> eine englische Zeile mit festem Aussehen (Kleidung, Farben).
+    v1.21.4: Gruppen mit genauer Zahl und fester Aufteilung (z. B. four men and four women), Einzelne/Tiere mit
+    „A single …“, kein Teil des Hauptfiguren-Outfits (auch keine Muetzen/Accessoires daraus)."""
     text = " ".join(str(text or "").split())
     if not text:
         return ""
-    verbot = (" Never give them a costume, uniform or signature outfit of the main character(s) "
-              + ", ".join(hauptfiguren) + ".") if hauptfiguren else ""
+    verbot = (" Never give them a costume, uniform, signature outfit, hat or accessory of the main character(s) "
+              + ", ".join(hauptfiguren) + ", and say so explicitly (e.g. 'no Santa hats') when the main outfit is a "
+              "costume.") if hauptfiguren else ""
+    zahl = (f" The group has exactly {anzahl} people – use this number." if anzahl else "")
     d = ollama.json_chat(
         "You turn a German or English description of a supporting character or a group of people in a music video "
-        "into ONE concise English line that fixes their look for a video model: for a group the number of people "
-        "and a mix of ages/genders, then concrete everyday clothing items with colours (e.g. knit sweaters in green, "
-        "grey and cream with jeans); for an animal its species, colour and size. Keep what the text says, choose "
-        "plain consistent clothing where it is vague. No actions, no camera, no names of other characters."
-        + verbot + " Max 40 words.",
+        "into ONE concise English line that fixes their look for a video model. For a group: the exact number of "
+        "people and a concrete split instead of vague words like 'mixed genders' (e.g. 'four men and four women, "
+        "aged 25 to 50'), then concrete everyday clothing items with colours (e.g. knit sweaters in green, grey and "
+        "cream with jeans). For a single person or an animal: start with 'A single', then species/age, colours and "
+        "size. Keep what the text says, choose plain consistent clothing where it is vague. No actions, no camera, "
+        "no names of other characters." + zahl + verbot + " Max 45 words.",
         f"{name}:\n{text}",
         {"type": "object", "properties": {"aussehen": {"type": "string"}}, "required": ["aussehen"]},
-        temperatur=0.1, max_ausgabe=220)
-    return planer.eine_zeile(d.get("aussehen"))
+        temperatur=0.1, max_ausgabe=240)
+    return _einzeln_sichern(name, planer.eine_zeile(d.get("aussehen")))
 
 
 def nebenfiguren_ergaenzen(projekt: dict, ollama, melden=print) -> list[str]:
@@ -183,7 +217,8 @@ def nebenfiguren_ergaenzen(projekt: dict, ollama, melden=print) -> list[str]:
     neu = []
     for name, text in offen:
         try:
-            auto[name] = nebenfigur_uebersetzen(ollama, name, text, list(steckbriefe(projekt)))
+            auto[name] = nebenfigur_uebersetzen(ollama, name, text, list(steckbriefe(projekt)),
+                                                gruppen_anzahl(projekt, name, text) if ist_gruppe(name, text) else 0)
             neu.append(name)
         except Exception as e:   # ohne Ollama: ohne Nebenfiguren-Satz weiter, aber sagen
             melden(f"Nebenfigur „{name}“ konnte nicht beschrieben werden ({e}) – bitte das Aussehen selbst eintragen.")

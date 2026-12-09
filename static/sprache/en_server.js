@@ -248,7 +248,8 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "Abspann (Titelkarte)": "End card (title card)",
 "eigene Umgebung (whisper-env)": "own environment (whisper-env)",
 "Maestros Python (keine Installation noetig)": "Maestro’s Python (no installation needed)",
-"System-Python": "system Python"
+"System-Python": "system Python",
+"Feste Beschreibungen": "Fixed descriptions"
 });
 window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
@@ -844,6 +845,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "$1, with Self Refiner ×$2"
 ],
 [
+"(.*?) – frisch eingesetzt",
+"$1 – inserted fresh"
+],
+[
 "Kein Standbild aus (.*)",
 "No still from $1"
 ],
@@ -862,6 +867,18 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "ffmpeg\\-Fehler:\\s*(.*)",
 "ffmpeg error: $1"
+],
+[
+"(.*?) – schon im Prompt",
+"$1 – already in the prompt"
+],
+[
+"Steckbriefe, Ort(.*)",
+"Character sheets, location$1"
+],
+[
+"(.*?), Nebenfiguren: (.*)",
+"$1, supporting characters: $2"
 ],
 [
 "(.*?) · noch ca\\. (.*)",

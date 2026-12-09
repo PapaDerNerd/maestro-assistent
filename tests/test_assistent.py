@@ -708,6 +708,61 @@ class TestVarianteTest(Basis):
             pl.hochladen, pl.plan_bauen = alt, alt_plan
 
 
+class TestlaufNebenfigurenTest(Basis):
+    """v1.21.3: Der Testlauf setzt wie der Nachdreh Nebenfiguren (mit Gruppen-Unschaerfe) frisch in den Prompt ein."""
+
+    def test_nebenfiguren_im_test(self):
+        import render, planer as pl, steckbrief as sb
+        alt, alt_plan = pl.hochladen, pl.plan_bauen
+        pl.hochladen = lambda mcp, pfad, melden=None: "asset"
+        gesendet = []
+        pl.plan_bauen = lambda kontext, tf, prompts: gesendet.append(prompts) or {"clips": prompts}
+        self.maestro.antworten["get_creation_context"] = {"context_id": "C1", "timeline": {"windows": [
+            {"id": "w1", "index": 1, "start_seconds": 0, "end_seconds": 10, "duration_frames": 240}]}}
+        self.maestro.antworten["prepare_authored_generation"] = {"prepared_id": "P1"}
+        try:
+            self.projekt(bilder=[], briefing="Party", fenster=[{"index": 1, "start_seconds": 0, "end_seconds": 10}],
+                         prompts=[{"video_prompt": "[Shot 1] Wide shot: Tom welcomes the Party Friends at the door. Final state: all inside."}],
+                         nebenfiguren={"Party Friends": "eight adults in knitted sweaters and jeans, no Santa hats"},
+                         modell="minimax_h3_ref2va_fused_turbo")
+            render.testlauf_vorbereiten(1, False, "960x544", True)
+            prompt = gesendet[-1][0]["video_prompt"]
+            self.assertIn(sb.MARKE_NEBEN, prompt)
+            self.assertIn("no Santa hats", prompt)
+            self.assertIn(sb.MARKE_NEBEN, render.TEST["prompt"])
+            self.assertTrue(any(z[0] == "Feste Beschreibungen" for z in render.TEST["tabelle"]))
+        finally:
+            pl.hochladen, pl.plan_bauen = alt, alt_plan
+
+
+class NebenfigurenGenauTest(unittest.TestCase):
+    """v1.21.4: Gruppen mit genauer Zahl, Einzelne/Tiere mit „A single …“, Zahl geht an Ollama."""
+
+    def test_zahl_und_einzeln(self):
+        import steckbrief as sb
+        p = {"prompts": [{"video_prompt": "Chris welcomes a lively group of eight Party Friends."},
+                         {"video_prompt": "The 8 Party Friends dance."}, {"video_prompt": "two Party Friends clap"}]}
+        self.assertEqual(sb.gruppen_anzahl(p, "Party Friends"), 8)
+        self.assertEqual(sb.gruppen_anzahl({"prompts": []}, "Party Friends", "Zehn beste Freunde"), 0)
+        self.assertEqual(sb._einzeln_sichern("Ginger Tabby Cat", "A small ginger tabby cat"), "A single small ginger tabby cat")
+        self.assertEqual(sb._einzeln_sichern("Auntie", "older aunt"), "A single older aunt")
+        self.assertEqual(sb._einzeln_sichern("Party Friends", "Eight adults in sweaters"), "Eight adults in sweaters")
+        self.assertEqual(sb._einzeln_sichern("Cat", "A single cat"), "A single cat")
+
+    def test_zahl_an_ollama(self):
+        import steckbrief as sb
+        gesehen = []
+
+        class O:
+            def json_chat(self, system, nutzer, schema, **k):
+                gesehen.append(system)
+                return {"aussehen": "Eight adults, four men and four women, in knit sweaters"}
+        t = sb.nebenfigur_uebersetzen(O(), "Party Friends", "Gruppe bester Freunde", ["Chris"], 8)
+        self.assertIn("exactly 8 people", gesehen[-1])
+        self.assertIn("hat or accessory", gesehen[-1])
+        self.assertTrue(t.startswith("Eight adults"))
+
+
 class NamenMehrteiligTest(unittest.TestCase):
     """v1.16.3: mehrteilige Figurennamen werden nicht mehr fuer abgeschnitten gehalten und nicht verdoppelt."""
 

@@ -107,8 +107,10 @@ def post(h, url, body):
         if body.get("vorschlag"):   # neuen Vorschlag von Ollama holen
             konzept = dict(steckbrief.nebenfiguren_konzept(AKTUELL))
             try:
-                text = steckbrief.nebenfigur_uebersetzen(ollama(), name, body.get("beschreibung") or konzept.get(name) or name,
-                                                         list(steckbrief.steckbriefe(AKTUELL)))
+                besch = body.get("beschreibung") or konzept.get(name) or name
+                text = steckbrief.nebenfigur_uebersetzen(ollama(), name, besch, list(steckbrief.steckbriefe(AKTUELL)),
+                                                         steckbrief.gruppen_anzahl(AKTUELL, name, besch)
+                                                         if steckbrief.ist_gruppe(name, besch) else 0)
             except (OllamaFehler, OSError) as e:
                 return h._json({"fehler": f"Ollama: {e}"}, 500)
             return h._json({"aussehen": text})
