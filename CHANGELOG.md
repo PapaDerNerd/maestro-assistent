@@ -2,6 +2,35 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.21.2 (09.12.2026)
+
+- Englische Oberfläche, Teil 3: Meldungen und Tabellen vom Server sind im Englisch-Modus englisch – Fortschritt, Fehler, Maestro-Status und Phasen, Freigabe- und Benchmark-Tabelle, VRAM-Ampel, Renderzeit, Prompt-Check-Hinweise, Protokoll-Arten (Wörterbuch werkzeuge/uebersetzung_server.tsv → static/sprache/en_server.js; ein Test prüft, dass jede Meldung eine englische Fassung hat)
+- Aufträge an Claude/Gemini: Die fein abgestimmten Anweisungen bleiben deutsch; im Englisch-Modus steht oben ein englischer Hinweis, dass alle Texte der Antwort englisch sein sollen
+- Fortschritts-Protokoll wird Zeile für Zeile übersetzt (auch mit Uhrzeit davor)
+- Neu: ANLEITUNG_EN.txt (englische Kurzanleitung)
+
+## 1.21.1 (09.12.2026)
+
+- Englische Oberfläche, Teil 2: Galerie, Werkstatt (Funktionen, Stimme erzeugen, Bild bearbeiten), Einstellungen, Aktualisieren & Selbsttest, Benchmark und die komplette Hilfe sind im Englisch-Modus englisch
+- Versionsliste: im Englisch-Modus englische Änderungslisten ab 1.19.3; ältere Einträge bleiben deutsch (mit Hinweis)
+- Test prüft jetzt die ganze Seite: jeder Text hat eine englische Fassung
+- Noch deutsch (Teil 3): Meldungen und Tabellen vom Server (Fortschritt, Fehler, Prompt-Check-Hinweise, Freigabe- und Benchmark-Tabelle, Protokoll-Arten) und die Aufträge an Claude/Gemini
+
+## 1.21.0 (08.12.2026)
+
+- Englische Oberfläche, Teil 1: Kopfzeile, Navigation, Easy-Modus, Projekt, Prüfen & Freigeben, Rendern & Export (Live, Clips & Schnitt, Nachdreh, Export, Protokoll) sind im Englisch-Modus englisch – inklusive der Meldungen, die die Seite selbst erzeugt
+- Technik: Die Seite bleibt deutsch geschrieben; static/sprache.js übersetzt beim Anzeigen über ein Wörterbuch (static/sprache/en_seite.js, en_skript.js). Ein Test prüft, dass jeder Text der Seite eine englische Fassung hat
+- Noch deutsch (folgt in Teil 2 und 3): Galerie, Werkstatt, Einstellungen, Hilfe, Benchmark sowie Meldungen und Tabellen, die vom Server kommen (Fortschritt, Fehler, Prompt-Check-Hinweise, Freigabe-Tabelle)
+- Zum Ausprobieren ohne Umstellen: Adresse mit ?lang=en öffnen (z. B. http://127.0.0.1:8765/?lang=en)
+
+## 1.20.0 (08.12.2026)
+
+- Neu: Einstellungen → Sprache des Assistenten: automatisch (nach der Windows-Sprache), Deutsch oder English
+- Im Englisch-Modus schreibt die KI (Ollama und der Auftrag für Claude/Gemini) Konzept, Shot-Ideen, Titel, Zusammenfassungen, Briefing, Drehbuch-Szenen und Nachdreh-Erklärungen auf Englisch; die Spalte „Deutsch“ wird zur englischen Kurzfassung
+- Englische Eingaben laufen ohne Übersetzungsschritt durch (übersetzt wird nur, was deutsch ist); Prompts für Maestro sind wie immer englisch
+- Die Sprache von Liedtext und Dialogen bleibt unabhängig von der Einstellung (ein deutscher Song bleibt deutsch)
+- Die Oberfläche selbst ist noch deutsch – die komplette englische Oberfläche folgt mit v1.21
+
 ## 1.19.3 (08.12.2026)
 
 - Fix Benchmark: Clip A fließt nicht mehr in die Renderzeit-Statistik der Musikvideos (der schlichte Studio-Clip rendert schneller als echte Szenen). Ein schon eingetragener Benchmark-Wert wird beim Öffnen der Benchmark-Seite automatisch entfernt

@@ -25,7 +25,8 @@ eingebaute Agent-Access-Schnittstelle (Local MCP)**, ohne Klick-Automatisierung.
 - **Lernende Zeitschätzung** für Rendern, Nachdreh und Hochskalieren, **⏱ Benchmark** mit kopierbarem Bericht.
 - Galerie, Werkstatt (Bild bearbeiten, Stimme erzeugen), Protokoll pro Projekt, Update-Knopf mit Sicherung, Selbsttest.
 
-Oberfläche: Deutsch (eine englische Oberfläche ist geplant).
+Oberfläche: Deutsch oder Englisch (Einstellungen → Sprache des Assistenten; „automatisch“ richtet sich nach der Windows-Sprache).
+Im Englisch-Modus schreibt auch die KI Konzept, Ideen und Titel auf Englisch. Kurzanleitung: `ANLEITUNG.txt` bzw. `ANLEITUNG_EN.txt`.
 
 ## Screenshots
 
@@ -111,7 +112,9 @@ Access → approve on this PC → enable Local MCP → create a local client wit
 (no admin) and copy the value after `--client` → start Maestro Assistent (`http://127.0.0.1:8765`) → Settings →
 paste the client ID → save → test connection.
 
-The user interface is currently German; an English interface is planned.
+**Language:** German or English interface (Settings → Assistant language; “automatic” follows the Windows language).
+In English mode the AI also writes concept, ideas and titles in English. Try it without switching: `http://127.0.0.1:8765/?lang=en`.
+Quick guide: `ANLEITUNG_EN.txt`. Folder names (Stimmen, Charaktere, projekte …) stay German.
 
 **Rights:** All rights reserved. The code is published for viewing; use, redistribution or modification only with the
 author's permission. Unofficial companion tool, not affiliated with Blizaine.

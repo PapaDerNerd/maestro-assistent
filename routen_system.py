@@ -11,6 +11,7 @@ import einblendung
 import json
 import os
 import planer
+import sprache
 import subprocess
 from pathlib import Path
 from render import dateien_auflisten, job_status, verbinden
@@ -51,7 +52,8 @@ def get(h, url):
     if url.path == "/api/config":
         return h._json({**CONFIG, "version": VERSION, "whisper_installiert": whisper_vorhanden(),
                            "whisper_quelle": whisper_quelle(), "gpu_dateien": gpu_dateien_vorhanden(),
-                           "ffmpeg": einblendung.ffmpeg_finden(CONFIG) or ""})
+                           "ffmpeg": einblendung.ffmpeg_finden(CONFIG) or "",
+                           "sprache_aktiv": sprache.aktiv(), "sprache_system": sprache._system_sprache()})
     if url.path == "/api/dateien":
         return h._json(dateien_auflisten())
     if url.path == "/api/aufgabe":
@@ -127,6 +129,8 @@ def post(h, url, body):
                     CONFIG[k] = int(float(body[k]))
                 elif k in ("whisper_aktiv", "konzept_pruefen"):
                     CONFIG[k] = bool(body[k])
+                elif k == "sprache":
+                    CONFIG[k] = body[k] if body[k] in ("auto", "de", "en") else "auto"
                 else:
                     CONFIG[k] = str(body[k]).strip()
         CONFIG_DATEI.write_text(json.dumps(CONFIG, ensure_ascii=False, indent=2), encoding="utf-8")

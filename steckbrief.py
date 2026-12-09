@@ -9,6 +9,8 @@ Der Prompt-Check warnt, wenn ein Prompt der Figur zusaetzlich eine andere Kleidu
 """
 from __future__ import annotations
 
+import sprache
+
 import re
 from pathlib import Path
 
@@ -441,6 +443,7 @@ def aus_bild(ollama_bild, pfad: str, name: str = "", beschreibung: str = "", ort
     return {"look": look, "unsicher": planer.eine_zeile(d.get("unsicher")), "modell": ollama_bild.modell, "bild": p.name}
 
 
+@sprache.ki_text
 def bild_auftrag(ziel_name: str, pfad: str, name: str = "", beschreibung: str = "", ort: bool = False) -> str:
     """Text fuer Claude/Gemini im Browser; das Bild haengt der Nutzer selbst an."""
     p = Path(pfad or "")

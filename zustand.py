@@ -12,7 +12,7 @@ import traceback
 from mcp_client import MCPClient, MaestroFehler
 from ollama_client import Ollama, OllamaFehler
 from pathlib import Path
-VERSION = "1.19.3"
+VERSION = "1.21.2"
 BASIS = Path(__file__).resolve().parent
 STATIC = BASIS / "static"
 CONFIG_DATEI = BASIS / "config.json"
@@ -52,6 +52,7 @@ STANDARD_CONFIG = {
     "vram_gb": 8,
     "ram_gb": 32,
     "ffmpeg_pfad": "",
+    "sprache": "auto",      # v1.20: "auto" (Windows-Sprache), "de" oder "en"
 }
 
 

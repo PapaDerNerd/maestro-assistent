@@ -1,8 +1,56 @@
 window.VERSIONEN = [
+  { version: "1.21.2", datum: "09.12.2026", punkte: [
+    "Englische Oberfläche, Teil 3: Meldungen und Tabellen vom Server sind im Englisch-Modus englisch – Fortschritt, Fehler, Maestro-Status und Phasen, Freigabe- und Benchmark-Tabelle, VRAM-Ampel, Renderzeit, Prompt-Check-Hinweise, Protokoll-Arten (Wörterbuch werkzeuge/uebersetzung_server.tsv → static/sprache/en_server.js; ein Test prüft, dass jede Meldung eine englische Fassung hat)",
+    "Aufträge an Claude/Gemini: Die fein abgestimmten Anweisungen bleiben deutsch; im Englisch-Modus steht oben ein englischer Hinweis, dass alle Texte der Antwort englisch sein sollen",
+    "Fortschritts-Protokoll wird Zeile für Zeile übersetzt (auch mit Uhrzeit davor)",
+    "Neu: ANLEITUNG_EN.txt (englische Kurzanleitung)"
+  ], punkte_en: [
+    "English interface, part 3: messages and tables from the server are English in English mode – progress, errors, Maestro status and phases, approval and benchmark table, VRAM traffic light, render time, prompt check hints, log types (dictionary werkzeuge/uebersetzung_server.tsv → static/sprache/en_server.js; a test checks that every message has an English version)",
+    "Requests to Claude/Gemini: the carefully tuned instructions stay German; in English mode an English note at the top asks for all answer texts in English",
+    "The progress log is translated line by line (also with the time in front)",
+    "New: ANLEITUNG_EN.txt (English quick guide)"
+  ]},
+  { version: "1.21.1", datum: "09.12.2026", punkte: [
+    "Englische Oberfläche, Teil 2: Galerie, Werkstatt (Funktionen, Stimme erzeugen, Bild bearbeiten), Einstellungen, Aktualisieren & Selbsttest, Benchmark und die komplette Hilfe sind im Englisch-Modus englisch",
+    "Versionsliste: im Englisch-Modus englische Änderungslisten ab 1.19.3; ältere Einträge bleiben deutsch (mit Hinweis)",
+    "Test prüft jetzt die ganze Seite: jeder Text hat eine englische Fassung",
+    "Noch deutsch (Teil 3): Meldungen und Tabellen vom Server (Fortschritt, Fehler, Prompt-Check-Hinweise, Freigabe- und Benchmark-Tabelle, Protokoll-Arten) und die Aufträge an Claude/Gemini"
+  ], punkte_en: [
+    "English interface, part 2: gallery, workshop (features, create voice, edit image), settings, update & self-test, benchmark and the complete help are English in English mode",
+    "Version list: in English mode English change lists from 1.19.3 on; older entries stay German (with a note)",
+    "A test now checks the whole page: every text has an English version",
+    "Still German (part 3): messages and tables from the server (progress, errors, prompt check hints, approval and benchmark table, log types) and the requests to Claude/Gemini"
+  ]},
+  { version: "1.21.0", datum: "08.12.2026", punkte: [
+    "Englische Oberfläche, Teil 1: Kopfzeile, Navigation, Easy-Modus, Projekt, Prüfen & Freigeben, Rendern & Export (Live, Clips & Schnitt, Nachdreh, Export, Protokoll) sind im Englisch-Modus englisch – inklusive der Meldungen, die die Seite selbst erzeugt",
+    "Technik: Die Seite bleibt deutsch geschrieben; static/sprache.js übersetzt beim Anzeigen über ein Wörterbuch (static/sprache/en_seite.js, en_skript.js). Ein Test prüft, dass jeder Text der Seite eine englische Fassung hat",
+    "Noch deutsch (folgt in Teil 2 und 3): Galerie, Werkstatt, Einstellungen, Hilfe, Benchmark sowie Meldungen und Tabellen, die vom Server kommen (Fortschritt, Fehler, Prompt-Check-Hinweise, Freigabe-Tabelle)",
+    "Zum Ausprobieren ohne Umstellen: Adresse mit ?lang=en öffnen (z. B. http://127.0.0.1:8765/?lang=en)"
+  ], punkte_en: [
+    "English interface, part 1: header, navigation, Easy mode, project, review & approve, render & export (live, clips & edit, reshoot, export, log) are English in English mode – including the messages the page creates itself",
+    "Technical: the page stays written in German; static/sprache.js translates while displaying via a dictionary (static/sprache/en_seite.js, en_skript.js). A test checks that every text of the page has an English version",
+    "Try it without switching: open the address with ?lang=en (e.g. http://127.0.0.1:8765/?lang=en)"
+  ]},
+  { version: "1.20.0", datum: "08.12.2026", punkte: [
+    "Neu: Einstellungen → Sprache des Assistenten: automatisch (nach der Windows-Sprache), Deutsch oder English",
+    "Im Englisch-Modus schreibt die KI (Ollama und der Auftrag für Claude/Gemini) Konzept, Shot-Ideen, Titel, Zusammenfassungen, Briefing, Drehbuch-Szenen und Nachdreh-Erklärungen auf Englisch; die Spalte „Deutsch“ wird zur englischen Kurzfassung",
+    "Englische Eingaben laufen ohne Übersetzungsschritt durch (übersetzt wird nur, was deutsch ist); Prompts für Maestro sind wie immer englisch",
+    "Die Sprache von Liedtext und Dialogen bleibt unabhängig von der Einstellung (ein deutscher Song bleibt deutsch)",
+    "Die Oberfläche selbst ist noch deutsch – die komplette englische Oberfläche folgt mit v1.21"
+  ], punkte_en: [
+    "New: Settings → Assistant language: automatic (by Windows language), German or English",
+    "In English mode the AI (Ollama and the request for Claude/Gemini) writes concept, shot ideas, titles, summaries, briefing, script scenes and reshoot explanations in English; the “German” column becomes an English summary",
+    "English inputs pass without a translation step (only German text is translated); prompts for Maestro are English as always",
+    "The language of lyrics and dialogue is independent of the setting (a German song stays German)"
+  ]},
   { version: "1.19.3", datum: "08.12.2026", punkte: [
     "Fix Benchmark: Clip A fließt nicht mehr in die Renderzeit-Statistik der Musikvideos (der schlichte Studio-Clip rendert schneller als echte Szenen). Ein schon eingetragener Benchmark-Wert wird beim Öffnen der Benchmark-Seite automatisch entfernt",
     "Self-Refiner-Aufschlag aus dem eigenen Benchmark: statt fest +55 % gilt der gemessene Wert (Verhältnis B/A, Median der letzten 5 Benchmarks) in Renderzeit-Schätzung, Freigabe-Tabelle und Hinweisen",
     "Benchmark-Bericht zeigt die RAM-/VRAM-Spitze je Test (A, B, C) und den gemessenen Refiner-Aufschlag"
+  ], punkte_en: [
+    "Benchmark fix: clip A no longer feeds the music video render statistics (the plain studio clip renders faster than real scenes); an existing benchmark entry is removed automatically when the benchmark page opens",
+    "Self Refiner surcharge from your own benchmark: instead of a fixed +55 % the measured value (ratio B/A, median of the last 5 benchmarks) is used in the render time estimate, approval table and hints",
+    "The benchmark report shows the RAM/VRAM peak per test (A, B, C) and the measured refiner surcharge"
   ]},
   { version: "1.19.2", datum: "08.12.2026", punkte: [
     "Fix „Läuft seit“ bei älteren fertigen Aufträgen: Maßgeblich sind jetzt Maestros Clips dieses Auftrags, nicht spätere Exporte oder Nachdrehs im selben Ordner (zeigte z. B. 82 Std)",

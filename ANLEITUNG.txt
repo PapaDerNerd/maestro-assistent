@@ -1,4 +1,4 @@
-MAESTRO ASSISTENT 1.19.3 - Kurzanleitung
+MAESTRO ASSISTENT 1.21.2 - Kurzanleitung
 ========================================
 
 1. Ordner "MaestroAssistent" an einen beliebigen Ort entpacken (z. B. C:\MaestroAssistent).
@@ -145,3 +145,13 @@ BENCHMARK (ab 1.19.0)
 - Danach steht der Bericht zum Kopieren da (nur Hardware und Zeiten).
 - Ab 1.19.3: Der Benchmark-Clip zaehlt nicht mehr zur Musikvideo-Renderstatistik. Genutzt wird das
   Verhaeltnis B/A als Self-Refiner-Aufschlag (statt fest +55 %). Der Bericht zeigt die RAM-Spitze je Test.
+
+SPRACHE (ab 1.20.0)
+- Einstellungen > Sprache des Assistenten: automatisch (Windows-Sprache), Deutsch oder English.
+- English: Die KI schreibt Konzept, Shot-Ideen, Titel und Zusammenfassungen auf Englisch, die Spalte
+  "Deutsch" wird zur englischen Kurzfassung. Prompts fuer Maestro sind immer englisch.
+- Liedtext und Dialoge behalten ihre Sprache.
+- Ab 1.21: Die Oberflaeche wird im Englisch-Modus englisch (1.21.0: Easy-Modus, Projekt, Freigabe,
+  Rendern & Export; 1.21.1: Galerie, Werkstatt, Einstellungen, Benchmark, Hilfe; 1.21.2: Meldungen vom Server).
+- Auftraege an Claude/Gemini behalten ihre deutschen Anweisungen, oben steht ein englischer Hinweis.
+- Englische Kurzanleitung: ANLEITUNG_EN.txt Ausprobieren ohne Umstellen: http://127.0.0.1:8765/?lang=en

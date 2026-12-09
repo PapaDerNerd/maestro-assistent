@@ -27,7 +27,7 @@ BEHALTEN = 10
 # Was gesichert wird (Daten + Programm) und was ein Update ueberschreiben darf (nur Programm)
 DATEN = ["projekte", "presets", "daten", "config.json", "darsteller.json"]
 PROGRAMM_ENDUNGEN = {".py", ".bat", ".txt", ".md", ".ico"}
-PROGRAMM_ORDNER = {"static", "tests"}
+PROGRAMM_ORDNER = {"static", "tests", "werkzeuge"}
 NIE_UEBERSCHREIBEN = {"config.json", "darsteller.json"}
 GESCHUETZTE_ORDNER = {"projekte", "presets", "daten", "logs", "sicherungen", "whisper-env", "cuda-libs", "__pycache__"}
 

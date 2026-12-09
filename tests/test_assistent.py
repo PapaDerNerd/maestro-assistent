@@ -1070,6 +1070,117 @@ class BenchmarkTest(Basis):
         self.assertGreater(render._ende({"status": "rendert"}, "running", []), 1e9)
 
 
+# ------------------------------------------------------------------ v1.20 Sprache
+class SpracheTest(Basis):
+    """Englisch-Modus: die KI schreibt Nutzertexte englisch, Dialog-Sprachangaben bleiben, Deutsch unveraendert."""
+
+    def _mit(self, sprache_wert):
+        cfg = wert("CONFIG")
+        alt = cfg.get("sprache")
+        cfg["sprache"] = sprache_wert
+        return cfg, alt
+
+    def test_einstellung(self):
+        import sprache
+        self.assertEqual(sprache.aktiv("en"), "en")
+        self.assertEqual(sprache.aktiv("de"), "de")
+        self.assertIn(sprache.aktiv("auto"), ("de", "en"))
+        cfg, alt = self._mit("auto")
+        try:
+            self.senden("/api/config", {"sprache": "en"})
+            c = self.holen("/api/config")
+            self.assertEqual((c["sprache"], c["sprache_aktiv"]), ("en", "en"))
+            self.senden("/api/config", {"sprache": "klingonisch"})
+            self.assertEqual(self.holen("/api/config")["sprache"], "auto")
+        finally:
+            cfg["sprache"] = alt or "auto"
+
+    def test_ki_anweisungen(self):
+        import sprache, konzept, ollama_client, drehbuch, briefing, planer as pl
+        gesendet = []
+        o = ollama_client.Ollama("http://x", "m")
+        o._post = lambda pfad, daten, timeout=600: gesendet.append(daten) or {"message": {"content": "{}"}}
+        dialog = drehbuch.als_h3({"name": "Tom", "text": "Ich bin da"})
+        cfg, alt = self._mit("en")
+        try:
+            o.json_chat(konzept.SYSTEM_MUSIK, "Clip 1: " + dialog, {"type": "object"})
+            sys_en, nutzer_en = (m["content"] for m in gesendet[-1]["messages"])
+            self.assertIn("Schreibe auf Englisch", sys_en)
+            self.assertNotIn("auf Deutsch", sys_en)
+            self.assertIn("<d>[German] Ich bin da.</d>", nutzer_en, "Dialog-Sprache bleibt")
+            self.assertIn("short English title", sprache.fuer_ki("label: short German title"))
+            a = briefing.auftrag({"art": "musikvideo", "liedtext": "x" * 40, "figuren": [{"label": "Tom"}]}, "claude")
+            self.assertIn("Englisch", a["auftrag"])
+            self.assertTrue(a["auftrag"].startswith(sprache.KOPF_EN), "englischer Hinweis vor dem Auftrag")
+            self.assertNotIn("BRIEFING (Deutsch)", a["auftrag"])
+            cfg["sprache"] = "de"
+            o.json_chat(konzept.SYSTEM_MUSIK, "x", {"type": "object"})
+            self.assertIn("Schreibe auf Deutsch", gesendet[-1]["messages"][0]["content"])
+        finally:
+            cfg["sprache"] = alt or "auto"
+
+    def test_alle_ersetzungen_greifen(self):
+        """Jede Ersetzung muss im Code noch vorkommen – sonst wurde ein KI-Text umformuliert und der Englisch-Modus greift dort nicht."""
+        import sprache
+        quellen = "".join(p.read_text(encoding="utf-8") for p in Path(sprache.__file__).parent.glob("*.py")
+                          if p.name != "sprache.py")
+        for alt, _ in sprache.ANTWORT_EN:
+            self.assertIn(alt, quellen, alt)
+
+
+class OberflaecheEnglischTest(unittest.TestCase):
+    """v1.21: Jeder Text der Seite hat eine englische Fassung; Woerterbuch und Muster sind gueltig."""
+    BASIS = Path(__file__).resolve().parent.parent
+
+    def setUp(self):
+        if not (self.BASIS / "werkzeuge" / "texte_finden.py").exists():
+            self.skipTest("werkzeuge/ fehlt (kommt mit dem naechsten Update)")
+        sys.path.insert(0, str(self.BASIS / "werkzeuge"))
+
+    def test_seite_uebersetzt(self):
+        import texte_finden, en_bauen
+        html = (self.BASIS / "static" / "index.html").read_text(encoding="utf-8")
+        d = en_bauen.laden()
+        fehlt = sorted({t for z, t in texte_finden.finden(self.BASIS / "static" / "index.html") if t not in d})
+        self.assertEqual(fehlt, [], "Ohne englische Fassung (werkzeuge/uebersetzung_seite.tsv):\n" + "\n".join(fehlt[:30]))
+        js = (self.BASIS / "static" / "sprache" / "en_seite.js").read_text(encoding="utf-8")
+        gebaut = json.loads(js[js.index("{}, ") + 4:js.rindex(");")])
+        self.assertEqual(gebaut, d, "en_seite.js passt nicht zur TSV – neu bauen: python werkzeuge/en_bauen.py")
+
+    def test_server_meldungen_uebersetzt(self):
+        """v1.21.2: Jede Meldung des Servers (Fortschritt, Fehler, Tabellen) hat eine englische Fassung."""
+        import py_texte, en_bauen, tempfile
+        d = {de for de, _ in en_bauen.server_laden()} | {z.split("\t", 1)[0].replace("\\n", "\n")
+             for z in en_bauen.QUELLE_SERVER.read_text(encoding="utf-8").splitlines() if "\t" in z}
+        fehlt = [s for _, _, s in py_texte.ui_texte(self.BASIS) if s not in d]
+        self.assertEqual(fehlt, [], "Ohne englische Fassung (werkzeuge/uebersetzung_server.tsv):\n" + "\n".join(fehlt[:30]))
+        alt = en_bauen.ZIEL_SERVER
+        with tempfile.TemporaryDirectory() as t:
+            en_bauen.ZIEL_SERVER = Path(t) / "en_server.js"
+            try:
+                en_bauen.server_bauen()
+                self.assertEqual(en_bauen.ZIEL_SERVER.read_text(encoding="utf-8"), alt.read_text(encoding="utf-8"),
+                                 "en_server.js neu bauen: python werkzeuge/en_bauen.py")
+            finally:
+                en_bauen.ZIEL_SERVER = alt
+
+    def test_skripte_gueltig(self):
+        import shutil, subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node nicht installiert")
+        s = self.BASIS / "static"
+        code = ("global.window = {}; " + "".join(f"require({json.dumps(str(s / f))});" for f in
+                ("sprache/en_seite.js", "sprache/en_skript.js", "sprache/en_server.js"))
+                + "let n = 0; for (const [m] of window.SPR_MUSTER) { new RegExp('^' + m + '$'); n++; }"
+                  "if (n < 20) throw new Error('zu wenige Muster');"
+                  "for (const [k, v] of Object.entries(window.SPR_EN)) if (typeof v !== 'string') throw new Error(k);")
+        r = subprocess.run([node, "-e", code], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        r = subprocess.run([node, "--check", str(s / "sprache.js")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+
 # ------------------------------------------------------------------ Galerie & Schnitt
 class GalerieSchnittTest(Basis):
     def test_referenzbild_loeschen(self):

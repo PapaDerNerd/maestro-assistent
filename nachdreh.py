@@ -9,6 +9,8 @@ Ablauf laut Maestro-Doku (docs/Agent-Filmmaking.md):
 """
 from __future__ import annotations
 
+import sprache
+
 import json
 import re
 
@@ -163,6 +165,7 @@ def nachbearbeiten(neu: str, alt: str, format_: str, namen: list[str] | None) ->
     return neu
 
 
+@sprache.ki_text
 def ki_auftrag(prompt: str, problem: str, format_: str, figuren: str, ziel: str) -> str:
     """Auftrag zum Kopieren in Claude oder Gemini (kostenlos im Browser) – gleiche Regeln wie fuer Ollama."""
     import claude_bruecke

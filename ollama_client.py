@@ -1,6 +1,8 @@
 """Minimaler Ollama-Zugriff (nur Standardbibliothek)."""
 from __future__ import annotations
 
+import sprache
+
 import json
 import re
 import urllib.error
@@ -39,8 +41,8 @@ class Ollama:
         """Fragt das Modell und erzwingt eine JSON-Antwort nach Schema."""
         antwort = self._post("/api/chat", {
             "model": self.modell,
-            "messages": [{"role": "system", "content": system},
-                         {"role": "user", "content": nutzer}],
+            "messages": [{"role": "system", "content": sprache.fuer_ki(system)},
+                         {"role": "user", "content": sprache.fuer_ki(nutzer)}],
             "format": schema,
             "stream": False,
             "think": False,
@@ -62,8 +64,8 @@ class Ollama:
         """Wie json_chat, aber mit Bildern (nur fuer Bildmodelle wie qwen3-vl)."""
         antwort = self._post("/api/chat", {
             "model": self.modell,
-            "messages": [{"role": "system", "content": system},
-                         {"role": "user", "content": nutzer, "images": bilder_b64}],
+            "messages": [{"role": "system", "content": sprache.fuer_ki(system)},
+                         {"role": "user", "content": sprache.fuer_ki(nutzer), "images": bilder_b64}],
             "format": schema,
             "stream": False,
             "think": False,

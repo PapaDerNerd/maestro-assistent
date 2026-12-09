@@ -789,6 +789,11 @@ a{color:var(--akzent)}a:visited{color:#8fd8ff}
     <button class="knopf zweit" id="gpuTestKnopf">Grafikkarte für Whisper testen</button>
     <span class="hinweis" id="gpuTest"></span>
     <p class="hinweis">Läuft der Test erfolgreich, ist <b>large-v3-turbo</b> die beste Wahl: genauer als „medium“ und auf der RTX 4060 trotzdem schnell.</p>
+    <h3>Sprache</h3>
+    <div class="zeile3">
+      <div><label>Sprache des Assistenten</label><select id="c_sprache"><option value="auto">automatisch (Windows-Sprache)</option><option value="de">Deutsch</option><option value="en">English</option></select></div>
+    </div>
+    <p class="hinweis" id="spracheInfo">Bestimmt, in welcher Sprache die KI Konzept, Shot-Ideen, Titel und Zusammenfassungen schreibt. Die Prompts für Maestro sind immer englisch; die Sprache von Liedtext und Dialogen bleibt, wie sie ist. Die Oberfläche folgt derselben Einstellung (seit 1.21).</p>
     <h3>Ablauf</h3>
     <label><input type="checkbox" id="c_konzept_pruefen" style="width:auto"> Regie-Konzept vor den Prompts zum Prüfen anzeigen</label>
   </div>
@@ -866,6 +871,7 @@ a{color:var(--akzent)}a:visited{color:#8fd8ff}
       <li><b>Zeitleiste:</b> Unter „Clips &amp; Schnitt“ zeigt sie die Song-Wellenform, darüber die Abschnitte (Intro, Strophe, Refrain …) und je Clip ein Standbild aus der Mitte. Der farbige Streifen unten am Clip ist sein Stand (grün fertig, blau läuft, lila Nachdreh, gelb Vergleich). Klick auf ein Standbild spielt den Clip ab. Die Bilder rechnet ffmpeg einmal aus und merkt sie sich.</li>
       <li><b>Auflösungsleiter:</b> Unter „Auflösung“ stehen alle Stufen des Formats als Felder – grün, gelb oder rot nach Maestros Empfehlung für deine Grafikkarte. Ein Klick wählt die Auflösung. Echte Speicherwerte gibt es erst beim Rendern (Live-Reiter).</li>
       <li><b>Export (YouTube &amp; Shorts):</b> Seite „3 · Rendern“ → Karte „📤 Export“. Erst „✂ Video neu zusammenschneiden“, dann Format (16:9 oder Shorts 9:16), Hochskalieren (FlashVSR 2× → 1080p, läuft in Maestro auf der Grafikkarte), Lautheit −14 LUFS und Vorschaubild wählen und „Exportieren“. Das Ergebnis liegt in der Galerie, das Original bleibt.</li>
+      <li><b>🌐 Sprache (seit 1.20):</b> Unter Einstellungen: automatisch (Windows-Sprache), Deutsch oder English. Im Englisch-Modus schreibt die KI Konzept, Ideen, Titel und Kurzfassungen auf Englisch; Prompts für Maestro sind immer englisch, Liedtext und Dialoge behalten ihre Sprache. Seit 1.21 ist im Englisch-Modus die ganze Oberfläche englisch, auch Meldungen und Tabellen vom Server; Aufträge an Claude/Gemini behalten ihre deutschen Anweisungen, oben steht ein englischer Hinweis. Ausprobieren ohne Umstellen mit <code>?lang=en</code> hinter der Adresse. Englische Kurzanleitung: ANLEITUNG_EN.txt.</li>
       <li><b>⏱ Benchmark (seit 1.19):</b> Unter Einstellungen. Misst einen 10-s-Clip ohne und mit Self Refiner, FlashVSR auf 1080p und den Export (zusammen grob 30–40 Minuten, nach Freigabe wie beim Testlauf). Die Zeiten verbessern die Schätzungen (Self-Refiner-Aufschlag aus B/A, FlashVSR-Zeit; seit 1.19.3 bleibt die Musikvideo-Renderstatistik unberührt), der Bericht zeigt auch die RAM-Spitze je Test und enthält nur Hardware und Zeiten und lässt sich mit einem Klick kopieren.</li>
       <li><b>★ Easy-Modus (seit 1.18):</b> Ganz links in der Leiste. Führt in 8 Schritten bis zum Rendern: Projekt → Song → Idee → Figuren &amp; Ort → Konzept → Prüfen → Go → Ergebnis. Es sind dieselben Felder wie in der Profi-Ansicht, nur Schritt für Schritt; „Weiter“ geht erst, wenn der Schritt vollständig ist. Über „Profi-Ansicht →“ (oder 1 · Projekt) wechselst du jederzeit, die Eingaben bleiben. Der Assistent merkt sich, welche Ansicht du zuletzt benutzt hast. Gerendert wird weiterhin nur mit Häkchen und „Rendern starten“.</li>
       <li><b>Nebenfiguren (seit 1.17):</b> Gäste, Tante, Tänzer … ohne Referenzbild bekommen auf Seite 2 unter „👥 Nebenfiguren“ ein festes englisches Aussehen (Vorschlag von Ollama aus dem Konzept, änderbar). Es kommt wortgleich in jeden Clip, in dem der Name vorkommt, mit dem Satz „nur die Hauptfigur trägt ihr Outfit“. Sonst gibt H3 Gästen gern das Outfit der Hauptfigur. Der Prompt-Check warnt bei Wörtern wie „guests“ oder „crowd“ ohne benannte Nebenfigur.</li>
@@ -911,6 +917,10 @@ a{color:var(--akzent)}a:visited{color:#8fd8ff}
     <button class="knopf zweit" style="margin:0" id="gbZu">✖ Schließen (Esc)</button></div>
 </div>
 <script src="/static/versionen.js"></script>
+<script src="/static/sprache/en_seite.js"></script>
+<script src="/static/sprache/en_skript.js"></script>
+<script src="/static/sprache/en_server.js"></script>
+<script src="/static/sprache.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const api = async (pfad, daten) => {
@@ -995,18 +1005,23 @@ function zuSeite(id){
 
 // --- Versionen
 {
-  const vEintrag = v => `<p><b>${esc(v.version)}</b> <span class="hinweis">(${esc(v.datum)})</span></p><ul class="liste">${v.punkte.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`;
+  const en = window.SPR && SPR.aktiv === 'en';   // v1.21.1: englische Änderungsliste, wo vorhanden (punkte_en)
+  const vEintrag = v => `<p><b>${esc(v.version)}</b> <span class="hinweis">(${esc(v.datum)})</span></p><ul class="liste" ${en && !v.punkte_en ? 'data-roh' : ''}>${((en && v.punkte_en) || v.punkte).map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`;
   const alle = window.VERSIONEN || [];
   $('versionen').innerHTML = alle.slice(0, 3).map(vEintrag).join('') + (alle.length > 3
-    ? `<details><summary class="hinweis" style="cursor:pointer">Ältere Versionen anzeigen (${alle.length - 3})</summary>${alle.slice(3).map(vEintrag).join('')}</details>` : '');
+    ? `<details><summary class="hinweis" style="cursor:pointer">Ältere Versionen anzeigen (${alle.length - 3})</summary>${en ? '<p class="hinweis">Die Änderungslisten älterer Versionen gibt es nur auf Deutsch.</p>' : ''}${alle.slice(3).map(vEintrag).join('')}</details>` : '');
 }
 
 // --- Einstellungen
-const CFG_FELDER = ['maestro_app_ordner','client_id','ollama_url','ollama_modell','ollama_bildmodell','medien_ordner','ausgabe_ordner','vram_gb','ram_gb','ffmpeg_pfad','whisper_modell','whisper_geraet','whisper_sprache'];
+const CFG_FELDER = ['maestro_app_ordner','client_id','ollama_url','ollama_modell','ollama_bildmodell','medien_ordner','ausgabe_ordner','vram_gb','ram_gb','ffmpeg_pfad','whisper_modell','whisper_geraet','whisper_sprache','sprache'];
+let SPRACHE = 'de';   // v1.20: wirksame Sprache (de/en) laut Server
 const CFG_HAKEN = ['whisper_aktiv','konzept_pruefen'];
 async function configLaden(){
   const c = await api('/api/config');
   $('version').textContent = 'v' + c.version;
+  SPRACHE = c.sprache_aktiv || 'de';
+  if (window.SPR) SPR.setzen(SPRACHE);   // v1.21: Oberflächensprache; wechselt sie, lädt die Seite einmal neu
+  if ($('c_sprache')) $('c_sprache').options[0].textContent = 'automatisch (Windows-Sprache: ' + (c.sprache_system === 'en' ? 'English' : 'Deutsch') + ')';
   CFG_FELDER.forEach(k => $('c_'+k).value = c[k] ?? '');
   CFG_HAKEN.forEach(k => $('c_'+k).checked = c[k] !== false);
   $('ffmpegStatus').textContent = c.ffmpeg ? '✅ ffmpeg gefunden: ' + c.ffmpeg : '⚠️ ffmpeg nicht gefunden – Texteinblendungen gehen erst, wenn hier der Pfad eingetragen ist.';
@@ -1563,7 +1578,7 @@ function planZeigen(p){
     + `<tr><td>Projektart</td><td>${p.art === 'kurzfilm' ? 'Kurzfilm (' + p.dauer + ' s)' : 'Musikvideo'}</td></tr><tr><td>Shots</td><td>${p.clips_anzeige.length}</td></tr>`
     + (p.song ? `<tr><td>Song</td><td>${esc(name(p.song))}</td></tr>` : '')
     + `<tr><td>Referenzen</td><td>${esc((p.bilder||[]).map(b => b.label + ' (' + b.rolle + ')').join(', ') || '–')}</td></tr>`;
-  $('clipTab').innerHTML = '<tr><th>#</th><th>Zeit</th><th>Szene / Abschnitt</th><th>Titel</th><th>Prompt (Englisch, für Maestro)</th><th>Deutsch</th></tr>' +
+  $('clipTab').innerHTML = '<tr><th>#</th><th>Zeit</th><th>Szene / Abschnitt</th><th>Titel</th><th>Prompt (Englisch, für Maestro)</th><th>' + (SPRACHE === 'en' ? 'Kurzfassung (English)' : 'Deutsch') + '</th></tr>' +
     p.clips_anzeige.map(c => `<tr data-nr="${c.nr}"><td>${c.nr}</td><td>${esc(c.zeit)}</td><td>${esc(c.abschnitt)}<br><span class="de">${esc(c.energie)}</span></td>
       <td><input data-feld="label" value="${esc(c.label)}"></td>
       <td><textarea data-feld="video_prompt" data-dauer="${c.dauer || 10}">${esc(c.video_prompt)}</textarea><div class="warnliste">${warnHtml(c.warnungen)}</div></td><td class="de">${esc(c.prompt_de)}${c.zeilen && c.zeilen.length ? '<br><br>🎤 <i>' + esc(c.zeilen.join(' / ')) + '</i>' : ''}${c.idee ? '<br><br>💡 ' + esc(c.idee) : ''}${c.dialoge && c.dialoge.length ? '<br><br>💬 ' + c.dialoge.map(esc).join('<br>💬 ') : ''}</td></tr>`).join('');
@@ -1829,7 +1844,7 @@ async function zlLaden(j){
   try { ZL = await api('/api/zeitleiste'); } catch(e) { ZL = null; }
   ZL_LAEDT = false; zlZeichnen();
 }
-const minSek = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+const minSek = s => { const r = Math.round(s); return Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0'); };   // v1.21.2: nie „1:60“
 function zlZeichnen(){
   const j = window.LETZTE_ZL; if (!j) return;
   const clips = j.clips || [], el = $('zeitleiste');
@@ -2692,7 +2707,7 @@ let CHIPS_ALT = '', LEISTE_ALT = '';
 function statusChips(){
   const v = $('vtext').textContent, an = $('vpunkt').classList.contains('an');
   const ff = $('ffmpegStatus').textContent.startsWith('✅'), wh = $('whisperStatus').textContent.startsWith('✅');
-  const ol = /Ollama bereit/.test(v) ? 'ok' : /Ollama AUS/.test(v) ? 'nein' : '';
+  const ol = /Ollama (bereit|ready)/.test(v) ? 'ok' : /Ollama (AUS|OFF)/.test(v) ? 'nein' : '';
   const chip = (art, sym, t, tip) => `<span class="chip ${art}" title="${tip}">${sym} ${t}</span>`;
   const h = chip(an ? 'ok' : 'nein', an ? '✅' : '❌', 'Maestro', an ? 'verbunden' : 'nicht verbunden – Client-ID prüfen, dann „Verbindung testen“') +
     chip(ol, ol === 'ok' ? '✅' : ol === 'nein' ? '❌' : '❔', 'Ollama', ol ? '' : 'wird beim Verbindungstest geprüft') +

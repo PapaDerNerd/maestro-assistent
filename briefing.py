@@ -5,6 +5,8 @@ danach frei bearbeiten kann. Beim Kurzfilm wird aus Story-Idee bzw. Szenen ein S
 """
 from __future__ import annotations
 
+import sprache
+
 import re
 
 import claude_bruecke
@@ -68,6 +70,7 @@ def mit_ollama(ollama, d: dict) -> dict:
     return {"briefing": aufraeumen(antwort.get("briefing", "")), "titel_idee": planer.eine_zeile(antwort.get("titel_idee"))}
 
 
+@sprache.ki_text
 def auftrag(d: dict, ziel: str) -> dict:
     pruefen(d)
     info = claude_bruecke.ZIELE.get(ziel, claude_bruecke.ZIELE["claude"])

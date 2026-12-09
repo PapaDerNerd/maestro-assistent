@@ -7,6 +7,8 @@ Kostenlos mit dem normalen Claude-Konto, kein API-Schluessel, keine Browser-Fern
 """
 from __future__ import annotations
 
+import sprache
+
 import json
 import re
 
@@ -55,6 +57,7 @@ ANTWORT_BEISPIEL = {
 }
 
 
+@sprache.ki_text
 def auftrag_bauen(projekt: dict, kontext: dict, fenster: list[dict]) -> str:
     film = projekt.get("art") == "kurzfilm"
     infos = {i["nr"]: i for i in projekt.get("shot_infos") or []}
@@ -125,6 +128,7 @@ ZIELE = {"claude": {"name": "Claude", "url": "https://claude.ai/new"},
          "gemini": {"name": "Gemini", "url": "https://gemini.google.com/app"}}
 
 
+@sprache.ki_text
 def auftrag_gemini(projekt: dict, kontext: dict, fenster: list[dict]) -> str:
     """Gemini-Vorlage des Nutzers (19.11.2026), mit den Projektdaten gefuellt. Gleiches JSON wie bei Claude."""
     film = projekt.get("art") == "kurzfilm"
