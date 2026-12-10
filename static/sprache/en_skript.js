@@ -225,7 +225,7 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
   'Noch keine Einträge (das Protokoll gibt es ab v1.9.0).': 'No entries yet (the log exists from v1.9.0).',
 
   // Nachträge aus der Prüfung im Browser (v1.21.0)
-  'gewählt': 'chosen', '✅ gespeichert': '✅ saved',
+  'gewählt': 'chosen', '✅ gespeichert': '✅ saved', 'Rendern wird gestartet …': 'Starting render …',
   '👕 Steckbrief – festes Aussehen (empfohlen)': '👕 Character sheet – fixed look (recommended)',
   '🏭 Ort-Steckbrief – so sieht der Ort in jedem Clip aus (empfohlen)': '🏭 Location sheet – this is what the location looks like in every clip (recommended)',
   'KI entscheidet': 'AI decides', 'In der Darsteller-Bibliothek speichern': 'Save in the cast library', 'Abschnitt anhören': 'Listen to section', 'wird neu gedreht': 'being reshot', 'neue Fassung fertig': 'new version ready', 'Nachdreh fehlgeschlagen': 'Reshoot failed',

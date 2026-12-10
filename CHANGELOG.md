@@ -2,6 +2,21 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.22.2 (10.12.2026)
+
+- „Rendern starten“ schien im Easy-Modus nicht zu reagieren: Maestro kannte den geprüften Plan nach einem Neustart nicht mehr, die Fehlermeldung stand aber nur in der Profi-Ansicht. Jetzt zeigt der Knopf direkt darunter „⏳ Rendern wird gestartet …“, den Fortschritt und jeden Fehler – auch im Easy-Modus
+- Abgelaufener Plan bei Maestro: Der Assistent lässt ihn automatisch mit denselben Prompts und Einstellungen neu prüfen. Gerendert wird erst nach erneutem Häkchen und „Rendern starten“
+
+## 1.22.1 (10.12.2026)
+
+- Aufgeklappte Auswahllisten (z. B. „gespeichertes Projekt wählen“) waren im Standard-Schema hellgrau auf Weiß kaum lesbar – sie folgen jetzt dem Farbschema (dunkle Liste bei Standard und Schwarz & Orange, helle bei Hell & Schwarz)
+
+## 1.22.0 (10.12.2026)
+
+- Einstellungen → Darstellung: drei Farbschemata – Standard (Dunkelblau & Cyan), „Schwarz & Orange“ (schwarzer Hintergrund, schwarze Knöpfe mit oranger Schrift und Rand, beim Darüberfahren orange) und „Hell & Schwarz“ (heller Hintergrund, schwarze Knöpfe mit weißer Schrift)
+- Das Schema wirkt sofort als Vorschau und bleibt nach „Einstellungen speichern“ erhalten; beim Start wird es ohne Aufblitzen gesetzt
+- Rund 40 feste Farbwerte der Oberfläche (Eingabefelder, Ampeln, Warnungen, Protokoll, Zeitleiste, Ablaufgrafik) auf Farbvariablen umgestellt, damit alle Schemata stimmig sind
+
 ## 1.21.8 (09.12.2026)
 
 - Prompt-Check „Hände“: Hält eine Figur einen Gegenstand und gleichzeitig jemandes Hand, ohne dass gesagt wird welche Hand, gibt es eine gelbe Warnung; ist es dieselbe Hand, eine rote (aus Testclip 21: Rose und Händchenhalten in einer Hand)

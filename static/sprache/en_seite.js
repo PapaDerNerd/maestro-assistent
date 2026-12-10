@@ -425,5 +425,11 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "<b>Textzeilen schlecht erkannt:</b> In Suno die Stems herunterladen und die Vocals-Datei als „Gesangsspur“ wählen. Oder in den Einstellungen das Whisper-Modell „large-v3-turbo“ nehmen.": "<b>Lyric lines detected poorly:</b> Download the stems in Suno and choose the vocals file as “Vocal track”. Or choose the Whisper model “large-v3-turbo” in Settings.",
 "<b>Whisper-GPU-einrichten.bat meldet Fehler:</b> Screenshot schicken. Whisper funktioniert trotzdem, nur langsamer auf dem Prozessor.": "<b>Whisper-GPU-einrichten.bat reports errors:</b> Send a screenshot. Whisper still works, just slower on the processor.",
 "<b>Whisper sehr langsam:</b> Es rechnet dann auf dem Prozessor. Ein 3-Minuten-Song braucht mit „medium“ einige Minuten. Das Ergebnis wird gespeichert, beim nächsten Plan mit demselben Song geht es sofort.": "<b>Whisper very slow:</b> It is then computing on the processor. A 3-minute song takes a few minutes with “medium”. The result is saved, the next plan with the same song is instant.",
-"Versionen": "Versions"
+"Versionen": "Versions",
+"Darstellung": "Appearance",
+"Farbschema": "Colour scheme",
+"Standard (Dunkelblau & Cyan)": "Standard (dark blue & cyan)",
+"Schwarz & Orange": "Black & orange",
+"Hell & Schwarz": "Light & black",
+"Wirkt sofort als Vorschau; mit „Einstellungen speichern“ bleibt es dauerhaft.": "Applies immediately as a preview; “Save settings” keeps it permanently."
 });

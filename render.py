@@ -32,6 +32,7 @@ def _job_id(daten) -> str | None:
     return None
 
 
+PLAN_WEG = re.compile(r"unavailable or expired|prepare a new revision|prepared plan (?:is )?(?:not found|unknown|expired)", re.I)
 UNSICHER_WOERTER = ("timeout", "zeitueberschreitung", "zeitüberschreitung", "timed out", "connection", "verbindung",
                     "reset", "broken pipe", "10054")
 
@@ -63,7 +64,18 @@ def rendern(bestaetigte_id: str = "") -> None:
     projekt["request_submit"] = f"submit-{projekt['prepared_id']}"
     planer.projekt_speichern(projekt)
     melden("Starte Rendern in Maestro ...")
-    antwort = _einreichen(projekt["prepared_id"])
+    try:
+        antwort = _einreichen(projekt["prepared_id"])
+    except MaestroFehler as e:
+        if not PLAN_WEG.search(str(e)):
+            raise
+        # v1.22.2: Maestro kennt den geprueften Plan nicht mehr (z. B. nach Neustart von Maestro).
+        # Mit denselben Prompts und Einstellungen neu pruefen lassen – gerendert wird erst nach erneutem OK.
+        melden("Maestro hatte den geprüften Plan nicht mehr (z. B. nach einem Neustart von Maestro). Lasse ihn mit denselben Einstellungen neu prüfen ...")
+        from planung import erneut_pruefen
+        erneut_pruefen([])
+        raise MaestroFehler("Maestro hatte den geprüften Plan nicht mehr (z. B. nach einem Neustart von Maestro). Er ist jetzt mit "
+                            "denselben Prompts und Einstellungen neu geprüft – bitte Häkchen setzen und noch einmal „Rendern starten“.") from None
     projekt.update(job_id=_job_id(antwort), job_antwort=antwort, job_start=time.time(), status="rendert")
     preset = planer.preset_speichern(projekt)
     planer.projekt_speichern(projekt)

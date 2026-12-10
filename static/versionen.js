@@ -1,4 +1,25 @@
 window.VERSIONEN = [
+  { version: "1.22.2", datum: "10.12.2026", punkte: [
+    "„Rendern starten“ schien im Easy-Modus nicht zu reagieren: Maestro kannte den geprüften Plan nach einem Neustart nicht mehr, die Fehlermeldung stand aber nur in der Profi-Ansicht. Jetzt zeigt der Knopf direkt darunter „⏳ Rendern wird gestartet …“, den Fortschritt und jeden Fehler – auch im Easy-Modus",
+    "Abgelaufener Plan bei Maestro: Der Assistent lässt ihn automatisch mit denselben Prompts und Einstellungen neu prüfen. Gerendert wird erst nach erneutem Häkchen und „Rendern starten“"
+  ], punkte_en: [
+    "“Start rendering” seemed not to react in Easy mode: after a restart Maestro no longer knew the checked plan, but the error message was only shown in the pro view. Now the button shows “⏳ Starting render …”, the progress and any error right below it – in Easy mode too",
+    "Expired plan in Maestro: the assistant has it checked again automatically with the same prompts and settings. Rendering only starts after ticking the box and clicking “Start rendering” again"
+  ]},
+  { version: "1.22.1", datum: "10.12.2026", punkte: [
+    "Aufgeklappte Auswahllisten (z. B. „gespeichertes Projekt wählen“) waren im Standard-Schema hellgrau auf Weiß kaum lesbar – sie folgen jetzt dem Farbschema (dunkle Liste bei Standard und Schwarz & Orange, helle bei Hell & Schwarz)"
+  ], punkte_en: [
+    "Opened drop-down lists (e.g. “choose a saved project”) were barely readable in the standard scheme (light grey on white) – they now follow the colour scheme (dark list for Standard and Black & orange, light for Light & black)"
+  ]},
+  { version: "1.22.0", datum: "10.12.2026", punkte: [
+    "Einstellungen → Darstellung: drei Farbschemata – Standard (Dunkelblau & Cyan), „Schwarz & Orange“ (schwarzer Hintergrund, schwarze Knöpfe mit oranger Schrift und Rand, beim Darüberfahren orange) und „Hell & Schwarz“ (heller Hintergrund, schwarze Knöpfe mit weißer Schrift)",
+    "Das Schema wirkt sofort als Vorschau und bleibt nach „Einstellungen speichern“ erhalten; beim Start wird es ohne Aufblitzen gesetzt",
+    "Rund 40 feste Farbwerte der Oberfläche (Eingabefelder, Ampeln, Warnungen, Protokoll, Zeitleiste, Ablaufgrafik) auf Farbvariablen umgestellt, damit alle Schemata stimmig sind"
+  ], punkte_en: [
+    "Settings → Appearance: three colour schemes – Standard (dark blue & cyan), “Black & orange” (black background, black buttons with orange text and border, orange on hover) and “Light & black” (light background, black buttons with white text)",
+    "The scheme applies immediately as a preview and is kept after “Save settings”; on start it is set without flashing",
+    "About 40 fixed colour values of the interface (input fields, traffic lights, warnings, log, timeline, flow chart) switched to colour variables so all schemes look consistent"
+  ]},
   { version: "1.21.8", datum: "09.12.2026", punkte: [
     "Prompt-Check „Hände“: Hält eine Figur einen Gegenstand und gleichzeitig jemandes Hand, ohne dass gesagt wird welche Hand, gibt es eine gelbe Warnung; ist es dieselbe Hand, eine rote (aus Testclip 21: Rose und Händchenhalten in einer Hand)",
     "Planung: Ollama, Claude und Gemini legen den Gegenstand dann in die Außenhand und nennen beide Hände und wer links im Bild steht",

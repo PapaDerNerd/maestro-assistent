@@ -131,6 +131,8 @@ def post(h, url, body):
                     CONFIG[k] = bool(body[k])
                 elif k == "sprache":
                     CONFIG[k] = body[k] if body[k] in ("auto", "de", "en") else "auto"
+                elif k == "farbschema":
+                    CONFIG[k] = body[k] if body[k] in ("standard", "schwarz", "hell") else "standard"
                 else:
                     CONFIG[k] = str(body[k]).strip()
         CONFIG_DATEI.write_text(json.dumps(CONFIG, ensure_ascii=False, indent=2), encoding="utf-8")

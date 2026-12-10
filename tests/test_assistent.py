@@ -604,7 +604,7 @@ class Maestro43Test(Basis):
         html = (BASIS / "static" / "index.html").read_text(encoding="utf-8")
         self.assertIn('value="kandinsky_video_2x"', html)
         self.assertIn('id="rejoinKnopf"', html)
-        self.assertLess(html.index('id="selfRefiner"'), html.index("<script"))
+        self.assertLess(html.index('id="selfRefiner"'), html.index("<script>"))
 
 
 class Layout115Test(Basis):
@@ -733,6 +733,13 @@ class TestlaufNebenfigurenTest(Basis):
             self.assertTrue(any(z[0] == "Feste Beschreibungen" for z in render.TEST["tabelle"]))
         finally:
             pl.hochladen, pl.plan_bauen = alt, alt_plan
+
+
+class PlanAbgelaufenTest(unittest.TestCase):
+    def test_erkennung(self):
+        import render
+        self.assertTrue(render.PLAN_WEG.search('{"detail": "Prepared plan is unavailable or expired; prepare a new revision before submitting."}'))
+        self.assertFalse(render.PLAN_WEG.search("Connection reset by peer"))
 
 
 class HaendeTest(unittest.TestCase):
