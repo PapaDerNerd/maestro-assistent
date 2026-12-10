@@ -14,6 +14,8 @@ import time
 from pathlib import Path
 
 
+LEITUNG_ZU = "Die Verbindung zu Maestro wurde gerade neu aufgebaut – bitte den Schritt noch einmal versuchen."
+
 class MaestroFehler(Exception):
     """Fehlermeldung, die Maestro selbst zurueckgegeben hat."""
 
@@ -93,8 +95,11 @@ class MCPClient:
             raise MaestroFehler("Verbindung zu Maestro ist nicht aktiv.")
         daten = (json.dumps(nachricht, ensure_ascii=False) + "\n").encode("utf-8")
         with self._schreib_lock:
-            self.proc.stdin.write(daten)
-            self.proc.stdin.flush()
+            try:
+                self.proc.stdin.write(daten)
+                self.proc.stdin.flush()
+            except (ValueError, OSError) as e:   # v1.23.2: Leitung gerade geschlossen (Neuverbinden lief parallel)
+                raise MaestroFehler(LEITUNG_ZU) from e
 
     def _lese_stderr(self) -> None:
         for zeile in iter(self.proc.stderr.readline, b""):
@@ -156,7 +161,15 @@ class MCPClient:
     def aufruf(self, name: str, argumente: dict | None = None, timeout: float = 600):
         """Ruft ein Maestro-Werkzeug auf und gibt das JSON-Ergebnis zurueck."""
         self.starten()
-        res = self._anfrage("tools/call", {"name": name, "arguments": argumente or {}}, timeout=timeout)
+        try:
+            res = self._anfrage("tools/call", {"name": name, "arguments": argumente or {}}, timeout=timeout)
+        except MaestroFehler as e:
+            if str(e) != LEITUNG_ZU:
+                raise
+            time.sleep(1.5)            # v1.23.2: einmal neu verbinden und wiederholen
+            self.stoppen()
+            self.starten()
+            res = self._anfrage("tools/call", {"name": name, "arguments": argumente or {}}, timeout=timeout)
         texte = [c.get("text", "") for c in res.get("content", []) if c.get("type") == "text"]
         bilder = [c for c in res.get("content", []) if c.get("type") == "image"]
         if res.get("isError"):

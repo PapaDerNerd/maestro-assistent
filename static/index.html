@@ -602,6 +602,13 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
     <h2>Ergebnis</h2>
     <div class="galerie" id="ergebnis"></div>
   </div>
+  <div class="karte" id="anfangKarte" style="display:none">
+    <h2>🔍 Clip-Anfänge</h2>
+    <p class="hinweis">Manche Clips beginnen mit dem leeren Ortsfoto oder einem grauen Hintergrund, bevor die Szene einsetzt. Der Assistent prüft die ersten Sekunden jedes Clips. Beim Schneiden kann er den kaputten Anfang mit dem ersten guten Bild überdecken – Länge und Lippensync bleiben gleich. Besser ist ein Nachdreh.</p>
+    <div id="anfangListe" class="hinweis"></div>
+    <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="anfangReparieren" checked style="width:auto"> Beim Schneiden reparieren (erstes gutes Bild halten)</label>
+    <button class="knopf zweit" id="anfangKnopf">Anfänge prüfen</button>
+  </div>
   <div class="karte" id="reiheKarte" style="display:none">
     <h2>🎬🎬 Mehrere Clips neu drehen</h2>
     <p class="hinweis">Für dasselbe Problem in vielen Clips (z. B. Gäste mit dem Outfit der Hauptfigur): Clips anhaken, einmal bestätigen – der Assistent dreht sie nacheinander neu. Jeder Clip nimmt seinen eigenen Prompt; Steckbriefe, Ort und Nebenfiguren werden frisch eingesetzt. Danach auf Wunsch alle neuen Fassungen übernehmen und das Video neu schneiden.</p>
@@ -610,6 +617,7 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
       <div><label>Was stimmt nicht?</label><select id="reiheKategorie"></select></div>
       <div><label>&nbsp;</label><label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="reiheUebernehmen" checked style="width:auto"> danach übernehmen &amp; neu schneiden</label></div>
     </div>
+    <p class="hinweis">📝 = Nachdreh vorbereitet: Dieser Clip nimmt seinen gespeicherten Prompt und seine eigene Fehlerbeschreibung.</p>
     <label>Beschreibung (mindestens 12 Zeichen, gilt für alle gewählten Clips)</label>
     <textarea id="reiheProblem" style="min-height:50px" placeholder="z. B. Die Gäste tragen dieselbe Santa-Jacke wie Chris – sie sollen Pullover und Jeans tragen."></textarea>
     <button class="knopf zweit" id="reihePruefen">Plan zeigen</button>
@@ -2336,7 +2344,7 @@ async function nachdrehPruefen(index){
     $('ndAlt').src = medienUrl(ND.datei);
     $('ndBogen').src = ND.kontaktbogen || ''; $('ndBogen').style.display = ND.kontaktbogen ? 'block' : 'none';
     $('ndKategorie').innerHTML = Object.entries(ND.kategorien).map(([k,v]) => `<option value="${k}">${esc(v)}</option>`).join('');
-    $('ndPrompt').value = ND.prompt || ''; $('ndProblem').value = ''; $('ndAenderung').textContent = ''; $('ndOk').checked = false; ndKnopf();
+    $('ndPrompt').value = ND.prompt || ''; $('ndProblem').value = ND.vorlage_problem || ''; $('ndAenderung').textContent = ''; $('ndOk').checked = false; ndKnopf();
     const b = ND.budget || {};
     $('ndInfo').textContent = `Datei: ${ND.datei}` + (ND.neueste_fassung ? ' (neueste Nachdreh-Fassung; der Prompt ist der zuletzt benutzte)' : '')
       + (b.clip_max ? ` · Nachdrehs für diesen Clip: ${b.clip_benutzt} von ${b.clip_max}, im Projekt: ${b.gesamt_benutzt} von ${b.gesamt_max}` : '');
@@ -2567,14 +2575,35 @@ function nebenZeigen(liste){
     } catch(e) { b.disabled = false; $('nebenFehler').textContent = e.message; }
   });
 }
+// --- Clip-Anfaenge (v1.24.0)
+async function anfangLaden(reparieren){
+  const liste = $('anfangListe');
+  liste.innerHTML = '⏳ <span>' + t('Prüfe die Clip-Anfänge …') + '</span>';
+  try {
+    const r = await api('/api/anfang_pruefen', reparieren === undefined ? {} : {reparieren});
+    $('anfangReparieren').checked = r.reparieren !== false;
+    const zeile = (b, nd) => `<div>${b.art === 'schnitt' ? '🔴' : '🟡'} <span>${nd ? t('Nachdreh') + ' ' : ''}${t('Clip')} ${b.nr}: ${esc(b.text)}</span></div>`;
+    const alle = (r.befunde || []).map(b => zeile(b, false)).concat((r.nachdrehs || []).map(b => zeile(b, true)));
+    liste.innerHTML = alle.length ? alle.join('') : '✅ <span>' + t('Alle Clip-Anfänge sind in Ordnung.') + '</span>';
+  } catch(e) { liste.innerHTML = '❌ <span>' + esc(e.message) + '</span>'; }
+}
+$('anfangKnopf').onclick = () => anfangLaden();
+$('anfangReparieren').onchange = e => anfangLaden(e.target.checked);
+
 // --- Mehrere Clips neu drehen (v1.17.0)
 let REIHE_TIMER = null;
 function reiheFuellen(p){
   const darf = p && p.job_id && !p.verwaist && (p.clips_anzeige || []).length;
   $('reiheKarte').style.display = darf ? 'block' : 'none';
+  const fertig = p && p.job_id && (p.status === 'fertig' || p.verwaist);   // v1.24.0
+  $('anfangKarte').style.display = fertig ? 'block' : 'none';
+  if (fertig && !anfangLaden.geladen) { anfangLaden.geladen = true; anfangLaden(); }
   if (!darf) return;
-  const alt = new Set([...document.querySelectorAll('#reiheClips input:checked')].map(i => +i.value));
-  $('reiheClips').innerHTML = p.clips_anzeige.map(c => `<label class="clipchip"><input type="checkbox" value="${c.nr}" ${alt.has(c.nr) ? 'checked' : ''} style="width:auto"> ${c.nr}</label>`).join('');
+  const vorher = [...document.querySelectorAll('#reiheClips input:checked')].map(i => +i.value);
+  const vorb = new Set(Object.keys(p.nachdreh_vorlagen || {}).map(k => +k + 1));   // v1.23.2: vorbereitete Nachdrehs
+  const alt = new Set(vorher.length ? vorher : [...vorb]);
+  $('reiheClips').innerHTML = p.clips_anzeige.map(c => `<label class="clipchip" ${vorb.has(c.nr) ? `title="${t('Nachdreh vorbereitet')}"` : ''}><input type="checkbox" value="${c.nr}" ${alt.has(c.nr) ? 'checked' : ''} style="width:auto"> ${c.nr}${vorb.has(c.nr) ? ' 📝' : ''}</label>`).join('');
+  if (vorb.size && !$('reiheProblem').value.trim()) $('reiheProblem').value = t('Fehler laut vorbereiteter Nachdreh-Liste (je Clip eigene Beschreibung).');
   if (!$('reiheKategorie').options.length) $('reiheKategorie').innerHTML = [['subject_identity','Figur sieht falsch aus'],['prompt_adherence','Setzt den Prompt nicht um'],['action','Handlung stimmt nicht'],['composition','Bildaufbau / Format'],['motion','Bewegung unnatürlich'],['visual_quality','Bildqualität'],['other','Sonstiges']].map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
   $('reihePlan').innerHTML = '';
   api('/api/aufgabe').then(a => { if (a.laeuft && a.art === 'nachdreh_reihe') reiheVerfolgen(); }).catch(() => {});

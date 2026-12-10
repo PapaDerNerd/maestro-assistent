@@ -2,6 +2,23 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.24.0 (10.12.2026)
+
+- Prüfung „leerer Anfang“: Unter „Clips verbessern & Schnitt“ prüft der Assistent die ersten Sekunden jedes Clips (auch fertige Nachdrehs) und meldet ungeplante Schnitte (leeres Ortsfoto vor der Szene) und graue Überblendungen. Eingestellt an „My Wife, My Life, My Destiny“: erkennt Clip 4 und 9 und den grauen Testclip, sonst keinen
+- Beim Neu-Schneiden wird ein kaputter Anfang auf Wunsch mit dem ersten guten Bild überdeckt (Standbild) – Länge und Lippensync bleiben gleich. Abschaltbar in derselben Karte
+- Fehlervorbeugung im Prompt-Check (aus dem gerenderten Video): Warnungen für Lehm-/Schmutzspuren ohne „floor stays clean“ (🔧 ergänzt es), Spiegelbilder mit Figuren, ungenaue Sitzplätze, Wege zu Möbeln ohne „around“, Ablegen ohne „until it touches“, Umarmungen mit Gegenstand in der Hand und Figuren, die laut vorigem Clip da sind, in Shot 1 aber fehlen
+- Einzelstücke: Beschreibt ein Clip „a single candelabra / mirror / table …“, setzt der Assistent in den Ortssatz automatisch „exactly one candelabra and one mirror in the whole room“ (gegen doppelte Kerzenleuchter)
+- Planung: Ollama, Claude und Gemini bekommen dieselben Regeln zur Fehlervorbeugung
+
+## 1.23.2 (10.12.2026)
+
+- Fehler „write to closed file“ behoben: Lief eine Abfrage genau während die Verbindung zu Maestro neu aufgebaut wurde (z. B. nach einem Update), stürzte sie ab. Jetzt verbindet der Assistent einmal neu und wiederholt die Abfrage
+- „Mehrere Clips neu drehen“: Clips mit vorbereitetem Nachdreh sind mit 📝 markiert und schon angehakt; jeder nimmt seinen eigenen Prompt und seine eigene Fehlerbeschreibung
+
+## 1.23.1 (10.12.2026)
+
+- Nachdrehs vorbereiten: Geänderte Prompts und Fehlerbeschreibungen für einzelne Clips werden im Projekt gespeichert. Beim Nachdreh (einzeln oder als Reihe) stehen sie automatisch im Prompt- und Problemfeld; nach dem Start ist die Vorlage verbraucht
+
 ## 1.23.0 (10.12.2026)
 
 - Haltungs-Übergabe: Jeder Clip beginnt jetzt mit „Opening state (continues from the previous clip): …“ – dem letzten Endzustand des vorigen Clips (z. B. „Raven and Viktor seated side by side“). So springt eine Figur nicht mehr vom Sitzen ins Stehen. Nur am selben Ort; ein Ortswechsel bleibt ein gewollter Schnitt

@@ -104,11 +104,29 @@ def szenen_satz(prompt: str, ortsliste: dict[str, str], kein_mikro: bool = False
     return (MARKE_ORT + " " + "; ".join(teile) + ". ") if teile else ""
 
 
+EINZEL = re.compile(r"\ba single (?:[\w-]+,? ){0,5}?(candelabra|chandelier|mirror|table|chair|armchair|lamp|bed|sofa|couch|piano|"
+                    r"throne|altar|clock|wardrobe|desk|bench|fireplace|christmas tree|tree)\b", re.I)
+
+
+def einzelstuecke(text: str) -> list[str]:
+    """Moebel/Einzelstuecke, die der Prompt mit 'a single …' beschreibt (Reihenfolge des Auftretens, ohne Doppelte)."""
+    aus = []
+    for m in EINZEL.finditer(text or ""):
+        w = m.group(1).lower()
+        if w not in aus:
+            aus.append(w)
+    return aus
+
+
 def alles_einfuegen(prompt: str, projekt: dict) -> str:
     """Figuren-Steckbriefe, Ort, Mikro-Regel und Nebenfiguren in Shot 1 einsetzen (idempotent)."""
     neu = einfuegen(prompt, steckbriefe(projekt))
     rest = _alten_satz_weg(neu)
-    satz = szenen_satz(rest, orte(projekt), ohne_mikro(projekt)) + neben_satz(rest, nebenfiguren(projekt),
+    ort_satz = szenen_satz(rest, orte(projekt), ohne_mikro(projekt))
+    einzeln = einzelstuecke(rest)
+    if ort_satz and einzeln:   # v1.24.0: doppelte Kerzenleuchter u. Ae. vermeiden
+        ort_satz = ort_satz.rstrip()[:-1] + "; exactly one " + " and one ".join(einzeln) + " in the whole room. "
+    satz = ort_satz + neben_satz(rest, nebenfiguren(projekt),
                                                                               list(steckbriefe(projekt)))
     if not satz:
         return neu

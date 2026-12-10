@@ -273,7 +273,14 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "Gegenstand in der Hand und gleichzeitig Händchenhalten, aber ohne Angabe, welche Hand die andere Figur hält – H3 nimmt oft dieselbe Hand. Besser z. B. „rose in her right hand (outer hand); her left hand holds Viktor's right hand“ und sagen, wer links im Bild steht.": "Prop in the hand while holding hands, but without saying which hand holds the other character – H3 often uses the same hand. Better e.g. “rose in her right hand (outer hand); her left hand holds Viktor's right hand” and say who stands on the left of the frame.",
 "Maestro hatte den geprüften Plan nicht mehr (z. B. nach einem Neustart von Maestro). Lasse ihn mit denselben Einstellungen neu prüfen ...": "Maestro no longer had the checked plan (e.g. after a Maestro restart). Having it checked again with the same settings ...",
 "Maestro hatte den geprüften Plan nicht mehr (z. B. nach einem Neustart von Maestro). Er ist jetzt mit denselben Prompts und Einstellungen neu geprüft – bitte Häkchen setzen und noch einmal „Rendern starten“.": "Maestro no longer had the checked plan (e.g. after a Maestro restart). It has now been checked again with the same prompts and settings – please tick the box and click “Start rendering” once more.",
-"Der vorige Clip endet im Sitzen/Knien/Liegen, Shot 1 zeigt die Figur aber gleich stehend oder gehend – H3 springt dann. Erst aufstehen lassen (z. B. „rise from the table“) oder sitzend beginnen.": "The previous clip ends seated/kneeling/lying, but shot 1 shows the character standing or walking right away – H3 then jumps. Let them get up first (e.g. “rise from the table”) or start seated."
+"Der vorige Clip endet im Sitzen/Knien/Liegen, Shot 1 zeigt die Figur aber gleich stehend oder gehend – H3 springt dann. Erst aufstehen lassen (z. B. „rise from the table“) oder sitzend beginnen.": "The previous clip ends seated/kneeling/lying, but shot 1 shows the character standing or walking right away – H3 then jumps. Let them get up first (e.g. “rise from the table”) or start seated.",
+"Die Verbindung zu Maestro wurde gerade neu aufgebaut – bitte den Schritt noch einmal versuchen.": "The connection to Maestro was just re-established – please try the step again.",
+"Kleine Spur (Lehm, Schmutz, Blut …) ohne Begrenzung – H3 malt daraus gern eine ganze Spur auf den Boden. 🔧 ergänzt „the floor itself stays clean“.": "Small trace (clay, dirt, blood …) without a limit – H3 likes to paint a whole trail on the floor. 🔧 adds “the floor itself stays clean”.",
+"Spiegelbild mit Figuren – H3 verdoppelt dabei gern eine Figur oder lässt die andere weg. Besser: „The mirror shows only dim candlelight, no reflected figures.“": "Mirror reflection with characters – H3 tends to duplicate one character or drop the other. Better: “The mirror shows only dim candlelight, no reflected figures.”",
+"Mehrere Figuren sitzen, aber wo genau? H3 setzt sie dann mal gegenüber, mal nebeneinander. Genauer: „next to each other on the same bench, same side of the table, Raven on the left“ oder „across the table from each other“.": "Several characters sit, but where exactly? H3 then seats them opposite one moment and side by side the next. More precise: “next to each other on the same bench, same side of the table, Raven on the left” or “across the table from each other”.",
+"Weg zu oder an einem Möbelstück ohne „around“ – H3 lässt Figuren dann gern durch Tisch oder Bett laufen. Besser: „walk around the table end, never through it“.": "Path to or past furniture without “around” – H3 tends to let characters walk through the table or bed. Better: “walk around the table end, never through it”.",
+"Gegenstand wird abgelegt – ohne „until it touches …“ schwebt er bei H3 gern kurz in der Luft. Besser: „her hand holds it until it touches the floor, then she lets go“.": "A prop is put down – without “until it touches …” H3 tends to let it float in the air. Better: “her hand holds it until it touches the floor, then she lets go”.",
+"Umarmung, während eine Figur etwas hält – H3 lässt den Gegenstand dabei gern die Hand wechseln. Ergänzen: „… stays in Raven's right hand the whole time; Tom's hands are empty.“": "Embrace while a character holds a prop – H3 tends to let the prop change hands. Add: “… stays in Raven's right hand the whole time; Tom's hands are empty.”"
 });
 window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
@@ -315,6 +322,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Clip (.+?) wurde schon (.+?)× nachgedreht – mehr erlaubt Maestros Nachdreh\\-Budget pro Clip nicht\\. Alternative: Clip im Projekt ändern und neu rendern lassen\\.",
 "Clip $1 has already been reshot $2× – Maestro’s reshoot budget per clip allows no more. Alternative: change the clip in the project and render again."
+],
+[
+"(.+?) ist laut vorigem Clip noch da, kommt in Shot 1 aber nicht vor – H3 lässt die Figur dann weg\\. In Shot 1 sagen, wo sie ist \\(auch im Hintergrund\\)\\.",
+"$1 is still there according to the previous clip but does not appear in shot 1 – H3 then drops the character. Say in shot 1 where they are (also in the background)."
 ],
 [
 "Maestro lehnt den Self Refiner ab \\((.+?)\\)\\. Bitte das Häkchen „Self Refiner“ entfernen – die Funktion braucht Maestro 4\\.3 und ein H3\\-Fused\\-Modell\\.",
@@ -497,6 +508,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Character name cut off or misspelled ($1"
 ],
 [
+"Clip (.+?): (.+?) – das erste gute Bild wird so lange gehalten\\.",
+"Clip $1: $2 – the first good frame is held until then."
+],
+[
 "Nebenfiguren konnten nicht beschrieben werden \\((.+?)\\)\\.",
 "Supporting characters could not be described ($1)."
 ],
@@ -535,6 +550,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "ca\\. (.+?) % mehr Renderzeit \\(gemessen im Benchmark\\)",
 "approx. $1 % more render time (measured in the benchmark)"
+],
+[
+"Anfang blendet erst bis ca\\. (.+?) s in die Szene über",
+"Start only fades into the scene at about $1 s"
 ],
 [
 "Clip (.+?): Nachdreh\\-Fassung fürs Video gewählt \\((.+?)\\)",
@@ -631,6 +650,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Grafikkarte nicht nutzbar \\((.+?)\\), nutze CPU",
 "Graphics card not usable ($1), using CPU"
+],
+[
+"leerer Anfang: ungeplanter Schnitt bei (.+?) s",
+"empty start: unplanned cut at $1 s"
 ],
 [
 "derselbe Clip mit Self Refiner – ca\\.\\s*(.*)",

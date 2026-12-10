@@ -143,7 +143,7 @@ def zusammenschneiden(cfg: dict, projekt: dict, clips: list[dict], ordner: Path,
         laenge = (c["dauer"] + (0 if letzter else blende)) if (xfade and c["dauer"]) else c["dauer"]
         verlaengern = f"tpad=stop_mode=clone:stop_duration={blende:.3f}," if xfade and not letzter else ""
         kuerzen = f"trim=duration={laenge:.3f}," if laenge else ""
-        teile.append(f"[{i}:v]setpts=PTS-STARTPTS,scale={w}:{h}:force_original_aspect_ratio=decrease,"
+        teile.append(f"[{i}:v]setpts=PTS-STARTPTS,{c.get('anfang') or ''}scale={w}:{h}:force_original_aspect_ratio=decrease,"
                      f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={FPS},format=yuv420p,{verlaengern}{kuerzen}"
                      f"setpts=PTS-STARTPTS[v{i}]")
         eingaenge += f"[v{i}]"

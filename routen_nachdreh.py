@@ -61,15 +61,51 @@ def post(h, url, body):
         vorher = nachdreh.letzte_fassung(AKTUELL, ci)
         if vorher and vorher.get("prompt"):
             eigener = vorher["prompt"]     # beim erneuten Nachdreh mit dem zuletzt benutzten Prompt weiterarbeiten
+        vl = nachdreh.vorlage(AKTUELL, ci)   # v1.23.1: vorbereiteter Nachdreh-Prompt hat Vorrang
+        if vl:
+            eigener = vl["prompt"]
         pruefung = nachdreh.pruefen(mcp(), AKTUELL["job_id"], ci, eigener,
-                                    vorher["dateien"][-1] if vorher else "")
+                                    vorher["dateien"][-1] if vorher else "", vorrang=bool(vl))
         AKTUELL["_nachdreh_pruefung"] = pruefung
         return h._json({**pruefung, "kategorien": nachdreh.KATEGORIEN, "budget": budget,
                            "vorher_problem": (vorher or {}).get("problem", ""),
+                           "vorlage_problem": vl.get("problem", "") if vl else "",
                            "neueste_fassung": bool(vorher),
                            "dauer": zeiten.text("nachdreh", nachbearbeitung.clip_dauer(AKTUELL, ci)),
                            "ohne_refiner": bool(AKTUELL.get("self_refiner")),
                            "gruppe": steckbrief.gruppe_im_prompt(pruefung.get("prompt", ""), steckbrief.nebenfiguren(AKTUELL))})
+    if url.path == "/api/anfang_pruefen":   # v1.24.0: leere/graue Clip-Anfaenge
+        import anfang
+        if "reparieren" in body:
+            AKTUELL["anfang_reparieren"] = bool(body["reparieren"])
+        try:
+            befunde = nachbearbeitung.anfaenge_pruefen(AKTUELL)
+            # fertige, noch nicht uebernommene Nachdrehs mitpruefen
+            import galerie as _galerie
+            from zustand import CONFIG as _cfg
+            ordner = _galerie.ordner(_cfg)
+            extra = [{"nr": int(v.get("clip_index", 0)) + 1, "datei": ordner / v["dateien"][-1]}
+                     for v in AKTUELL.get("nachdreh_verlauf") or []
+                     if v.get("status") == "fertig" and v.get("dateien") and (ordner / v["dateien"][-1]).is_file()]
+            import einblendung
+            nd = anfang.fuer_clips(einblendung.ffmpeg_finden(_cfg), AKTUELL, extra) if extra else {}
+        except MaestroFehler as e:
+            return h._json({"fehler": str(e)}, 400)
+        planer.projekt_speichern(AKTUELL)
+        return h._json({"reparieren": AKTUELL.get("anfang_reparieren", True),
+                        "befunde": [{"nr": n, "text": anfang.text(b), **b} for n, b in sorted(befunde.items())],
+                        "nachdrehs": [{"nr": n, "text": anfang.text(b), **b} for n, b in sorted(nd.items())]})
+    if url.path == "/api/nachdreh/vorlagen":   # v1.23.1: Nachdreh-Prompts vorbereiten und im Projekt speichern
+        neu = body.get("vorlagen") or {}
+        alle = dict(AKTUELL.get("nachdreh_vorlagen") or {})
+        for k, v in neu.items():
+            if isinstance(v, dict) and (v.get("prompt") or "").strip():
+                alle[str(int(k))] = {"prompt": v["prompt"].strip(), "problem": (v.get("problem") or "").strip()}
+            else:
+                alle.pop(str(int(k)), None)
+        AKTUELL["nachdreh_vorlagen"] = alle
+        planer.projekt_speichern(AKTUELL)
+        return h._json({"ok": True, "clips": sorted(int(k) + 1 for k in alle)})
     if url.path == "/api/nachdreh/reihe_pruefen":
         try:
             return h._json(nachbearbeitung.reihe_pruefen(body.get("clips") or []))

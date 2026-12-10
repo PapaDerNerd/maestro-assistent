@@ -110,6 +110,7 @@ def nachdreh_beginnen(pruefung: dict, kategorie: str, problem: str, prompt: str)
         prompt = steckbrief.uebergabe_einfuegen(prompt, alle[ci - 1].get("video_prompt", ""), AKTUELL)
     erg = nachdreh.starten(mcp(), AKTUELL, pruefung, kategorie, problem, prompt)
     AKTUELL["nachdreh"] = {**erg, "status": "rendert", "start": time.time(), "problem": problem, "prompt": prompt}
+    (AKTUELL.get("nachdreh_vorlagen") or {}).pop(str(ci), None)   # vorbereiteter Prompt ist jetzt verbraucht
     AKTUELL.setdefault("nachdreh_verlauf", []).append(dict(AKTUELL["nachdreh"]))
     AKTUELL.pop("_nachdreh_pruefung", None)
     planer.projekt_speichern(AKTUELL)
@@ -185,9 +186,12 @@ def nachdreh_reihe(clips: list[int], kategorie: str, problem: str, uebernehmen: 
                 vorher = nachdreh.letzte_fassung(AKTUELL, ci)
                 if vorher and vorher.get("prompt"):
                     eigener = vorher["prompt"]
+                vl = nachdreh.vorlage(AKTUELL, ci)   # v1.23.1: vorbereiteter Nachdreh
+                if vl:
+                    eigener = vl["prompt"]
                 pruefung = nachdreh.pruefen(mcp(), AKTUELL["job_id"], ci, eigener,
-                                            vorher["dateien"][-1] if vorher else "")
-                erg = nachdreh_beginnen(pruefung, kategorie, problem, pruefung["prompt"])
+                                            vorher["dateien"][-1] if vorher else "", vorrang=bool(vl))
+                erg = nachdreh_beginnen(pruefung, kategorie, (vl.get("problem") if vl else "") or problem, pruefung["prompt"])
             except MaestroFehler as e:
                 AKTUELL["_reihe"]["fehler"].append(nr)
                 melden(f"❌ Clip {nr} ließ sich nicht starten: {e}")
@@ -225,9 +229,8 @@ def nachdreh_reihe(clips: list[int], kategorie: str, problem: str, uebernehmen: 
         planer.projekt_speichern(AKTUELL)
 
 
-def video_neu_schneiden(uebergang: str = "", blende: float = 0) -> None:
-    """Gesamtvideo selbst mit ffmpeg schneiden (Maestros Rejoin ist fuer Agenten gesperrt, Issue #240)."""
-    projekt = AKTUELL
+def aktuelle_clips(projekt: dict, melden=melden) -> list[dict]:
+    """Je Clip die Datei, die ins Video kommt (uebernommener Nachdreh oder Maestros Clip)."""
     if not projekt.get("job_id"):
         raise MaestroFehler("Das Projekt wurde noch nicht gerendert.")
     ordner = galerie.ordner(CONFIG)
@@ -244,7 +247,35 @@ def video_neu_schneiden(uebergang: str = "", blende: float = 0) -> None:
         ersetzt = [str(i + 1) for i, c in enumerate(pipeline_clips) if c.get("ersatz")]
         if ersetzt:
             melden("Original fehlt, nehme die Nachdreh-Fassung für Clip " + ", ".join(ersetzt) + ".")
-    clips = schnitt.clip_liste(projekt, pipeline_clips, ordner)
+    return schnitt.clip_liste(projekt, pipeline_clips, ordner)
+
+
+def anfaenge_pruefen(projekt: dict, clips: list[dict] | None = None, melden=melden) -> dict[int, dict]:
+    """v1.24.0: leere/graue Clip-Anfaenge finden (Ergebnis je Datei im Projekt gespeichert)."""
+    import anfang
+    import einblendung
+    ffmpeg = einblendung.ffmpeg_finden(CONFIG)
+    if not ffmpeg:
+        raise MaestroFehler("ffmpeg nicht gefunden (Einstellungen → ffmpeg-Pfad).")
+    clips = clips if clips is not None else aktuelle_clips(projekt, melden)
+    return anfang.fuer_clips(ffmpeg, projekt, clips)
+
+
+def video_neu_schneiden(uebergang: str = "", blende: float = 0) -> None:
+    """Gesamtvideo selbst mit ffmpeg schneiden (Maestros Rejoin ist fuer Agenten gesperrt, Issue #240)."""
+    import anfang
+    projekt = AKTUELL
+    ordner = galerie.ordner(CONFIG)
+    clips = aktuelle_clips(projekt, melden)
+    if projekt.get("anfang_reparieren", True):   # v1.24.0: leeren Anfang mit dem ersten guten Bild ueberdecken
+        try:
+            befunde = anfaenge_pruefen(projekt, clips, melden)
+        except MaestroFehler:
+            befunde = {}
+        for c in clips:
+            if c["nr"] in befunde:
+                c["anfang"] = anfang.filter_text(befunde[c["nr"]])
+                melden(f"Clip {c['nr']}: {anfang.text(befunde[c['nr']])} – das erste gute Bild wird so lange gehalten.")
     neu = [str(c["nr"]) for c in clips if c["nachdreh"]]
     if neu:
         melden("Neu gedrehte Clips im Video: " + ", ".join(neu))

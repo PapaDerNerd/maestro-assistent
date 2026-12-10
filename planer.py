@@ -186,6 +186,19 @@ H3_REGELN = """How MiniMax H3 prompts work (official Maestro guide, condensed):
 - POSTURE HANDOVER: each clip starts in exactly the posture and place where the previous clip's last "Final state"
   left the characters (seated stays seated, kneeling stays kneeling). If they should stand or walk, show it first
   ("Raven and Tom rise from the table, then walk …"). A jump in posture is only allowed with a change of location.
+- ERROR PREVENTION (from rendered videos):
+  * Name every character who is at the location in shot 1, also in the background ("Raven stands at the table in
+    the background"). An unnamed character disappears.
+  * Small traces stay small: dirt, clay, blood or paint "only on his soles / hands, the floor stays clean".
+  * No mirror reflections or reflections in glass/water showing people – H3 duplicates them.
+  * Seating: say exactly who sits where ("next to each other on the same bench, same side of the table, Raven on the
+    left"; or "across the table from each other").
+  * Paths around furniture: "walk around the table end, never through it".
+  * Furniture the scene plays at stays "visible at the side of the frame" in close-ups and push-ins.
+  * Putting a prop down: "her hand holds it until it touches the floor, then she lets go".
+  * Embraces while holding a prop: say who holds it "the whole time" and that the other's hands are empty.
+  * Close-ups of a prop name its surface ("on the floor, no table, no ledge").
+  * Unique furniture: "exactly one candelabra in the whole room".
 - Keep one instance of each character (no duplicates in the background).
 - CROWDS AND GROUPS (guests, friends, dancers): faces of small background people render badly. In wide shots keep
   groups in the background, softly out of focus (shallow depth of field). At most two supporting people are sharp,

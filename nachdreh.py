@@ -62,6 +62,12 @@ def maestro_fassung(prompt: str) -> bool:
 MAX_PRO_CLIP, MAX_GESAMT = 3, 12   # Nachdreh-Budget (einmal pro Projekt in Maestro angelegt, nicht erhoehbar)
 
 
+def vorlage(projekt: dict, index: int) -> dict:
+    """Vorbereiteter Nachdreh (v1.23.1): {"prompt": …, "problem": …} oder {}."""
+    v = (projekt.get("nachdreh_vorlagen") or {}).get(str(index)) or {}
+    return v if isinstance(v, dict) and (v.get("prompt") or "").strip() else {}
+
+
 def letzte_fassung(projekt: dict, index: int) -> dict | None:
     """Letzter fertiger Nachdreh dieses Clips (auch wenn noch nicht uebernommen)."""
     for v in reversed(projekt.get("nachdreh_verlauf") or []):
@@ -76,7 +82,7 @@ def budget_stand(projekt: dict, index: int) -> dict:
     return {"clip_benutzt": clip, "clip_max": MAX_PRO_CLIP, "gesamt_benutzt": len(verlauf), "gesamt_max": MAX_GESAMT}
 
 
-def pruefen(mcp, pid: str, index: int, eigener_prompt: str = "", datei: str = "") -> dict:
+def pruefen(mcp, pid: str, index: int, eigener_prompt: str = "", datei: str = "", vorrang: bool = False) -> dict:
     """Schritt 1: Maestro schaut sich den Clip an (nur CPU, rendert nichts).
     Angezeigt und beim Nachdreh mitgeschickt wird unser eigener Prompt mit Figurennamen,
     wenn Maestro nur seine umgebaute Fassung gespeichert hat. Sonst scheitert der Nachdreh
@@ -96,7 +102,8 @@ def pruefen(mcp, pid: str, index: int, eigener_prompt: str = "", datei: str = ""
             bild = f"data:{b.get('mime') or 'image/jpeg'};base64,{b['data']}"
             break
     technik = {k: paket.get(k) for k in ("duration", "width", "height", "fps", "has_audio", "warnings") if k in paket}
-    anzeige = eigener_prompt.strip() if eigener_prompt and (maestro_fassung(info["prompt"]) or not info["prompt"]) else info["prompt"]
+    anzeige = eigener_prompt.strip() if eigener_prompt and (vorrang or maestro_fassung(info["prompt"]) or not info["prompt"]) \
+        else info["prompt"]
     return {"clip_index": index, "datei": info["datei"], "prompt": anzeige, "maestro_prompt": info["prompt"],
             "review_id": paket["review_id"],
             "kontaktbogen": bild, "technik": technik}

@@ -202,6 +202,8 @@ def pruefen(prompt: str, dauer: float = 10.0, format_: str = "", figuren: list[s
     if halten and liegen:
         warnungen.append({"regel": "widerspruch", "stufe": "gelb", "fund": "hält … / liegt …", "stellen": [halten.group(0), liegen.group(0)],
                           "text": "Möglicher Widerspruch: ein Gegenstand wird gehalten und liegt gleichzeitig ab. Ein klares Endbild wählen."})
+    # Fehlervorbeugung aus gerenderten Videos (seit 1.24.0)
+    warnungen += vorbeugung(prompt_roh, figuren)
     # Haltungssprung trotz Uebergabe (seit 1.23.0)
     sprung = haltung_sprung(prompt_roh)
     if sprung:
@@ -243,6 +245,76 @@ def _mehrzahl(verb: str) -> str:
     else:
         return verb
     return neu
+# --- Fehlervorbeugung (v1.24.0): Muster aus dem Video "My Wife, My Life, My Destiny" (10.12.2026) ---------------
+SPUR = re.compile(r"\b(?:earth|mud|clay|dirt|blood|paint|ash|soot|sand|grime)\b[^.;]{0,60}?\b(?:soles?|boots?|shoes?|feet|hands?|fingers?)\b"
+                  r"|\b(?:soles?|boots?|shoes?|feet|hands?|fingers?)\b[^.;]{0,40}?\b(?:earth|mud|clay|dirt|blood|paint|ash|soot|grime)\b", re.I)
+SPUR_OK = re.compile(r"stays? clean|floor (?:is|remains|stays) clean|no (?:trail|tracks|footprints)", re.I)
+SPIEGEL = re.compile(r"\b(?:reflection|reflections|reflected|reflecting|in the mirror|in the glass|mirror image)\b", re.I)
+SPIEGEL_OK = re.compile(r"\bno reflect|without reflect|only (?:dim )?(?:candle)?light", re.I)
+SITZEN = re.compile(r"\b(?:sit|sits|sitting|seated|sit down|sits down|sat)\b", re.I)
+SITZ_OK = re.compile(r"same bench|same side|across|opposite|next to each other on|on (?:a|the) (?:single )?(?:bench|sofa|couch|bed)|alone", re.I)
+MOEBEL = r"(?:table|desk|bed|sofa|couch|bench|counter|bar|altar|piano)"
+GEHEN = re.compile(rf"\b(?:walks?|walking|leads?|leading|steps?|stepping|runs?|running|moves?|crosses|strides?|rises?|rising)\b"
+                   rf"[^.;]{{0,70}}?\b(?:past|from|out of|away from|behind|over|across)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+){{0,2}}{MOEBEL}\b", re.I)
+ABLEGEN = re.compile(r"\b(?:lays?|laying|places?|placing|puts?|putting|sets?|setting|drops?|dropping)\s+(?:down\s+)?(?:the|a|an|her|his|their|it)\b"
+                     r"(?!\s+(?:own\s+)?(?:hands?|head|forehead|arms?|cheek|fingers?|palm|chin)\b)[^.;]{0,80}?\b(?:on|onto|down)\b", re.I)
+UMARMUNG = re.compile(r"\b(?:embrace[sd]?|embracing|hugs?|hugging|wraps? (?:his|her|their) arms|hold(?:s|ing)? each other|in each other's arms)\b", re.I)
+
+
+def _saetze(text: str) -> list[str]:
+    return [s for s in re.split(r"(?<=[.!?])\s+", text or "") if s.strip()]
+
+
+def vorbeugung(prompt: str, figuren: list[str] | None = None) -> list[dict]:
+    """Typische H3-Fehler, die sich im Prompt ankuendigen (Lehmspur, Spiegel-Doppelgaenger, durch Moebel gehen …)."""
+    import steckbrief as sb
+    w = []
+    text = sb._alten_satz_weg(prompt or "")
+    namen = [n for n in (figuren or []) if n]
+    for s in _saetze(text):
+        m = SPUR.search(s)
+        if m and not SPUR_OK.search(s):
+            w.append({"regel": "spur", "stufe": "gelb", "fund": m.group(0)[:60], "korrigierbar": True,
+                      "text": "Kleine Spur (Lehm, Schmutz, Blut …) ohne Begrenzung – H3 malt daraus gern eine ganze Spur auf den Boden. 🔧 ergänzt „the floor itself stays clean“."})
+            break
+    for s in _saetze(text):
+        if SPIEGEL.search(s) and not SPIEGEL_OK.search(s) and (any(sb._kommt_vor(n, s) for n in namen) or re.search(r"\b(they|their|her|his|both)\b", s, re.I)):
+            w.append({"regel": "spiegel", "stufe": "gelb", "fund": SPIEGEL.search(s).group(0), "korrigierbar": False,
+                      "text": "Spiegelbild mit Figuren – H3 verdoppelt dabei gern eine Figur oder lässt die andere weg. Besser: „The mirror shows only dim candlelight, no reflected figures.“"})
+            break
+    for s in ([] if SITZ_OK.search(prompt or "") else _saetze(text)):
+        if SITZEN.search(s) and not SITZ_OK.search(s) and (sum(sb._kommt_vor(n, s) for n in namen) >= 2 or re.search(r"\b(both|together|side by side|they)\b", s, re.I)):
+            w.append({"regel": "sitzen", "stufe": "gelb", "fund": SITZEN.search(s).group(0), "korrigierbar": False,
+                      "text": "Mehrere Figuren sitzen, aber wo genau? H3 setzt sie dann mal gegenüber, mal nebeneinander. Genauer: „next to each other on the same bench, same side of the table, Raven on the left“ oder „across the table from each other“."})
+            break
+    for s in _saetze(text):
+        m = GEHEN.search(s)
+        if m and not re.search(r"\b(around|along|beside|away from|back to his seat|back to her seat)\b", s, re.I):
+            w.append({"regel": "moebel", "stufe": "gelb", "fund": m.group(0)[:60], "korrigierbar": False,
+                      "text": "Weg zu oder an einem Möbelstück ohne „around“ – H3 lässt Figuren dann gern durch Tisch oder Bett laufen. Besser: „walk around the table end, never through it“."})
+            break
+    for s in _saetze(text):
+        m = ABLEGEN.search(s)
+        if m and not re.search(r"\buntil\b", s, re.I):
+            w.append({"regel": "ablegen", "stufe": "gelb", "fund": m.group(0)[:60], "korrigierbar": False,
+                      "text": "Gegenstand wird abgelegt – ohne „until it touches …“ schwebt er bei H3 gern kurz in der Luft. Besser: „her hand holds it until it touches the floor, then she lets go“."})
+            break
+    if HAND_PROP.search(text) and not re.search(r"the whole time|hands are empty|empty-handed", text, re.I):
+        for s in _saetze(text):
+            if UMARMUNG.search(s) and not re.search(r"(?:out of|from|ends?|breaks?|leaves?) (?:the|their) (?:embrace|hug)", s, re.I):
+                w.append({"regel": "umarmung", "stufe": "gelb", "fund": UMARMUNG.search(s).group(0), "korrigierbar": False,
+                          "text": "Umarmung, während eine Figur etwas hält – H3 lässt den Gegenstand dabei gern die Hand wechseln. Ergänzen: „… stays in Raven's right hand the whole time; Tom's hands are empty.“"})
+                break
+    m = re.search(r"Opening state \(continues from the previous clip\):\s*([^.]*)\.", prompt or "")
+    if m:
+        rest = re.split(r"\[Shot 2\]", (prompt or "")[m.end():])[0]
+        fehlt = [n for n in namen if sb._kommt_vor(n, m.group(1)) and not sb._kommt_vor(n, rest)]
+        if fehlt:
+            w.append({"regel": "figur_fehlt", "stufe": "gelb", "fund": fehlt[0], "korrigierbar": False,
+                      "text": f"{', '.join(fehlt)} ist laut vorigem Clip noch da, kommt in Shot 1 aber nicht vor – H3 lässt die Figur dann weg. In Shot 1 sagen, wo sie ist (auch im Hintergrund)."})
+    return w
+
+
 UNTEN = re.compile(r"\b(?:seated|sitting|sits|sit|kneel(?:s|ing)?|knelt|lying|lies|lie down|crouch(?:es|ing)?)\b", re.I)
 OBEN = re.compile(r"\b(?:stands?|standing|walks?|walking|runs?|running|dances?|dancing|strides?|steps? (?:forward|out|toward))\b", re.I)
 AUFSTEHEN = re.compile(r"\b(?:rises?|rising|stands? up|standing up|gets? up|getting up|climbs? to (?:her|his|their) feet)\b", re.I)
@@ -312,7 +384,7 @@ def paar_namen(text: str, figuren: list[str] | None) -> tuple[str, str] | None:
 
 
 # ------------------------------------------------------------ Automatische Korrektur (seit 1.5.0)
-AUTO = {"paar", "name", "zeit", "nebeneinander", "stimmen", "lachen", "lippen", "schrift", "kamera", "zitat", "deutsch"}
+AUTO = {"spur", "paar", "name", "zeit", "nebeneinander", "stimmen", "lachen", "lippen", "schrift", "kamera", "zitat", "deutsch"}
 ERSETZEN_NEBEN = [
     (r"\bnext to (him|her)\b", r"facing \1 at a slight angle, one step closer to the camera"),
     (r"\b(next to each other|side by side|beside each other|shoulder to shoulder|next to them)\b",
@@ -376,6 +448,14 @@ def korrigieren(prompt: str, regeln: list[str] | None = None, uebersetzer=None, 
         prompt, aen = namen_reparieren(prompt, figuren)
         aenderungen += aen
     text, dialoge = _teile(prompt)
+    if "spur" in regeln:   # v1.24.0
+        def _spur(m):
+            satz = m.group(0)
+            if SPUR.search(satz) and not SPUR_OK.search(satz):
+                aenderungen.append({"regel": "spur", "alt": satz.strip()[:60], "neu": "… the floor itself stays clean."})
+                return re.sub(r"\.\s*$", "", satz.rstrip()) + "; the floor itself stays clean." + (" " if satz.endswith(" ") else "")
+            return satz
+        text = re.sub(r"[^.!?]*[.!?]\s*", _spur, text, count=0)
     if "paar" in regeln:
         zwei = paar_namen(_zurueck(text, dialoge), figuren)
         if zwei:

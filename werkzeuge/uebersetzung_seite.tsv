@@ -431,3 +431,12 @@ Standard (Dunkelblau & Cyan)	Standard (dark blue & cyan)
 Schwarz & Orange	Black & orange
 Hell & Schwarz	Light & black
 Wirkt sofort als Vorschau; mit „Einstellungen speichern“ bleibt es dauerhaft.	Applies immediately as a preview; “Save settings” keeps it permanently.
+Nachdreh vorbereitet	Reshoot prepared
+Fehler laut vorbereiteter Nachdreh-Liste (je Clip eigene Beschreibung).	Errors as listed in the prepared reshoots (each clip has its own description).
+📝 = Nachdreh vorbereitet: Dieser Clip nimmt seinen gespeicherten Prompt und seine eigene Fehlerbeschreibung.	📝 = reshoot prepared: this clip uses its saved prompt and its own problem description.
+Anfänge prüfen	Check clip starts
+Beim Schneiden reparieren (erstes gutes Bild halten)	Repair when cutting (hold the first good frame)
+Manche Clips beginnen mit dem leeren Ortsfoto oder einem grauen Hintergrund, bevor die Szene einsetzt. Der Assistent prüft die ersten Sekunden jedes Clips. Beim Schneiden kann er den kaputten Anfang mit dem ersten guten Bild überdecken – Länge und Lippensync bleiben gleich. Besser ist ein Nachdreh.	Some clips start with the empty location photo or a grey background before the scene begins. The assistant checks the first seconds of every clip. When cutting, it can cover the broken start with the first good frame – length and lip sync stay the same. A reshoot is better.
+🔍 Clip-Anfänge	🔍 Clip starts
+Prüfe die Clip-Anfänge …	Checking the clip starts …
+Alle Clip-Anfänge sind in Ordnung.	All clip starts are fine.

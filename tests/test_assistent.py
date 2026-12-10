@@ -735,6 +735,40 @@ class TestlaufNebenfigurenTest(Basis):
             pl.hochladen, pl.plan_bauen = alt, alt_plan
 
 
+class FehlervorbeugungTest(unittest.TestCase):
+    def test_anfang_schnitt_und_ruhe(self):
+        import anfang
+        n = anfang.B * anfang.H
+        leer = [bytes([90]) * n] * 10
+        szene = [bytes([(i * 7 + k) % 200 for i in range(n)]) for k in range(26)]
+        self.assertEqual(anfang.bewerten(leer + szene)["art"], "schnitt")
+        self.assertIsNone(anfang.bewerten(szene + szene[-1:] * 10))
+
+    def test_vorbeugung(self):
+        import pruefung as p
+        r = lambda t: [w["regel"] for w in p.pruefen(t, 10, "16:9", ["Raven", "Viktor"])]
+        self.assertIn("spur", r("[Shot 1] Viktor walks in, dark red earth clinging to his soles. Final state: x."))
+        self.assertIn("spiegel", r("[Shot 1] The reflection shows Raven and Viktor. Final state: x."))
+        self.assertIn("ablegen", r("[Shot 1] Raven lays the rose on the floor. Final state: x."))
+        self.assertNotIn("spur", r("[Shot 1] Red clay clings to his soles, the floor itself stays clean. Final state: x."))
+        neu = p.korrigieren("[Shot 1] Viktor walks in, mud on his boots. Final state: x.", ["spur"])["prompt"]
+        self.assertIn("the floor itself stays clean", neu)
+
+    def test_einzelstuecke(self):
+        import steckbrief as sb
+        self.assertEqual(sb.einzelstuecke("holds a single heavy black iron candelabra and a single rose; a single gold mirror"),
+                         ["candelabra", "mirror"])
+
+
+class NachdrehVorlageTest(unittest.TestCase):
+    def test_vorlage(self):
+        import nachdreh
+        p = {"nachdreh_vorlagen": {"4": {"prompt": "[Shot 1] neu", "problem": "Lehmspur"}, "5": {"prompt": " "}}}
+        self.assertEqual(nachdreh.vorlage(p, 4)["problem"], "Lehmspur")
+        self.assertEqual(nachdreh.vorlage(p, 5), {})
+        self.assertEqual(nachdreh.vorlage({}, 1), {})
+
+
 class HaltungUebergabeTest(unittest.TestCase):
     PROJ = {"bilder": [{"label": "Raven", "rolle": "character", "steckbrief": "long black hair"},
                        {"label": "Viktor", "rolle": "character", "steckbrief": "goatee"},

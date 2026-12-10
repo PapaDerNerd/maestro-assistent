@@ -1,4 +1,29 @@
 window.VERSIONEN = [
+  { version: "1.24.0", datum: "10.12.2026", punkte: [
+    "Prüfung „leerer Anfang“: Unter „Clips verbessern & Schnitt“ prüft der Assistent die ersten Sekunden jedes Clips (auch fertige Nachdrehs) und meldet ungeplante Schnitte (leeres Ortsfoto vor der Szene) und graue Überblendungen. Eingestellt an „My Wife, My Life, My Destiny“: erkennt Clip 4 und 9 und den grauen Testclip, sonst keinen",
+    "Beim Neu-Schneiden wird ein kaputter Anfang auf Wunsch mit dem ersten guten Bild überdeckt (Standbild) – Länge und Lippensync bleiben gleich. Abschaltbar in derselben Karte",
+    "Fehlervorbeugung im Prompt-Check (aus dem gerenderten Video): Warnungen für Lehm-/Schmutzspuren ohne „floor stays clean“ (🔧 ergänzt es), Spiegelbilder mit Figuren, ungenaue Sitzplätze, Wege zu Möbeln ohne „around“, Ablegen ohne „until it touches“, Umarmungen mit Gegenstand in der Hand und Figuren, die laut vorigem Clip da sind, in Shot 1 aber fehlen",
+    "Einzelstücke: Beschreibt ein Clip „a single candelabra / mirror / table …“, setzt der Assistent in den Ortssatz automatisch „exactly one candelabra and one mirror in the whole room“ (gegen doppelte Kerzenleuchter)",
+    "Planung: Ollama, Claude und Gemini bekommen dieselben Regeln zur Fehlervorbeugung"
+  ], punkte_en: [
+    "“Empty start” check: under “Improve clips & cut” the assistant checks the first seconds of every clip (finished reshoots too) and reports unplanned cuts (empty location photo before the scene) and grey fade-ins. Tuned on “My Wife, My Life, My Destiny”: detects clips 4 and 9 and the grey test clip, nothing else",
+    "When re-cutting, a broken start can be covered with the first good frame (freeze frame) – length and lip sync stay the same. Can be switched off in the same card",
+    "Error prevention in the prompt check (from the rendered video): warnings for clay/dirt traces without “floor stays clean” (🔧 adds it), mirror reflections with characters, vague seating, paths to furniture without “around”, putting props down without “until it touches”, embraces while holding a prop and characters present in the previous clip but missing from shot 1",
+    "Unique items: if a clip describes “a single candelabra / mirror / table …”, the assistant automatically adds “exactly one candelabra and one mirror in the whole room” to the location sentence (against duplicate candelabras)",
+    "Planning: Ollama, Claude and Gemini get the same error-prevention rules"
+  ]},
+  { version: "1.23.2", datum: "10.12.2026", punkte: [
+    "Fehler „write to closed file“ behoben: Lief eine Abfrage genau während die Verbindung zu Maestro neu aufgebaut wurde (z. B. nach einem Update), stürzte sie ab. Jetzt verbindet der Assistent einmal neu und wiederholt die Abfrage",
+    "„Mehrere Clips neu drehen“: Clips mit vorbereitetem Nachdreh sind mit 📝 markiert und schon angehakt; jeder nimmt seinen eigenen Prompt und seine eigene Fehlerbeschreibung"
+  ], punkte_en: [
+    "Fixed error “write to closed file”: a request that ran exactly while the connection to Maestro was being re-established (e.g. after an update) crashed. Now the assistant reconnects once and repeats the request",
+    "“Reshoot several clips”: clips with a prepared reshoot are marked 📝 and pre-ticked; each uses its own prompt and problem description"
+  ]},
+  { version: "1.23.1", datum: "10.12.2026", punkte: [
+    "Nachdrehs vorbereiten: Geänderte Prompts und Fehlerbeschreibungen für einzelne Clips werden im Projekt gespeichert. Beim Nachdreh (einzeln oder als Reihe) stehen sie automatisch im Prompt- und Problemfeld; nach dem Start ist die Vorlage verbraucht"
+  ], punkte_en: [
+    "Prepare reshoots: changed prompts and problem descriptions for single clips are saved in the project. When reshooting (single or as a series) they are filled into the prompt and problem fields automatically; once started, the template is used up"
+  ]},
   { version: "1.23.0", datum: "10.12.2026", punkte: [
     "Haltungs-Übergabe: Jeder Clip beginnt jetzt mit „Opening state (continues from the previous clip): …“ – dem letzten Endzustand des vorigen Clips (z. B. „Raven and Viktor seated side by side“). So springt eine Figur nicht mehr vom Sitzen ins Stehen. Nur am selben Ort; ein Ortswechsel bleibt ein gewollter Schnitt",
     "Gilt beim Prüfen des Plans, beim Testlauf und beim Nachdreh; bei Änderungen am vorigen Clip wird die Übergabe beim nächsten Prüfen aktualisiert",
