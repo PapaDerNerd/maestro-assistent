@@ -104,6 +104,10 @@ def nachdreh_beginnen(pruefung: dict, kategorie: str, problem: str, prompt: str)
     except Exception:
         pass
     prompt = steckbrief.alles_einfuegen(prompt or pruefung.get("prompt", ""), AKTUELL)
+    ci = int(pruefung.get("clip_index", 0) or 0)   # v1.23.0: Haltungs-Uebergabe vom vorigen Clip
+    alle = AKTUELL.get("prompts") or []
+    if 0 < ci < len(alle):
+        prompt = steckbrief.uebergabe_einfuegen(prompt, alle[ci - 1].get("video_prompt", ""), AKTUELL)
     erg = nachdreh.starten(mcp(), AKTUELL, pruefung, kategorie, problem, prompt)
     AKTUELL["nachdreh"] = {**erg, "status": "rendert", "start": time.time(), "problem": problem, "prompt": prompt}
     AKTUELL.setdefault("nachdreh_verlauf", []).append(dict(AKTUELL["nachdreh"]))

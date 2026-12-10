@@ -173,6 +173,9 @@ def vorbereiten(projekt: dict, kontext: dict, fenster: list, prompts: list) -> N
             + (["Nebenfiguren: " + ", ".join(neben)] if neben else []) \
             + (["kein Mikro"] if steckbrief.ohne_mikro(projekt) else [])
         melden("Steckbriefe eingefügt – " + "; ".join(teile))
+    n = steckbrief.uebergaben_alle(prompts, projekt)   # v1.23.0: Haltung des vorigen Clips am Anfang
+    if n:
+        melden(f"Haltungs-Übergabe: {n} Clips beginnen mit dem Endzustand des vorigen Clips (gleicher Ort).")
     doppelt = 0
     for p in prompts:  # verdoppelte Namensteile aus fruehen Korrekturen aufraeumen (Fehler bis v1.16.2)
         p["video_prompt"], k = promptcheck.namen_entdoppeln(p.get("video_prompt", ""), planer.namen(projekt))

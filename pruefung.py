@@ -94,6 +94,7 @@ def pruefen(prompt: str, dauer: float = 10.0, format_: str = "", figuren: list[s
             kein_mikro: bool = False, nebenfiguren: dict[str, str] | None = None) -> list[dict]:
     import steckbrief as sb
     warnungen: list[dict] = []
+    prompt_roh = prompt
     gruppe = sb.gruppe_ohne_aussehen(prompt, nebenfiguren or {})
     if gruppe:
         warnungen.append({"regel": "nebenfigur", "stufe": "gelb", "fund": gruppe, "stellen": [gruppe], "korrigierbar": False,
@@ -201,6 +202,11 @@ def pruefen(prompt: str, dauer: float = 10.0, format_: str = "", figuren: list[s
     if halten and liegen:
         warnungen.append({"regel": "widerspruch", "stufe": "gelb", "fund": "hält … / liegt …", "stellen": [halten.group(0), liegen.group(0)],
                           "text": "Möglicher Widerspruch: ein Gegenstand wird gehalten und liegt gleichzeitig ab. Ein klares Endbild wählen."})
+    # Haltungssprung trotz Uebergabe (seit 1.23.0)
+    sprung = haltung_sprung(prompt_roh)
+    if sprung:
+        warnungen.append({"regel": "haltung", "stufe": "gelb", "fund": sprung, "stellen": [sprung], "korrigierbar": False,
+                          "text": "Der vorige Clip endet im Sitzen/Knien/Liegen, Shot 1 zeigt die Figur aber gleich stehend oder gehend – H3 springt dann. Erst aufstehen lassen (z. B. „rise from the table“) oder sitzend beginnen."})
     # Gegenstand in der Hand + Händchenhalten ohne klare Hand (seit 1.21.8)
     hand = hand_konflikt(text_pruef)
     if hand:
@@ -237,6 +243,24 @@ def _mehrzahl(verb: str) -> str:
     else:
         return verb
     return neu
+UNTEN = re.compile(r"\b(?:seated|sitting|sits|sit|kneel(?:s|ing)?|knelt|lying|lies|lie down|crouch(?:es|ing)?)\b", re.I)
+OBEN = re.compile(r"\b(?:stands?|standing|walks?|walking|runs?|running|dances?|dancing|strides?|steps? (?:forward|out|toward))\b", re.I)
+AUFSTEHEN = re.compile(r"\b(?:rises?|rising|stands? up|standing up|gets? up|getting up|climbs? to (?:her|his|their) feet)\b", re.I)
+
+
+def haltung_sprung(prompt: str) -> str:
+    """Uebergabe sagt 'sitzt/kniet/liegt', Shot 1 laesst die Figur aber stehen/gehen, ohne Aufstehen. Rueckgabe: Fundstelle."""
+    m = re.search(r"Opening state \(continues from the previous clip\):\s*([^.]*)\.", prompt or "")
+    if not m or not UNTEN.search(m.group(1)):
+        return ""
+    rest = (prompt or "")[m.end():]
+    shot1 = re.split(r"Final state:|\[Shot 2\]", rest)[0]
+    oben = OBEN.search(shot1)
+    if oben and not AUFSTEHEN.search(shot1[:oben.start() + 40]) and not UNTEN.search(shot1[:oben.start()]):
+        return oben.group(0)
+    return ""
+
+
 HAND_PROP = re.compile(r"\b(?:holds?|holding|carries|carrying)\b[^.;]{0,60}?\b(?:in|with) (?:her|his|their) (left|right) hand\b"
                        r"|\b(?:rose|glass|bottle|phone|smartphone|cup|mug|candle|book|flower|torch|sword|letter|ring)\b[^.;]{0,15}\bin (?:her|his) (left|right) hand\b", re.I)
 HAND_HALTEN = re.compile(r"\bhand in hand\b|\bhands? (?:joined|clasped|interlocked)\b|\bholding hands\b|\bjoin(?:s|ing)? hands\b"

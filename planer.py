@@ -183,6 +183,9 @@ H3_REGELN = """How MiniMax H3 prompts work (official Maestro guide, condensed):
 - HANDS: if a character holds a prop AND holds someone's hand, put the prop in the OUTER hand and name both hands
   and the sides, e.g. "Raven stands on the left of the frame, the rose in her right hand (outer hand); her left
   hand holds Tom's right hand". Never one hand for both – H3 then lets the prop float or fuses the hands.
+- POSTURE HANDOVER: each clip starts in exactly the posture and place where the previous clip's last "Final state"
+  left the characters (seated stays seated, kneeling stays kneeling). If they should stand or walk, show it first
+  ("Raven and Tom rise from the table, then walk …"). A jump in posture is only allowed with a change of location.
 - Keep one instance of each character (no duplicates in the background).
 - CROWDS AND GROUPS (guests, friends, dancers): faces of small background people render badly. In wide shots keep
   groups in the background, softly out of focus (shallow depth of field). At most two supporting people are sharp,

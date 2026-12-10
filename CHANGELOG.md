@@ -2,6 +2,14 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.23.0 (10.12.2026)
+
+- Haltungs-Übergabe: Jeder Clip beginnt jetzt mit „Opening state (continues from the previous clip): …“ – dem letzten Endzustand des vorigen Clips (z. B. „Raven and Viktor seated side by side“). So springt eine Figur nicht mehr vom Sitzen ins Stehen. Nur am selben Ort; ein Ortswechsel bleibt ein gewollter Schnitt
+- Gilt beim Prüfen des Plans, beim Testlauf und beim Nachdreh; bei Änderungen am vorigen Clip wird die Übergabe beim nächsten Prüfen aktualisiert
+- Prompt-Check „Haltung“: Warnt, wenn der vorige Clip im Sitzen/Knien/Liegen endet und Shot 1 die Figur ohne Aufstehen stehen oder gehen lässt
+- Planung: Ollama, Claude und Gemini lassen jeden Clip in der Haltung des vorigen beginnen und zeigen das Aufstehen zuerst
+- Hinweis: Maestros „Seamless“ gibt es nur für H3 First / Last (durchgehende Aufnahme ohne Referenzbilder), nicht für H3 Fused References
+
 ## 1.22.2 (10.12.2026)
 
 - „Rendern starten“ schien im Easy-Modus nicht zu reagieren: Maestro kannte den geprüften Plan nach einem Neustart nicht mehr, die Fehlermeldung stand aber nur in der Profi-Ansicht. Jetzt zeigt der Knopf direkt darunter „⏳ Rendern wird gestartet …“, den Fortschritt und jeden Fehler – auch im Easy-Modus

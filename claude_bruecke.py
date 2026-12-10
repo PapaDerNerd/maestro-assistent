@@ -111,6 +111,7 @@ Maestros Referenz-Zuordnung:
   den Steckbrief wortgleich in jeden Clip ein. Nur Handlung und Position schreiben.
 - Jeder Clip wird einzeln gerendert: Figuren, Kostüme und Requisiten in jedem Clip gleich beschreiben;
   jeder Clip setzt am Endbild des vorherigen an.
+- HALTUNG: Jeder Clip beginnt in genau der Haltung, in der der letzte „Final state“ des vorigen Clips endet (sitzt bleibt sitzend). Sollen sie stehen oder gehen, zuerst das Aufstehen zeigen ("rise from the table, then …"). Haltungssprünge nur bei Ortswechsel.
 - HÄNDE: Hält eine Figur einen Gegenstand UND die Hand einer anderen Figur, liegt der Gegenstand in der Außenhand; nenne beide Hände und wer links im Bild steht (z. B. "Raven stands on the left of the frame, the rose in her right hand (outer hand); her left hand holds Tom's right hand"). Nie eine Hand für beides.
 - "beschreibung", "soundscape" und "image_prompt" auf ENGLISCH; "label", "idee" und "prompt_de" auf Deutsch.
 - Keine Format-Sätze, keine Dialoge und keine <d>-Tags schreiben – das ergänzt das Tool selbst.

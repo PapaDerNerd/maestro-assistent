@@ -272,7 +272,8 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "Gegenstand und fremde Hand in derselben Hand – H3 lässt den Gegenstand dann schweben oder Hände verschmelzen. Den Gegenstand in die Außenhand legen.": "Prop and another character's hand in the same hand – H3 then lets the prop float or fuses the hands. Put the prop in the outer hand.",
 "Gegenstand in der Hand und gleichzeitig Händchenhalten, aber ohne Angabe, welche Hand die andere Figur hält – H3 nimmt oft dieselbe Hand. Besser z. B. „rose in her right hand (outer hand); her left hand holds Viktor's right hand“ und sagen, wer links im Bild steht.": "Prop in the hand while holding hands, but without saying which hand holds the other character – H3 often uses the same hand. Better e.g. “rose in her right hand (outer hand); her left hand holds Viktor's right hand” and say who stands on the left of the frame.",
 "Maestro hatte den geprüften Plan nicht mehr (z. B. nach einem Neustart von Maestro). Lasse ihn mit denselben Einstellungen neu prüfen ...": "Maestro no longer had the checked plan (e.g. after a Maestro restart). Having it checked again with the same settings ...",
-"Maestro hatte den geprüften Plan nicht mehr (z. B. nach einem Neustart von Maestro). Er ist jetzt mit denselben Prompts und Einstellungen neu geprüft – bitte Häkchen setzen und noch einmal „Rendern starten“.": "Maestro no longer had the checked plan (e.g. after a Maestro restart). It has now been checked again with the same prompts and settings – please tick the box and click “Start rendering” once more."
+"Maestro hatte den geprüften Plan nicht mehr (z. B. nach einem Neustart von Maestro). Er ist jetzt mit denselben Prompts und Einstellungen neu geprüft – bitte Häkchen setzen und noch einmal „Rendern starten“.": "Maestro no longer had the checked plan (e.g. after a Maestro restart). It has now been checked again with the same prompts and settings – please tick the box and click “Start rendering” once more.",
+"Der vorige Clip endet im Sitzen/Knien/Liegen, Shot 1 zeigt die Figur aber gleich stehend oder gehend – H3 springt dann. Erst aufstehen lassen (z. B. „rise from the table“) oder sitzend beginnen.": "The previous clip ends seated/kneeling/lying, but shot 1 shows the character standing or walking right away – H3 then jumps. Let them get up first (e.g. “rise from the table”) or start seated."
 });
 window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
@@ -358,6 +359,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "(.+?) Shots in (.+?) s – wirkt gehetzt, Handlungen gehen verloren \\(Faustregel: ein Shot pro 3–4 s\\)\\.",
 "$1 shots in $2 s – feels rushed, actions get lost (rule of thumb: one shot per 3–4 s)."
+],
+[
+"Haltungs\\-Übergabe: (.+?) Clips beginnen mit dem Endzustand des vorigen Clips \\(gleicher Ort\\)\\.",
+"Posture handover: $1 clips start with the final state of the previous clip (same location)."
 ],
 [
 "❌ Clip (.+?) dauert ungewöhnlich lange – die Reihe hört hier auf\\. Bitte in Maestro nachsehen\\.",

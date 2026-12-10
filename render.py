@@ -184,6 +184,8 @@ def testlauf_vorbereiten(clip_nr: int, kurz: bool, aufl_wahl: str = "", self_ref
             melden(f"Nebenfiguren konnten nicht beschrieben werden ({e}).")
     vorher = p.get("video_prompt", "")
     p["video_prompt"] = steckbrief.alles_einfuegen(vorher, haupt)
+    if idx > 0:   # v1.23.0: Haltungs-Uebergabe vom vorigen Clip
+        p["video_prompt"] = steckbrief.uebergabe_einfuegen(p["video_prompt"], prompts[idx - 1].get("video_prompt", ""), haupt)
     eingefuegt = p["video_prompt"] != vorher
     weg = []
     if dauer < voll - 0.3:

@@ -735,6 +735,33 @@ class TestlaufNebenfigurenTest(Basis):
             pl.hochladen, pl.plan_bauen = alt, alt_plan
 
 
+class HaltungUebergabeTest(unittest.TestCase):
+    PROJ = {"bilder": [{"label": "Raven", "rolle": "character", "steckbrief": "long black hair"},
+                       {"label": "Viktor", "rolle": "character", "steckbrief": "goatee"},
+                       {"label": "Halleruhig", "rolle": "scene", "steckbrief": "stone hall"},
+                       {"label": "Kapelle", "rolle": "scene", "steckbrief": "chapel ruin"}]}
+
+    def test_uebergabe_gleicher_ort(self):
+        import steckbrief as sb
+        p = [{"video_prompt": "[Shot 1] Inside the Halleruhig. Raven and Viktor sit down. Final state: Raven and Viktor seated at the table."},
+             {"video_prompt": "[Shot 1] Inside the Halleruhig. Close-up of their hands. Final state: both seated, hands touching; props unchanged."},
+             {"video_prompt": "[Shot 1] Inside the Kapelle. Raven and Viktor walk in. Final state: both stand."}]
+        for x in p:
+            x["video_prompt"] = sb.alles_einfuegen(x["video_prompt"], self.PROJ)
+        self.assertEqual(sb.uebergaben_alle(p, self.PROJ), 1)
+        self.assertIn("Opening state (continues from the previous clip): Raven and Viktor seated at the table.", p[1]["video_prompt"])
+        self.assertNotIn("Opening state", p[2]["video_prompt"])      # Ortswechsel = Schnitt
+        vorher = [x["video_prompt"] for x in p]
+        sb.uebergaben_alle(p, self.PROJ)
+        self.assertEqual(vorher, [x["video_prompt"] for x in p])     # idempotent
+
+    def test_haltung_sprung(self):
+        import pruefung as pr
+        t = "[Shot 1] Opening state (continues from the previous clip): both seated at the table. Raven walks to the mirror. Final state: x."
+        self.assertEqual(pr.haltung_sprung(t), "walks")
+        self.assertEqual(pr.haltung_sprung(t.replace("Raven walks", "Raven rises and walks")), "")
+
+
 class PlanAbgelaufenTest(unittest.TestCase):
     def test_erkennung(self):
         import render

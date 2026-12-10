@@ -305,7 +305,9 @@ def einfuegen(prompt: str, briefe: dict[str, str]) -> str:
     if not prompt or not briefe:
         return prompt
     ohne = _alten_satz_weg(prompt)
-    figuren = [(n, t) for n, t in briefe.items() if _kommt_vor(n, ohne)]
+    i = prompt.find("Opening state (continues from the previous clip):")   # v1.23.0: Figuren aus der Uebergabe zaehlen mit
+    start_text = prompt[i:prompt.find(". ", i) + 1] if i >= 0 else ""
+    figuren = [(n, t) for n, t in briefe.items() if _kommt_vor(n, ohne + " " + start_text)]
     if not figuren:
         return ohne
     # Punkte im Steckbrief zu Semikolons, damit der Satz eindeutig am ersten ". " endet (wichtig fuers Ersetzen)
@@ -318,7 +320,7 @@ def einfuegen(prompt: str, briefe: dict[str, str]) -> str:
 
 def _alten_satz_weg(prompt: str) -> str:
     """Entfernt die eingefuegten Saetze 'Fixed look …', 'Scene …' und 'Other people …' (enden jeweils am ersten '. ')."""
-    for marke in (MARKE, MARKE_ORT, MARKE_NEBEN):
+    for marke in (MARKE, MARKE_ORT, MARKE_NEBEN, "Opening state (continues from the previous clip):"):
         i = prompt.find(marke)
         if i < 0:
             continue
@@ -536,3 +538,87 @@ def ort_uebersetzen(ollama, name: str, text: str) -> str:
         {"type": "object", "properties": {"ort": {"type": "string"}}, "required": ["ort"]},
         temperatur=0.1, max_ausgabe=250)
     return planer.eine_zeile(d.get("ort"))
+
+
+# --- Haltungs-Uebergabe (seit v1.23.0) -----------------------------------------------------------------------
+# Problem (My Wife, My Life, My Destiny, 10.12.2026): Clip endet im Sitzen, der naechste beginnt stehend. H3 sieht nur
+# den eigenen Prompt – der "Final state" des vorigen Clips muss deshalb am Anfang des naechsten stehen. Nur am selben
+# Ort; ein Ortswechsel ist ein gewollter Schnitt.
+MARKE_START = "Opening state (continues from the previous clip):"
+LEER_ENDE = re.compile(r"[;,]?\s*(?:all )?(?:props|everything) (?:unchanged|as before)\b|[;,]?\s*same positions\b", re.I)
+
+
+def letzter_endzustand(prompt: str) -> str:
+    """Der letzte 'Final state: …' eines Prompts (ohne 'props unchanged')."""
+    treffer = re.findall(r"Final state:\s*([^.]*)\.", prompt or "")
+    if not treffer:
+        return ""
+    t = LEER_ENDE.sub("", treffer[-1]).strip(" ;,")
+    return t
+
+
+def orte_im_clip(prompt: str, ortsliste) -> set[str]:
+    """Welche Orte der Clip nutzt ('Inside the X', sonst Ortsname im Text)."""
+    rest = _alten_satz_weg(_start_weg(prompt or ""))
+    m = re.search(r"\bInside (?:the )?(\S+?)[.,\s]", rest)
+    namen = [n for n in (ortsliste or {})]
+    if m:
+        gefunden = {n for n in namen if n.lower() == m.group(1).lower()}
+        if gefunden:
+            return gefunden
+    return {n for n in namen if _kommt_vor(n, rest)}
+
+
+def _start_weg(prompt: str) -> str:
+    i = prompt.find(MARKE_START)
+    if i < 0:
+        return prompt
+    e = prompt.find(". ", i)
+    return prompt[:i] + (prompt[e + 2:] if e >= 0 else "")
+
+
+def uebergabe_satz(vorher: str, jetzt: str, projekt: dict) -> str:
+    """'Opening state (…): <letzter Endzustand des vorigen Clips>. ' – oder '' (anderer Ort, keine Figur, schon da)."""
+    ende = letzter_endzustand(vorher)
+    figuren_namen = list(steckbriefe(projekt)) or [b.get("label") for b in figuren(projekt) if b.get("label")]
+    if not ende or not any(_kommt_vor(n, ende) for n in figuren_namen if n) and not re.search(r"\b(both|they|he|she)\b", ende, re.I):
+        return ""
+    ol = orte(projekt)
+    if ol and orte_im_clip(vorher, ol) != orte_im_clip(jetzt, ol):
+        return ""
+    if not any(_kommt_vor(n, ende) for n in figuren_namen if n):   # "both seated …" -> Namen davor (H3 braucht Namen)
+        im_clip = [n for n in figuren_namen if n and _kommt_vor(n, _alten_satz_weg(vorher))]
+        if 1 <= len(im_clip) <= 3:
+            ende = " and ".join([", ".join(im_clip[:-1]), im_clip[-1]] if len(im_clip) > 1 else im_clip) + ": " + ende
+    return f"{MARKE_START} {ende}. "
+
+
+def uebergabe_einfuegen(jetzt: str, vorher: str, projekt: dict) -> str:
+    """Endzustand des vorigen Clips hinter 'Inside the …' (sonst hinter die festen Saetze) in Shot 1 setzen (idempotent)."""
+    ohne = _start_weg(jetzt or "")
+    satz = uebergabe_satz(vorher, ohne, projekt)
+    if not satz:
+        return ohne
+    m = re.match(r"\s*\[Shot 1\]\s*", ohne)
+    start = m.end() if m else 0
+    for marke in (MARKE, MARKE_ORT, MARKE_NEBEN):   # hinter die festen Saetze
+        i = ohne.find(marke, start)
+        if i >= 0:
+            e = ohne.find(". ", i)
+            start = max(start, e + 2 if e >= 0 else start)
+    drinnen = re.match(r"Inside (?:the )?[^.]*\.\s*", ohne[start:])
+    if drinnen:
+        start += drinnen.end()
+    return ohne[:start] + satz + ohne[start:]
+
+
+def uebergaben_alle(prompts: list[dict], projekt: dict) -> int:
+    """Fuer alle Clips ab 2 die Haltungs-Uebergabe setzen. Rueckgabe: Anzahl Clips mit Uebergabe."""
+    n = 0
+    for i in range(1, len(prompts)):
+        neu = uebergabe_einfuegen(prompts[i].get("video_prompt", ""), prompts[i - 1].get("video_prompt", ""), projekt)
+        prompts[i]["video_prompt"] = neu
+        n += MARKE_START in neu
+    if prompts:
+        prompts[0]["video_prompt"] = _start_weg(prompts[0].get("video_prompt", ""))
+    return n
