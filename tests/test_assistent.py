@@ -735,6 +735,24 @@ class TestlaufNebenfigurenTest(Basis):
             pl.hochladen, pl.plan_bauen = alt, alt_plan
 
 
+class HardwareEmpfehlungTest(unittest.TestCase):
+    def test_stufen(self):
+        import hardware as hwm
+        self.assertEqual(hwm.empfehlung({"gpu": "RTX 4060", "vram_gb": 8, "ram_gb": 32})["stufe"], "Einstieg")
+        self.assertEqual(hwm.empfehlung({"gpu": "RTX 4060", "vram_gb": 8, "ram_gb": 32})["werte"]["ollama_modell"], "qwen3:8b")
+        self.assertEqual(hwm.empfehlung({"gpu": "RTX 4070", "vram_gb": 12, "ram_gb": 32})["werte"]["ollama_modell"], "qwen3:14b")
+        self.assertTrue(hwm.empfehlung({"gpu": "RTX 4080", "vram_gb": 16, "ram_gb": 64})["werte"]["self_refiner_standard"])
+        self.assertEqual(hwm.empfehlung({"gpu": "RTX 4090", "vram_gb": 24, "ram_gb": 64})["werte"]["ollama_modell"], "qwen3:30b")
+        self.assertEqual(hwm.empfehlung({"gpu": "unbekannt", "vram_gb": 0, "ram_gb": 16})["stufe"], "Nicht geeignet")
+        v = hwm.vergleich({"ollama_modell": "qwen3:8b", "whisper_modell": "medium", "vram_gb": 8, "ram_gb": 32,
+                           "self_refiner_standard": False}, hwm.empfehlung({"gpu": "RTX 4060", "vram_gb": 8, "ram_gb": 32}))
+        self.assertFalse(any(z["anders"] for z in v))
+        self.assertTrue(hwm.ist_installiert("qwen3:8b", ["qwen3:8b"]))
+        v = hwm.vergleich({"ollama_modell": "qwen3:8b", "whisper_modell": "large-v3-turbo", "vram_gb": 8, "ram_gb": 32,
+                           "self_refiner_standard": False}, hwm.empfehlung({"gpu": "RTX 4060", "vram_gb": 8, "ram_gb": 32}))
+        self.assertFalse(any(z["anders"] for z in v))   # staerkeres Whisper wird nicht zurueckgestuft
+
+
 class FehlervorbeugungTest(unittest.TestCase):
     def test_anfang_schnitt_und_ruhe(self):
         import anfang

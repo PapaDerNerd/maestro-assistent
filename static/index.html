@@ -288,6 +288,7 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
   </div>
   <p class="hinweis" id="easyText"></p>
   <div class="easy-hinweis" id="easyLeer" style="display:none"></div>
+  <p class="hinweis" id="easyHw" style="display:none"></p>
   <div id="easyInhalt"></div>
   <div class="easy-nav">
     <button class="knopf zweit" style="margin:0" id="easyZurueck">← Zurück</button>
@@ -799,6 +800,18 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
 </section>
 
 <section class="seite" id="einstellungen">
+  <div class="karte" id="hwKarte">
+    <h2>🖥 Hardware &amp; Empfehlung</h2>
+    <p class="hinweis" id="hwInfo">Erkenne Hardware …</p>
+    <div id="hwTabelle"></div>
+    <p class="hinweis" id="hwHinweis"></p>
+    <div class="zeile" style="gap:8px;flex-wrap:wrap">
+      <button class="knopf" id="hwUebernehmen" disabled>Empfehlung übernehmen</button>
+      <button class="knopf zweit" id="hwLaden" style="display:none">⬇ Ollama-Modell herunterladen</button>
+      <button class="knopf zweit" id="hwNeu">Neu erkennen</button>
+    </div>
+    <p class="hinweis" id="hwStatus"></p>
+  </div>
   <div class="karte">
     <h2>Verbindung &amp; Programme</h2>
     <div class="chips" id="statusChips"></div>
@@ -1075,6 +1088,7 @@ async function configLaden(){
   if ($('c_sprache')) $('c_sprache').options[0].textContent = 'automatisch (Windows-Sprache: ' + (c.sprache_system === 'en' ? 'English' : 'Deutsch') + ')';
   CFG_FELDER.forEach(k => $('c_'+k).value = c[k] ?? '');
   CFG_HAKEN.forEach(k => $('c_'+k).checked = c[k] !== false);
+  window.SR_STANDARD = !!c.self_refiner_standard;   // v1.25: Vorgabe fuer neue Projekte
   if (!CFG_GEAENDERT) farbschemaSetzen(c.farbschema || 'standard');
   $('ffmpegStatus').textContent = c.ffmpeg ? '✅ ffmpeg gefunden: ' + c.ffmpeg : '⚠️ ffmpeg nicht gefunden – Texteinblendungen gehen erst, wenn hier der Pfad eingetragen ist.';
   $('whisperStatus').innerHTML = (c.whisper_installiert
@@ -1541,7 +1555,7 @@ $('oeffnenKnopf').onclick = async () => {
 $('neuKnopf').onclick = async () => {
   if (!confirm('Formular leeren und ein neues Projekt beginnen? (Gespeicherte Projekte bleiben erhalten.)')) return;
   await formularSetzen({art: projektArt(), song:'', dauer:30, name:'', briefing:'', liedtext:'', style:'', gesang:'', szenen:'', erfinden:false,
-    tk_vorspann:'', tk_vorspann_unter:'', tk_abspann:'', tk_abspann_unter:'', tk_stil:'classic', tk_hintergrund:'#000000', tk_textfarbe:'#ffffff', tk_dauer:3, besetzung:{}});
+    tk_vorspann:'', tk_vorspann_unter:'', tk_abspann:'', tk_abspann_unter:'', tk_stil:'classic', tk_hintergrund:'#000000', tk_textfarbe:'#ffffff', tk_dauer:3, besetzung:{}, selfRefiner: !!window.SR_STANDARD});
   $('eingabenListe').value = ''; $('speicherInfo').textContent = 'Neues Projekt.';
 };
 
@@ -2580,6 +2594,57 @@ function nebenZeigen(liste){
     } catch(e) { b.disabled = false; $('nebenFehler').textContent = e.message; }
   });
 }
+// --- Hardware-Empfehlung (v1.25.0)
+const HW_NAMEN = {ollama_modell:'Planungsmodell (Ollama)', whisper_modell:'Whisper-Modell', vram_gb:'Grafikspeicher (GB)', ram_gb:'Arbeitsspeicher (GB)', self_refiner_standard:'Self Refiner für neue Projekte'};
+let HW = null;
+function hwWert(v){ return v === true ? t('an') : v === false ? t('aus') : esc(String(v ?? '–')); }
+async function hwLaden(){
+  try {
+    HW = await api('/api/hardware_empfehlung');
+    const h = HW.hardware, e = HW.empfehlung;
+    $('hwInfo').innerHTML = `<b>${esc(h.gpu)}</b> · ${h.vram_gb} GB VRAM · ${h.ram_gb} GB RAM · ${esc(h.cpu)}<br>` +
+      `${t('Stufe')}: <b>${esc(t(e.stufe))}</b> ${e.getestet ? '✅ <span>' + t('getestet') + '</span>' : '🟡 <span>' + t('Startwert, ungetestet') + '</span>'}`;
+    const zeilen = HW.vergleich.map(z => `<tr><td>${t(HW_NAMEN[z.feld] || z.feld)}</td><td>${hwWert(z.aktuell)}</td><td>${z.anders ? '<b>' + hwWert(z.empfohlen) + '</b>' : hwWert(z.empfohlen)}</td><td>${z.anders ? '✏️' : '✓'}</td></tr>`).join('');
+    $('hwTabelle').innerHTML = `<table class="tabelle"><tr><th>${t('Einstellung')}</th><th>${t('jetzt')}</th><th>${t('empfohlen')}</th><th></th></tr>${zeilen}` +
+      `<tr><td>${t('Auflösung für neue Projekte')}</td><td colspan="3">${esc(e.anzeige.aufloesung)} · ${t('Clips bis')} ${esc(e.anzeige.clip)}</td></tr>` +
+      `<tr><td>${t('Videomodell (Maestro)')}</td><td colspan="3">H3 Fused 4-Step References</td></tr></table>`;
+    const modell = e.werte.ollama_modell;
+    $('hwHinweis').innerHTML = (e.hinweis ? esc(e.hinweis) + '<br>' : '') +
+      (HW.ollama_erreichbar ? (HW.ollama_installiert ? '✅ <span>' + esc(modell) + ' ' + t('ist in Ollama installiert.') + '</span>'
+        : '⬇ <span>' + esc(modell) + ' (' + esc(e.anzeige.groesse) + ') ' + t('ist noch nicht in Ollama installiert.') + '</span>')
+        : '⚠️ <span>' + t('Ollama ist nicht erreichbar – Modelle können erst nach dem Start von Ollama geladen werden.') + '</span>');
+    $('hwLaden').style.display = HW.ollama_erreichbar && !HW.ollama_installiert ? '' : 'none';
+    $('hwLaden').textContent = '⬇ ' + modell + ' ' + t('herunterladen');
+    $('hwUebernehmen').disabled = !HW.vergleich.some(z => z.anders);
+    const offen = HW.vergleich.some(z => z.anders) || (HW.ollama_erreichbar && !HW.ollama_installiert);
+    $('easyHw').style.display = offen && e.nvidia ? '' : 'none';   // Easy-Modus: Hinweis auf die Empfehlung
+    $('easyHw').innerHTML = '🖥 <span>' + t('Für deinen PC gibt es eine passende Einstellung') + ' (' + esc(t(e.stufe)) + ').</span> <a href="#" id="easyHwLink">' + t('Ansehen') + '</a>';
+    const l = document.getElementById('easyHwLink'); if (l) l.onclick = ev => { ev.preventDefault(); zuSeite('einstellungen'); };
+  } catch(err) { $('hwInfo').textContent = err.message; }
+}
+$('hwNeu').onclick = hwLaden;
+$('hwUebernehmen').onclick = async () => {
+  const aend = HW.vergleich.filter(z => z.anders);
+  if (!confirm(t('Diese Einstellungen ändern?') + '\n\n' + aend.map(z => `${t(HW_NAMEN[z.feld] || z.feld)}: ${z.aktuell} → ${z.empfohlen}`).join('\n'))) return;
+  const daten = {}; aend.forEach(z => daten[z.feld] = z.empfohlen);
+  try { await api('/api/config', daten); await configLaden(); $('hwStatus').textContent = '✅ ' + t('Übernommen.'); hwLaden(); if ($('aufloesung')) aufloesungenLaden().catch(() => {}); }
+  catch(err) { $('hwStatus').textContent = err.message; }
+};
+$('hwLaden').onclick = async () => {
+  const modell = HW.empfehlung.werte.ollama_modell;
+  if (!confirm(t('Modell herunterladen?') + '\n\n' + modell + ' (' + HW.empfehlung.anzeige.groesse + ')')) return;
+  try {
+    await api('/api/ollama_laden', {modell});
+    $('hwLaden').disabled = true;
+    const iv = setInterval(async () => {
+      const a = await api('/api/aufgabe').catch(() => null); if (!a) return;
+      $('hwStatus').innerHTML = esc((a.log || []).slice(-1)[0] || '').replace(/^\d\d:\d\d:\d\d /, '');
+      if (!a.laeuft) { clearInterval(iv); $('hwLaden').disabled = false; if (a.fehler) $('hwStatus').textContent = '❌ ' + a.fehler; hwLaden(); }
+    }, 2000);
+  } catch(err) { $('hwStatus').textContent = err.message; }
+};
+hwLaden();
+
 // --- Clip-Anfaenge (v1.24.0)
 async function anfangLaden(reparieren){
   const liste = $('anfangListe');

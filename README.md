@@ -53,6 +53,22 @@ Beispielprojekt: „Christmas Time Again“, gerendert mit H3 Fused 4-Step auf e
 | [Ollama](https://ollama.com) (empfohlen) | Textmodell z. B. `qwen3:8b`, Bildmodell `qwen3-vl:8b-instruct` |
 | ffmpeg | wird bei Pinokio automatisch gefunden |
 
+### Welche Modelle für welchen PC? (seit 1.25.0)
+
+Der Assistent erkennt die Hardware selbst (Einstellungen → „🖥 Hardware & Empfehlung“) und kann das Ollama-Modell
+auf Knopfdruck laden. Ollama und Maestro laufen nie gleichzeitig, das Planungsmodell darf den Grafikspeicher allein nutzen.
+
+| Stufe | Grafikkarte / RAM | Planung (Ollama) | Whisper | Auflösung, Clip-Länge | Self Refiner |
+|---|---|---|---|---|---|
+| Einstieg ✅ getestet | 6–8 GB / 16–32 GB | `qwen3:8b` (5,2 GB) | medium | 540p (960×544), 10,1 s · mit 16 GB RAM 480p, 5,2 s | aus |
+| Mittel | 10–12 GB / 32 GB | `qwen3:14b` (9,3 GB) | large-v3 | 720p (1280×704), 10,1–14,4 s | wählbar |
+| Stark | 16 GB / 32–64 GB | `qwen3:14b` | large-v3 | 720p, 14,4 s | an |
+| Sehr stark | 24 GB+ / 64 GB+ | `qwen3:30b` (19 GB) | large-v3 | 720p, 14,4 s · 1080p bis 10,1 s | an |
+
+Videomodell in Maestro immer **H3 Fused 4-Step References**. Nur „Einstieg“ ist getestet (RTX 4060); die übrigen Werte
+folgen Maestros eigener Empfehlungstabelle (dort meist „Estimated“) und sind Startwerte. Der Benchmark misst danach die
+echten Zeiten.
+
 ## Installation
 
 1. Repository als ZIP herunterladen (grüner Knopf „Code“ → „Download ZIP“) und an einen beliebigen Ort entpacken,
@@ -111,6 +127,11 @@ Screenshots: see the [German section above](#screenshots).
 Access → approve on this PC → enable Local MCP → create a local client with the scopes observe, generate, manage
 (no admin) and copy the value after `--client` → start Maestro Assistent (`http://127.0.0.1:8765`) → Settings →
 paste the client ID → save → test connection.
+
+**Which models for which PC (since 1.25.0):** Settings → “🖥 Hardware & recommendation” detects the GPU and suggests a
+tier – Entry 6–8 GB: `qwen3:8b`, Whisper medium, 540p · Medium 10–12 GB: `qwen3:14b`, large-v3, 720p · Strong 16 GB:
+`qwen3:14b`, large-v3, 720p, Self Refiner on · Very strong 24 GB+: `qwen3:30b`, large-v3, 720p (1080p possible).
+Only Entry is tested; the rest are starting values from Maestro's own table. The Ollama model can be downloaded with one click.
 
 **Language:** German or English interface (Settings → Assistant language; “automatic” follows the Windows language).
 In English mode the AI also writes concept, ideas and titles in English. Try it without switching: `http://127.0.0.1:8765/?lang=en`.

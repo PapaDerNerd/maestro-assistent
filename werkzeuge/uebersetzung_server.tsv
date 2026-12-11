@@ -481,3 +481,14 @@ Weg zu oder an einem Möbelstück ohne „around“ – H3 lässt Figuren dann g
 Gegenstand wird abgelegt – ohne „until it touches …“ schwebt er bei H3 gern kurz in der Luft. Besser: „her hand holds it until it touches the floor, then she lets go“.	A prop is put down – without “until it touches …” H3 tends to let it float in the air. Better: “her hand holds it until it touches the floor, then she lets go”.
 {} ist laut vorigem Clip noch da, kommt in Shot 1 aber nicht vor – H3 lässt die Figur dann weg. In Shot 1 sagen, wo sie ist (auch im Hintergrund).	{} is still there according to the previous clip but does not appear in shot 1 – H3 then drops the character. Say in shot 1 where they are (also in the background).
 Umarmung, während eine Figur etwas hält – H3 lässt den Gegenstand dabei gern die Hand wechseln. Ergänzen: „… stays in Raven's right hand the whole time; Tom's hands are empty.“	Embrace while a character holds a prop – H3 tends to let the prop change hands. Add: “… stays in Raven's right hand the whole time; Tom's hands are empty.”
+Lade {} über Ollama herunter …	Downloading {} via Ollama …
+{}: {} % ({} von {} GB)	{}: {} % ({} of {} GB)
+{} ist installiert.	{} is installed.
+{}: Download beendet.	{}: download finished.
+Ollama: {}	Ollama: {}
+Ollama nicht erreichbar oder Download abgebrochen: {}	Ollama not reachable or download aborted: {}
+Gerade läuft eine andere Aufgabe.	Another task is running right now.
+Maestros H3-Videomodelle brauchen eine NVIDIA-Grafikkarte mit mindestens 6 GB. Planen (Ollama, Claude, Gemini) geht trotzdem; gerendert werden kann auf diesem PC nicht.	Maestro's H3 video models need an NVIDIA graphics card with at least 6 GB. Planning (Ollama, Claude, Gemini) still works; this PC cannot render.
+Mit weniger als 32 GB Arbeitsspeicher empfiehlt Maestro 480p und kurze Clips.	With less than 32 GB of system memory Maestro recommends 480p and short clips.
+Unter 8 GB: Whisper small und 480p als sichere Wahl.	Below 8 GB: Whisper small and 480p as the safe choice.
+14,4 s (1080p bis 10,1 s bei 64 GB RAM)	14.4 s (1080p up to 10.1 s with 64 GB RAM)

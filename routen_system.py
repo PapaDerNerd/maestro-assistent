@@ -27,6 +27,14 @@ STATUS_DE = {"neu": "Plan wird erstellt", "claude_wartet": "wartet auf KI-Antwor
              "fertig": "fertig gerendert", "fehler": "Fehler beim Rendern"}
 
 
+def _ollama_da() -> bool:
+    from zustand import ollama
+    try:
+        return ollama().erreichbar()
+    except Exception:
+        return False
+
+
 def projekt_stand() -> dict:
     """Kurzer Stand fuer Kopfzeile und Schrittanzeige (fragt Maestro nicht)."""
     p = AKTUELL
@@ -65,6 +73,15 @@ def get(h, url):
     if url.path == "/api/benchmark":
         import benchmark
         return h._json(benchmark.stand())
+    if url.path == "/api/hardware_empfehlung":   # v1.25.0
+        import benchmark
+        import hardware
+        hw = benchmark.hardware()
+        emp = hardware.empfehlung(hw)
+        namen = hardware.installierte_modelle(CONFIG["ollama_url"])
+        return h._json({"hardware": hw, "empfehlung": emp, "vergleich": hardware.vergleich(CONFIG, emp),
+                        "ollama_installiert": hardware.ist_installiert(emp["werte"]["ollama_modell"], namen),
+                        "ollama_erreichbar": bool(namen) or _ollama_da()})
     if url.path == "/api/aufloesungen":
         q = parse_qs(url.query)
         return h._json(aufloesung.liste(q.get("format", [""])[0], q.get("modell", [""])[0],
@@ -122,12 +139,21 @@ def post(h, url, body):
         return True
     if url.path == "/api/selbsttest":
         return h._json(aktualisieren.selbsttest())
+    if url.path == "/api/ollama_laden":   # v1.25.0: Modell ueber Ollama herunterladen
+        import hardware
+        modell = str(body.get("modell") or "").strip()
+        if not modell or any(z in modell for z in " /\\\"'"):
+            return h._json({"fehler": "Ungültiger Modellname."}, 400)
+        import zustand as _z   # Modul-Zugriff: in dieser Funktion werden Namen teils lokal importiert
+        if not _z.im_hintergrund("ollama_laden", hardware.modell_laden, CONFIG["ollama_url"], modell, _z.melden):
+            return h._json({"fehler": "Gerade läuft eine andere Aufgabe."}, 409)
+        return h._json({"ok": True})
     if url.path == "/api/config":
         for k in STANDARD_CONFIG:
             if k in body:
                 if k in ("port", "vram_gb", "ram_gb"):
                     CONFIG[k] = int(float(body[k]))
-                elif k in ("whisper_aktiv", "konzept_pruefen"):
+                elif k in ("whisper_aktiv", "konzept_pruefen", "self_refiner_standard"):
                     CONFIG[k] = bool(body[k])
                 elif k == "sprache":
                     CONFIG[k] = body[k] if body[k] in ("auto", "de", "en") else "auto"

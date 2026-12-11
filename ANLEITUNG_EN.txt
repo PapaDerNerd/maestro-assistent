@@ -46,3 +46,9 @@ More help: the "Help" tab inside the assistant.
 
 The folder and file names (Stimmen, Charaktere, projekte, sicherungen ...) stay German.
 All rights reserved - see README.md.
+
+MODELS FOR STRONGER PCs (since version 1.25.0)
+----------------------------------------------
+Settings -> "Hardware & recommendation": detects graphics card and memory, suggests the matching
+tier (qwen3:8b / qwen3:14b / qwen3:30b, Whisper medium / large-v3, resolution, Self Refiner)
+and downloads the Ollama model with one click. Nothing changes until you confirm.

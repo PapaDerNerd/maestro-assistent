@@ -2,6 +2,14 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.25.0 (11.12.2026)
+
+- Hardware-Empfehlung: Einstellungen → „🖥 Hardware & Empfehlung“ erkennt Grafikkarte, VRAM und RAM und schlägt die passende Stufe vor (Einstieg, Mittel, Stark, Sehr stark): Planungsmodell (qwen3:8b / 14b / 30b), Whisper-Modell, Self Refiner für neue Projekte und die Auflösung (über VRAM/RAM)
+- Tabelle „jetzt ↔ empfohlen“; „Empfehlung übernehmen“ zeigt alle Änderungen und ändert erst nach Bestätigung
+- Knopf „⬇ Modell herunterladen“: lädt das empfohlene Ollama-Modell über Ollama selbst, mit Fortschritt in Prozent
+- Easy-Modus: Hinweis mit Link, wenn es für den PC eine passendere Einstellung gibt
+- Nur die Stufe „Einstieg“ ist getestet (RTX 4060, 8 GB, 32 GB RAM); die anderen Werte stammen aus Maestros Empfehlungstabelle und sind als „Startwert, ungetestet“ markiert
+
 ## 1.24.1 (11.12.2026)
 
 - Galerie: Nachgedrehte Clips sind jetzt deutlich zu erkennen – grünes Clip-Schild mit ✦, grüner Rahmen und „(nachgedreht)“ im Titel. Ältere Fassungen haben ein graues Schild und sind leicht abgeblendet (in allen Farbschemata; vorher überdeckte das Farbschema die Unterscheidung)

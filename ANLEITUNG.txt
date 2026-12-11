@@ -155,3 +155,9 @@ SPRACHE (ab 1.20.0)
   Rendern & Export; 1.21.1: Galerie, Werkstatt, Einstellungen, Benchmark, Hilfe; 1.21.2: Meldungen vom Server).
 - Auftraege an Claude/Gemini behalten ihre deutschen Anweisungen, oben steht ein englischer Hinweis.
 - Englische Kurzanleitung: ANLEITUNG_EN.txt Ausprobieren ohne Umstellen: http://127.0.0.1:8765/?lang=en
+
+MODELLE FUER STAERKERE PCs (ab Version 1.25.0)
+----------------------------------------------
+Einstellungen -> "Hardware & Empfehlung": erkennt Grafikkarte und Speicher, schlaegt die passende
+Stufe vor (qwen3:8b / qwen3:14b / qwen3:30b, Whisper medium / large-v3, Aufloesung, Self Refiner)
+und laedt das Ollama-Modell auf Knopfdruck. Geaendert wird erst nach deiner Bestaetigung.

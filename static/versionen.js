@@ -1,4 +1,17 @@
 window.VERSIONEN = [
+  { version: "1.25.0", datum: "11.12.2026", punkte: [
+    "Hardware-Empfehlung: Einstellungen → „🖥 Hardware & Empfehlung“ erkennt Grafikkarte, VRAM und RAM und schlägt die passende Stufe vor (Einstieg, Mittel, Stark, Sehr stark): Planungsmodell (qwen3:8b / 14b / 30b), Whisper-Modell, Self Refiner für neue Projekte und die Auflösung (über VRAM/RAM)",
+    "Tabelle „jetzt ↔ empfohlen“; „Empfehlung übernehmen“ zeigt alle Änderungen und ändert erst nach Bestätigung",
+    "Knopf „⬇ Modell herunterladen“: lädt das empfohlene Ollama-Modell über Ollama selbst, mit Fortschritt in Prozent",
+    "Easy-Modus: Hinweis mit Link, wenn es für den PC eine passendere Einstellung gibt",
+    "Nur die Stufe „Einstieg“ ist getestet (RTX 4060, 8 GB, 32 GB RAM); die anderen Werte stammen aus Maestros Empfehlungstabelle und sind als „Startwert, ungetestet“ markiert"
+  ], punkte_en: [
+    "Hardware recommendation: Settings → “🖥 Hardware & recommendation” detects graphics card, VRAM and RAM and suggests the matching tier (Entry, Medium, Strong, Very strong): planning model (qwen3:8b / 14b / 30b), Whisper model, Self Refiner for new projects and the resolution (via VRAM/RAM)",
+    "Table “now ↔ recommended”; “Apply recommendation” lists all changes and only changes them after confirmation",
+    "Button “⬇ Download model”: downloads the recommended Ollama model through Ollama itself, with progress in percent",
+    "Easy mode: a hint with a link when there is a better setup for this PC",
+    "Only the “Entry” tier is tested (RTX 4060, 8 GB, 32 GB RAM); the other values come from Maestro’s recommendation table and are marked “starting value, untested”"
+  ]},
   { version: "1.24.1", datum: "11.12.2026", punkte: [
     "Galerie: Nachgedrehte Clips sind jetzt deutlich zu erkennen – grünes Clip-Schild mit ✦, grüner Rahmen und „(nachgedreht)“ im Titel. Ältere Fassungen haben ein graues Schild und sind leicht abgeblendet (in allen Farbschemata; vorher überdeckte das Farbschema die Unterscheidung)"
   ], punkte_en: [

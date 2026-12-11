@@ -280,7 +280,12 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "Mehrere Figuren sitzen, aber wo genau? H3 setzt sie dann mal gegenüber, mal nebeneinander. Genauer: „next to each other on the same bench, same side of the table, Raven on the left“ oder „across the table from each other“.": "Several characters sit, but where exactly? H3 then seats them opposite one moment and side by side the next. More precise: “next to each other on the same bench, same side of the table, Raven on the left” or “across the table from each other”.",
 "Weg zu oder an einem Möbelstück ohne „around“ – H3 lässt Figuren dann gern durch Tisch oder Bett laufen. Besser: „walk around the table end, never through it“.": "Path to or past furniture without “around” – H3 tends to let characters walk through the table or bed. Better: “walk around the table end, never through it”.",
 "Gegenstand wird abgelegt – ohne „until it touches …“ schwebt er bei H3 gern kurz in der Luft. Besser: „her hand holds it until it touches the floor, then she lets go“.": "A prop is put down – without “until it touches …” H3 tends to let it float in the air. Better: “her hand holds it until it touches the floor, then she lets go”.",
-"Umarmung, während eine Figur etwas hält – H3 lässt den Gegenstand dabei gern die Hand wechseln. Ergänzen: „… stays in Raven's right hand the whole time; Tom's hands are empty.“": "Embrace while a character holds a prop – H3 tends to let the prop change hands. Add: “… stays in Raven's right hand the whole time; Tom's hands are empty.”"
+"Umarmung, während eine Figur etwas hält – H3 lässt den Gegenstand dabei gern die Hand wechseln. Ergänzen: „… stays in Raven's right hand the whole time; Tom's hands are empty.“": "Embrace while a character holds a prop – H3 tends to let the prop change hands. Add: “… stays in Raven's right hand the whole time; Tom's hands are empty.”",
+"Gerade läuft eine andere Aufgabe.": "Another task is running right now.",
+"Maestros H3-Videomodelle brauchen eine NVIDIA-Grafikkarte mit mindestens 6 GB. Planen (Ollama, Claude, Gemini) geht trotzdem; gerendert werden kann auf diesem PC nicht.": "Maestro's H3 video models need an NVIDIA graphics card with at least 6 GB. Planning (Ollama, Claude, Gemini) still works; this PC cannot render.",
+"Mit weniger als 32 GB Arbeitsspeicher empfiehlt Maestro 480p und kurze Clips.": "With less than 32 GB of system memory Maestro recommends 480p and short clips.",
+"Unter 8 GB: Whisper small und 480p als sichere Wahl.": "Below 8 GB: Whisper small and 480p as the safe choice.",
+"14,4 s (1080p bis 10,1 s bei 64 GB RAM)": "14.4 s (1080p up to 10.1 s with 64 GB RAM)"
 });
 window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
@@ -538,6 +543,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Ollama läuft auf der Grafikkarte \\((.+?) % im VRAM\\)\\. 👍",
 "Ollama is running on the graphics card ($1 % in VRAM). 👍"
+],
+[
+"Ollama nicht erreichbar oder Download abgebrochen: (.*)",
+"Ollama not reachable or download aborted: $1"
 ],
 [
 "Clip (.+?) s, H3 Fused 4\\-Step, (.+?), ohne Self Refiner – (.*)",
@@ -816,6 +825,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Timeout at '$1'."
 ],
 [
+"Lade (.+?) über Ollama herunter …",
+"Downloading $1 via Ollama …"
+],
+[
 "Stimmprobe nicht gefunden: (.*)",
 "Voice sample not found: $1"
 ],
@@ -952,6 +965,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "$1 – inserted fresh"
 ],
 [
+"(.+?): Download beendet\\.",
+"$1: download finished."
+],
+[
 "Kein Standbild aus (.*)",
 "No still from $1"
 ],
@@ -974,6 +991,14 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "(.*?) – schon im Prompt",
 "$1 – already in the prompt"
+],
+[
+"(.+?) ist installiert\\.",
+"$1 is installed."
+],
+[
+"(.+?): (.+?) % \\((.+?) von (.+?) GB\\)",
+"$1: $2 % ($3 of $4 GB)"
 ],
 [
 "Steckbriefe, Ort(.*)",
@@ -1014,6 +1039,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Fehler: (.*)",
 "Error: $1"
+],
+[
+"Ollama: (.*)",
+"Ollama: $1"
 ],
 [
 "(.+?) Min (.+?) s",
