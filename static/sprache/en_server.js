@@ -285,7 +285,12 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "Maestros H3-Videomodelle brauchen eine NVIDIA-Grafikkarte mit mindestens 6 GB. Planen (Ollama, Claude, Gemini) geht trotzdem; gerendert werden kann auf diesem PC nicht.": "Maestro's H3 video models need an NVIDIA graphics card with at least 6 GB. Planning (Ollama, Claude, Gemini) still works; this PC cannot render.",
 "Mit weniger als 32 GB Arbeitsspeicher empfiehlt Maestro 480p und kurze Clips.": "With less than 32 GB of system memory Maestro recommends 480p and short clips.",
 "Unter 8 GB: Whisper small und 480p als sichere Wahl.": "Below 8 GB: Whisper small and 480p as the safe choice.",
-"14,4 s (1080p bis 10,1 s bei 64 GB RAM)": "14.4 s (1080p up to 10.1 s with 64 GB RAM)"
+"14,4 s (1080p bis 10,1 s bei 64 GB RAM)": "14.4 s (1080p up to 10.1 s with 64 GB RAM)",
+"Mehrere Figuren und Bewegung, aber nirgends steht, wer links und wer rechts im Bild ist – H3 vertauscht dann gern die Seiten zwischen Clips. Z. B. „Viktor on the left side of the frame, Raven on the right“, auch im „Final state“.": "Several characters and movement, but nowhere does it say who is on the left and who on the right of the frame – H3 then likes to swap sides between clips. E.g. “Viktor on the left side of the frame, Raven on the right”, also in the “Final state”.",
+"Figuren sitzen am Tisch ohne Angabe, wo ihr Körper endet – H3 lässt Beine oder Oberkörper dann gern durch die Tischplatte gehen. 🔧 ergänzt „knees under the tabletop, bodies fully behind the table edge, never passing through the table“.": "Characters sit at a table without saying where their bodies end – H3 then likes to push legs or torso through the tabletop. 🔧 adds “knees under the tabletop, bodies fully behind the table edge, never passing through the table”.",
+"Clip, Zeitpunkt (ab) und Quell-Clip angeben.": "Specify the clip, the time (from) and the source clip.",
+"die erste gute Einstellung läuft bis zum nächsten Schnitt in Zeitlupe": "the first good shot runs in slow motion up to the next cut",
+"das erste gute Bild wird so lange gehalten": "the first good frame is held that long"
 });
 window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
@@ -311,6 +316,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "⚠️ Ollama läuft nur zu (.+?) % auf der Grafikkarte, der Rest auf dem Prozessor – das Planen wird deutlich langsamer\\. Grafikspeicher freimachen \\(z\\. B\\. Maestro\\-Modell entladen\\) hilft\\.",
 "⚠️ Ollama is running only $1 % on the graphics card, the rest on the processor – planning gets much slower. Freeing video memory (e.g. unloading the Maestro model) helps."
+],
+[
+"(.+?) steht laut vorigem Clip auf der anderen Bildseite – H3 springt dann\\. Gleiche Seite behalten oder das Hinübergehen zeigen \\(„walks across to the left side of the frame“\\)\\.",
+"According to the previous clip, $1 is on the other side of the frame – H3 then jumps. Keep the same side or show the crossing (“walks across to the left side of the frame”)."
 ],
 [
 "Die Antwort ist kein gültiges JSON \\(Zeile (.+?), Spalte (.+?)\\)\\. Bitte die Antwort vollständig kopieren – notfalls die KI bitten: „Bitte nur den JSON\\-Block erneut senden\\.“",
@@ -421,6 +430,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Lyrics matched: $1 of $2 lines detected reliably, $3 estimated from the tempo (≈)"
 ],
 [
+"Clip (.+?): Einschub übersprungen – er gehört zu einer anderen Fassung dieses Clips\\.",
+"Clip $1: insert skipped – it belongs to a different version of this clip."
+],
+[
 "Hinweis: Maestro teilt den Test in (.+?) Clips – alle bekommen denselben Prompt\\.",
 "Note: Maestro splits the test into $1 clips – all get the same prompt."
 ],
@@ -475,6 +488,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Whisper fehlgeschlagen \\((.+?)\\)\\. Textstellen werden nur geschaetzt\\.",
 "Whisper failed ($1). Lyric positions are only estimated."
+],
+[
+"beginnt mit weißem Studio\\-Hintergrund \\(Referenzbild\\) bis (.+?) s",
+"starts with a white studio background (reference image) until $1 s"
 ],
 [
 "Maestro hat keinen Auftrag für das Hochskalieren angelegt:\\s*(.*)",
@@ -611,6 +628,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Testlauf fertig nach (.+?) Min (.+?) s: (.+?), Self Refiner (.*)",
 "Test run done after $1 min $2 s: $3, Self Refiner $4"
+],
+[
+"Clip (.+?): ab (.+?) s Ausschnitt aus Clip (.+?) \\(ab (.+?) s\\)\\.",
+"Clip $1: from $2 s on, excerpt from clip $3 (from $4 s)."
 ],
 [
 "Maestro hat den Nachdreh nicht gestartet:\\s*(.*)",
@@ -1023,6 +1044,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "ca\\. (.+?) – (.+?) \\((.+?)\\)",
 "approx. $1 – $2 ($3)"
+],
+[
+"Clip (.+?): (.+?) – (.+?)\\.",
+"Clip $1: $2 – $3."
 ],
 [
 "„(.+?)“ statt „(.+?)“",

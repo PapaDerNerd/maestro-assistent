@@ -1,4 +1,35 @@
 window.VERSIONEN = [
+  { version: "1.26.1", datum: "11.12.2026", punkte: [
+    "Anfangsprüfung: erkennt jetzt auch Clips, die mit dem weißen Studio-Hintergrund des Figuren-Referenzbildes beginnen (Figur doppelt, wie ein Charakterblatt) und erst nach Sekunden in den Ort schneiden oder blenden. Geprüft werden die ersten 5 s statt 3,5 s",
+    "Reparatur beim Schnitt: Ist der kaputte Anfang länger als 1 s, läuft die erste gute Einstellung bis zum nächsten Bildschnitt in Zeitlupe (höchstens halbe Geschwindigkeit) statt als Standbild. Ab dem Schnitt läuft alles in Originalzeit, der Lippensync der Nahaufnahmen bleibt. Sonst wie bisher Standbild, jetzt bis 4,5 s statt 3 s"
+  ], punkte_en: [
+    "Start check: now also detects clips that begin with the white studio background of the character reference image (character doubled, like a character sheet) and only cut or fade into the location after seconds. The first 5 s are checked instead of 3.5 s",
+    "Repair when cutting: if the broken start is longer than 1 s, the first good shot runs in slow motion (at most half speed) up to the next cut instead of as a still. From that cut on everything runs in original time, lip sync of close-ups stays. Otherwise a still as before, now up to 4.5 s instead of 3 s"
+  ]},
+  { version: "1.26.0", datum: "11.12.2026", punkte: [
+    "Prompt-Prüfung „Bildseite“: Steht eine Figur laut vorigem Clip links, in Shot 1 aber rechts (ohne sichtbares Hinübergehen), gibt es eine gelbe Warnung. Ebenso, wenn sich mehrere Figuren bewegen, aber nirgends steht, wer links und wer rechts im Bild ist",
+    "Prompt-Prüfung „Sitzen am Tisch“: Fehlt die Angabe, wo der Körper endet, ergänzt 🔧 „knees under the tabletop, bodies fully behind the table edge, never passing through the table“ (gegen Figuren, die im Tisch sitzen)",
+    "Planung (Ollama und Claude): Jeder „Final state“ nennt jetzt, wer links und wer rechts im Bild steht; der nächste Clip behält die Seiten. Sitzen am Tisch bekommt den Satz „hinter der Tischkante“",
+    "Zeitleiste: Strophe, Pre-Chorus, Refrain, Bridge usw. kommen jetzt aus den Abschnitten im Liedtext und den von Whisper erkannten Zeilenzeiten – mit eigenen Start- und Endzeiten statt Maestros grober Einteilung. Intro, Instrumental-Teile und Outro werden ergänzt, Refrains sind farbig hervorgehoben",
+    "Zeitleiste: Bei einer Nachdreh-Reihe sind alle Clips der Reihe lila (wird neu gedreht) bzw. gelb (fertig zum Vergleichen), nicht nur der gerade laufende",
+    "Schnitt: Einschub – ab einem Zeitpunkt läuft in einem Clip ein Ausschnitt aus einem anderen Clip (z. B. statt einer Wiederholung). Gilt nur für die Fassung, an der die Zeit gemessen wurde"
+  ], punkte_en: [
+    "Prompt check “screen side”: if a character is on the left according to the previous clip but on the right in shot 1 (without visibly crossing), there is a yellow warning. Likewise when several characters move but nowhere does it say who is on the left and who on the right",
+    "Prompt check “sitting at a table”: if it does not say where the bodies end, 🔧 adds “knees under the tabletop, bodies fully behind the table edge, never passing through the table” (against characters sitting inside the table)",
+    "Planning (Ollama and Claude): every “Final state” now names who is on the left and who on the right of the frame; the next clip keeps the sides. Sitting at a table gets the “behind the table edge” sentence",
+    "Timeline: verse, pre-chorus, chorus, bridge etc. now come from the sections in the lyrics and the line times found by Whisper – with their own start and end times instead of Maestro's rough split. Intro, instrumental parts and outro are added, choruses are highlighted in colour",
+    "Timeline: during a reshoot series all clips of the series are purple (being reshot) or yellow (ready to compare), not just the one currently running",
+    "Cut: insert – from a given time on, a clip shows an excerpt from another clip (e.g. instead of a repetition). Applies only to the version the time was measured on"
+  ]},
+  { version: "1.25.1", datum: "11.12.2026", punkte: [
+    "Nachdreh-Vergleich: Das „Vorher“-Video blieb bei der Nachdreh-Reihe leer – jetzt wird immer die vorherige Fassung des Clips gezeigt",
+    "Nachdreh: Nach dem Fertigwerden stand weiter „läuft seit …“ mit wachsender Zeit; jetzt steht dort die tatsächliche Renderzeit",
+    "Großer grüner Knopf (z. B. „Übernehmen & Video neu schneiden“, „Rendern starten“): Schrift ist jetzt dunkel auf Grün bzw. weiß im hellen Schema – vorher orange auf Grün und kaum lesbar"
+  ], punkte_en: [
+    "Reshoot comparison: the “before” video stayed empty in the reshoot series – the previous version of the clip is now always shown",
+    "Reshoot: after finishing it still said “running for …” with a growing time; it now shows the actual render time",
+    "Large green button (e.g. “Apply & re-cut video”, “Start rendering”): text is now dark on green (white in the light scheme) – previously orange on green and hard to read"
+  ]},
   { version: "1.25.0", datum: "11.12.2026", punkte: [
     "Hardware-Empfehlung: Einstellungen → „🖥 Hardware & Empfehlung“ erkennt Grafikkarte, VRAM und RAM und schlägt die passende Stufe vor (Einstieg, Mittel, Stark, Sehr stark): Planungsmodell (qwen3:8b / 14b / 30b), Whisper-Modell, Self Refiner für neue Projekte und die Auflösung (über VRAM/RAM)",
     "Tabelle „jetzt ↔ empfohlen“; „Empfehlung übernehmen“ zeigt alle Änderungen und ändert erst nach Bestätigung",

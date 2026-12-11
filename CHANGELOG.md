@@ -2,6 +2,26 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.26.1 (11.12.2026)
+
+- Anfangsprüfung: erkennt jetzt auch Clips, die mit dem weißen Studio-Hintergrund des Figuren-Referenzbildes beginnen (Figur doppelt, wie ein Charakterblatt) und erst nach Sekunden in den Ort schneiden oder blenden. Geprüft werden die ersten 5 s statt 3,5 s
+- Reparatur beim Schnitt: Ist der kaputte Anfang länger als 1 s, läuft die erste gute Einstellung bis zum nächsten Bildschnitt in Zeitlupe (höchstens halbe Geschwindigkeit) statt als Standbild. Ab dem Schnitt läuft alles in Originalzeit, der Lippensync der Nahaufnahmen bleibt. Sonst wie bisher Standbild, jetzt bis 4,5 s statt 3 s
+
+## 1.26.0 (11.12.2026)
+
+- Prompt-Prüfung „Bildseite“: Steht eine Figur laut vorigem Clip links, in Shot 1 aber rechts (ohne sichtbares Hinübergehen), gibt es eine gelbe Warnung. Ebenso, wenn sich mehrere Figuren bewegen, aber nirgends steht, wer links und wer rechts im Bild ist
+- Prompt-Prüfung „Sitzen am Tisch“: Fehlt die Angabe, wo der Körper endet, ergänzt 🔧 „knees under the tabletop, bodies fully behind the table edge, never passing through the table“ (gegen Figuren, die im Tisch sitzen)
+- Planung (Ollama und Claude): Jeder „Final state“ nennt jetzt, wer links und wer rechts im Bild steht; der nächste Clip behält die Seiten. Sitzen am Tisch bekommt den Satz „hinter der Tischkante“
+- Zeitleiste: Strophe, Pre-Chorus, Refrain, Bridge usw. kommen jetzt aus den Abschnitten im Liedtext und den von Whisper erkannten Zeilenzeiten – mit eigenen Start- und Endzeiten statt Maestros grober Einteilung. Intro, Instrumental-Teile und Outro werden ergänzt, Refrains sind farbig hervorgehoben
+- Zeitleiste: Bei einer Nachdreh-Reihe sind alle Clips der Reihe lila (wird neu gedreht) bzw. gelb (fertig zum Vergleichen), nicht nur der gerade laufende
+- Schnitt: Einschub – ab einem Zeitpunkt läuft in einem Clip ein Ausschnitt aus einem anderen Clip (z. B. statt einer Wiederholung). Gilt nur für die Fassung, an der die Zeit gemessen wurde
+
+## 1.25.1 (11.12.2026)
+
+- Nachdreh-Vergleich: Das „Vorher“-Video blieb bei der Nachdreh-Reihe leer – jetzt wird immer die vorherige Fassung des Clips gezeigt
+- Nachdreh: Nach dem Fertigwerden stand weiter „läuft seit …“ mit wachsender Zeit; jetzt steht dort die tatsächliche Renderzeit
+- Großer grüner Knopf (z. B. „Übernehmen & Video neu schneiden“, „Rendern starten“): Schrift ist jetzt dunkel auf Grün bzw. weiß im hellen Schema – vorher orange auf Grün und kaum lesbar
+
 ## 1.25.0 (11.12.2026)
 
 - Hardware-Empfehlung: Einstellungen → „🖥 Hardware & Empfehlung“ erkennt Grafikkarte, VRAM und RAM und schlägt die passende Stufe vor (Einstieg, Mittel, Stark, Sehr stark): Planungsmodell (qwen3:8b / 14b / 30b), Whisper-Modell, Self Refiner für neue Projekte und die Auflösung (über VRAM/RAM)

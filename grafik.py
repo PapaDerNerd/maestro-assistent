@@ -107,6 +107,48 @@ def _clip_dateien(cfg: dict, projekt: dict) -> dict[int, str]:
     return aus
 
 
+def song_abschnitte(projekt: dict, dauer: float) -> list[dict]:
+    """v1.26.0: Abschnitte mit eigenen Zeiten aus Liedtext-Tags + Whisper-Zeilen (statt Maestros grober Beat-Analyse).
+    Intro, laengere Instrumental-Luecken und Outro werden ergaenzt. [] wenn zu wenig sicher erkannt."""
+    if projekt.get("ausschnitt"):   # Zeiten gelten fuer den ganzen Song, nicht fuer den Zusammenschnitt
+        return []
+    zeilen = [z for z in (projekt.get("ausrichtung") or {}).get("zeilen") or [] if z.get("start") is not None]
+    if not zeilen or sum(1 for z in zeilen if z.get("sicher")) < max(2, len(zeilen) // 2):
+        return []
+    tags = {s.get("name"): s for s in ((projekt.get("suno") or {}).get("abschnitte") or [])}
+    gruppen: list[dict] = []
+    for z in sorted(zeilen, key=lambda z: z["start"]):
+        name = z.get("abschnitt") or ""
+        ende = float(z.get("ende") or z["start"])
+        if gruppen and gruppen[-1]["schluessel"] == name:
+            gruppen[-1]["e"] = max(gruppen[-1]["e"], ende)
+        else:
+            s = tags.get(name) or {}
+            typ = s.get("typ") or z.get("typ") or ""
+            tag = (s.get("tag") or "").strip()
+            anzeige = tag if tag and tag.lower() != typ.lower() and tag.lower() != name.lower() and not tag.lower().startswith(typ.lower() + " ") else name
+            gruppen.append({"schluessel": name, "name": anzeige or typ or "?", "typ": typ, "a": float(z["start"]), "e": ende})
+    dauer = max(dauer, gruppen[-1]["e"])
+    aus: list[dict] = []
+    def dazu(name, typ, a, e):
+        if e - a >= 0.8:
+            aus.append({"name": name, "typ": typ, "start": round(a, 2), "ende": round(e, 2)})
+    if gruppen[0]["a"] > 3.0:
+        dazu("Intro", "Intro", 0.0, gruppen[0]["a"] - 0.3)
+    for i, g in enumerate(gruppen):
+        start = aus[-1]["ende"] if aus else 0.0
+        naechster = gruppen[i + 1]["a"] - 0.3 if i + 1 < len(gruppen) else dauer
+        if i + 1 < len(gruppen) and naechster - g["e"] > 6.0:   # laengere Pause: Instrumental-Teil
+            dazu(g["name"], g["typ"], start, g["e"] + 1.0)
+            dazu("Instrumental", "Instrumental", g["e"] + 1.0, naechster)
+        elif i + 1 == len(gruppen) and dauer - g["e"] > 4.0:
+            dazu(g["name"], g["typ"], start, g["e"] + 1.0)
+            dazu("Outro", "Outro", g["e"] + 1.0, dauer)
+        else:
+            dazu(g["name"], g["typ"], start, naechster)
+    return aus
+
+
 def zeitleiste(cfg: dict, projekt: dict) -> dict:
     """Alles fuer die grafische Zeitleiste: Clip-Zeiten, Abschnitte, Dateien, Wellenform (falls Song da)."""
     anzeige = {int(c["nr"]): c for c in projekt.get("clips_anzeige") or [] if str(c.get("nr", "")).isdigit()}
@@ -116,7 +158,8 @@ def zeitleiste(cfg: dict, projekt: dict) -> dict:
         a = anzeige.get(nr, {})
         clips.append({"nr": nr, "start": float(f.get("start_seconds") or 0), "ende": float(f.get("end_seconds") or 0),
                       "label": a.get("label") or "", "abschnitt": a.get("abschnitt") or ""})
-    erg = {"clips": clips, "dateien": {}, "welle": None, "hinweis": ""}
+    erg = {"clips": clips, "dateien": {}, "welle": None, "hinweis": "",
+           "abschnitte": song_abschnitte(projekt, max((c["ende"] for c in clips), default=0.0))}
     try:
         erg["dateien"] = {str(k): v for k, v in _clip_dateien(cfg, projekt).items()}
     except Exception as e:      # Ausgabeordner fehlt o. Ae. – Zeitleiste geht trotzdem

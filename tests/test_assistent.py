@@ -735,6 +735,75 @@ class TestlaufNebenfigurenTest(Basis):
             pl.hochladen, pl.plan_bauen = alt, alt_plan
 
 
+class SeitenUndTischTest(unittest.TestCase):
+    """v1.26.0: Bildseiten zwischen Clips, Sitzen im Tisch, Einschub beim Schnitt."""
+    N = ["Raven", "Viktor"]
+
+    def test_seiten_erkannt(self):
+        import pruefung
+        s = pruefung.seiten("Viktor stands just inside the arched doorway on the left side of the frame; "
+                            "Raven stands on the right side of the frame. The mirror hangs on the right", self.N)
+        self.assertEqual(s, {"Viktor": "left", "Raven": "right"})
+        self.assertEqual(pruefung.seiten("Raven on the left nearest the candelabra, Viktor on her right", self.N),
+                         {"Raven": "left", "Viktor": "right"})
+
+    def test_seiten_sprung(self):
+        import pruefung
+        p = ("Inside the hall. Opening state (continues from the previous clip): Viktor on the left side of the frame; "
+             "Raven on the right side of the frame. Raven stands at the fireplace on the left side of the frame. [Shot 2] x.")
+        self.assertEqual(pruefung.seiten_sprung(p, self.N), "Raven")
+        self.assertEqual(pruefung.seiten_sprung(p.replace("stands at", "walks across to the other side to"), self.N), "")
+        self.assertIn("seite", [w["regel"] for w in pruefung.vorbeugung(p, self.N)])
+
+    def test_seiten_fehlen(self):
+        import pruefung
+        p = ("Inside. Opening state (continues from the previous clip): Raven at the table looking at Viktor; Viktor in the "
+             "doorway. Viktor walks toward Raven at the table. [Shot 2] x.")
+        self.assertTrue(pruefung.seiten_fehlen(p, self.N))
+        self.assertFalse(pruefung.seiten_fehlen(p.replace("walks toward Raven", "walks on the left toward Raven"), self.N))
+
+    def test_tisch_warnung_und_korrektur(self):
+        import pruefung
+        p = "Inside. Raven and Viktor sit side by side on the same bench at the table. [Shot 2] x."
+        self.assertIn("tisch", [w["regel"] for w in pruefung.vorbeugung(p, self.N)])
+        neu = pruefung.korrigieren(p, ["tisch"])["prompt"]
+        self.assertIn("never passing through the table", neu)
+        self.assertNotIn("tisch", [w["regel"] for w in pruefung.vorbeugung(neu, self.N)])
+
+    def test_studio_anfang_und_zeitlupe(self):
+        import anfang
+        weiss, ort = bytes([235]) * (48 * 27), bytes([60, 70, 80]) * (48 * 9)
+        bilder = [weiss] * 25 + [ort] * 26
+        b = anfang.bewerten(bilder)
+        self.assertEqual((b["art"], b["bis"]), ("studio", 2.5))
+        self.assertIsNone(anfang.bewerten([ort] * 51))
+        self.assertIn("if(lt(T", anfang.filter_text({**b, "schnitt_danach": 8.0}))
+        self.assertIn("tpad", anfang.filter_text({**b, "schnitt_danach": 3.5}))   # zu langsam -> Standbild
+        self.assertIn("tpad", anfang.filter_text(b))
+
+    def test_song_abschnitte_aus_liedtext(self):
+        import grafik
+        z = [("Verse 1", 36, 60), ("Chorus 1", 61, 90), ("Verse 2", 105, 130), ("Chorus 3", 131, 160)]
+        p = {"ausrichtung": {"zeilen": [{"abschnitt": a, "typ": a.split()[0], "start": s, "ende": e, "sicher": True} for a, s, e in z]},
+             "suno": {"abschnitte": [{"name": "Chorus 3", "tag": "Final Chorus", "typ": "Chorus"}]}}
+        ab = grafik.song_abschnitte(p, 170)
+        self.assertEqual([a["name"] for a in ab], ["Intro", "Verse 1", "Chorus 1", "Instrumental", "Verse 2", "Final Chorus", "Outro"])
+        self.assertEqual(ab[0]["start"], 0.0)
+        self.assertEqual(ab[-1]["ende"], 170)
+        self.assertEqual(grafik.song_abschnitte({**p, "ausschnitt": [[0, 60]]}, 170), [])
+
+    def test_einschub_nur_fuer_gemessene_fassung(self):
+        import nachbearbeitung
+        clips = [{"nr": 22, "datei": Path("a.mp4"), "dauer": 10.0}, {"nr": 23, "datei": Path("b.mp4"), "dauer": 10.0}]
+        pr = {"einschuebe": {"22": {"ab": 7.0, "quelle": 21, "quelle_ab": 3.6, "fuer_datei": "b.mp4"}}}
+        self.assertEqual(nachbearbeitung.einschuebe_setzen(pr, clips, lambda *a: None), 1)
+        self.assertEqual(clips[1]["einschub"]["datei"], Path("a.mp4"))
+        clips[1].pop("einschub")
+        pr["einschuebe"]["22"]["fuer_datei"] = "andere.mp4"
+        self.assertEqual(nachbearbeitung.einschuebe_setzen(pr, clips, lambda *a: None), 0)
+        self.assertNotIn("einschub", clips[1])
+
+
 class HardwareEmpfehlungTest(unittest.TestCase):
     def test_stufen(self):
         import hardware as hwm

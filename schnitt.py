@@ -132,6 +132,13 @@ def zusammenschneiden(cfg: dict, projekt: dict, clips: list[dict], ordner: Path,
     befehl = [ffmpeg, "-hide_banner", "-y"]
     for c in clips:
         befehl += ["-i", str(c["datei"])]
+    # v1.26.0: Einschub – ab Sekunde 'ab' laeuft ein Ausschnitt aus einem anderen Clip (z. B. statt einer Wiederholung)
+    extra = len(clips) + (1 if musikvideo else 0)
+    einschub_eingang = {}
+    for i, c in enumerate(clips):
+        e = c.get("einschub")
+        if e and c.get("dauer") and 0 < e["ab"] < c["dauer"]:
+            einschub_eingang[i] = extra + len(einschub_eingang)
     # Uebergaenge brauchen die Fensterlaengen; ohne sie (oder bei 1 Clip) harter Schnitt
     blende = max(0.1, min(1.0, float(blende or 0.3)))
     xfade = XFADE.get(uebergang) if len(clips) > 1 and all(c["dauer"] and c["dauer"] > blende * 2 for c in clips) else None
@@ -143,9 +150,18 @@ def zusammenschneiden(cfg: dict, projekt: dict, clips: list[dict], ordner: Path,
         laenge = (c["dauer"] + (0 if letzter else blende)) if (xfade and c["dauer"]) else c["dauer"]
         verlaengern = f"tpad=stop_mode=clone:stop_duration={blende:.3f}," if xfade and not letzter else ""
         kuerzen = f"trim=duration={laenge:.3f}," if laenge else ""
-        teile.append(f"[{i}:v]setpts=PTS-STARTPTS,{c.get('anfang') or ''}scale={w}:{h}:force_original_aspect_ratio=decrease,"
-                     f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={FPS},format=yuv420p,{verlaengern}{kuerzen}"
-                     f"setpts=PTS-STARTPTS[v{i}]")
+        norm = (f"scale={w}:{h}:force_original_aspect_ratio=decrease,"
+                f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={FPS},format=yuv420p")
+        if i in einschub_eingang:
+            e = c["einschub"]
+            rest = c["dauer"] - e["ab"]
+            teile.append(f"[{i}:v]setpts=PTS-STARTPTS,{c.get('anfang') or ''}trim=end={e['ab']:.3f},setpts=PTS-STARTPTS,{norm}[ea{i}]")
+            teile.append(f"[{einschub_eingang[i]}:v]trim=start={e['quelle_ab']:.3f}:duration={rest:.3f},setpts=PTS-STARTPTS,"
+                         f"{norm},tpad=stop_mode=clone:stop_duration=1[eb{i}]")
+            teile.append(f"[ea{i}][eb{i}]concat=n=2:v=1:a=0,{verlaengern}{kuerzen}setpts=PTS-STARTPTS[v{i}]")
+        else:
+            teile.append(f"[{i}:v]setpts=PTS-STARTPTS,{c.get('anfang') or ''}{norm},{verlaengern}{kuerzen}"
+                         f"setpts=PTS-STARTPTS[v{i}]")
         eingaenge += f"[v{i}]"
         if mit_clipton:
             akuerzen = f"atrim=duration={c['dauer']:.3f}," if c["dauer"] else ""
@@ -165,6 +181,8 @@ def zusammenschneiden(cfg: dict, projekt: dict, clips: list[dict], ordner: Path,
     else:
         teile.append(f"{eingaenge}concat=n={len(clips)}:v=1:a=0[v]")
     befehl += (["-i", str(song)] if musikvideo else [])
+    for i in sorted(einschub_eingang, key=einschub_eingang.get):
+        befehl += ["-i", str(clips[i]["einschub"]["datei"])]
     befehl += ["-filter_complex", ";".join(teile), "-map", "[v]"]
     if musikvideo:
         befehl += ["-map", f"{len(clips)}:a", "-shortest"]

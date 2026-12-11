@@ -106,6 +106,20 @@ def post(h, url, body):
         AKTUELL["nachdreh_vorlagen"] = alle
         planer.projekt_speichern(AKTUELL)
         return h._json({"ok": True, "clips": sorted(int(k) + 1 for k in alle)})
+    if url.path == "/api/einschub":   # v1.26.0: Teil eines Clips durch Ausschnitt aus einem anderen ersetzen
+        alle = dict(AKTUELL.get("einschuebe") or {})
+        try:
+            k = str(int(body["clip"]) - 1)
+            if body.get("loeschen"):
+                alle.pop(k, None)
+            else:
+                alle[k] = {"ab": float(body["ab"]), "quelle": int(body["quelle_clip"]) - 1,
+                           "quelle_ab": float(body.get("quelle_ab") or 0), "fuer_datei": str(body.get("fuer_datei") or "")}
+        except (KeyError, TypeError, ValueError):
+            return h._json({"fehler": "Clip, Zeitpunkt (ab) und Quell-Clip angeben."}, 400)
+        AKTUELL["einschuebe"] = alle
+        planer.projekt_speichern(AKTUELL)
+        return h._json({"ok": True, "einschuebe": alle})
     if url.path == "/api/nachdreh/reihe_pruefen":
         try:
             return h._json(nachbearbeitung.reihe_pruefen(body.get("clips") or []))

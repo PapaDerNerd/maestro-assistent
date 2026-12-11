@@ -13,7 +13,7 @@
   --verlauf:#10202e;--feld:var(--feld);--tief:var(--tief);--zweit:var(--zweit);--rand2:var(--rand2);--grau:var(--grau);--auf-akzent:#001018;
   --ok-bg:var(--ok-bg);--warn-bg:var(--warn-bg);--rot-bg:var(--rot-bg);--jetzt-bg:var(--jetzt-bg);--w-gelb:#ffc94a;--w-rot:#ff6b6b;--lila:#a78bfa;
   --leiste:var(--leiste);--besucht:#8fd8ff;--zl-text:#b9cbdb;--mbalken:#1a2836;
-  --knopf-bg:var(--akzent);--knopf-text:var(--auf-akzent);--knopf-rand:transparent;--knopf-hover-bg:var(--akzent);--knopf-hover-text:var(--auf-akzent)}
+  --auf-ok:#04140a;--knopf-bg:var(--akzent);--knopf-text:var(--auf-akzent);--knopf-rand:transparent;--knopf-hover-bg:var(--akzent);--knopf-hover-text:var(--auf-akzent)}
 /* v1.22: Farbschema „Schwarz & Orange“ */
 html[data-thema="schwarz"]{--bg:#000;--panel:#0e0e0e;--rand:#2b2b2b;--text:#e8e8e8;--leise:#9a9a9a;--akzent:#ff8a1f;--ok:#3ddc84;--warn:#ffc04d;--rot:#ff5c5c;
   --verlauf:#141414;--feld:#070707;--tief:#050505;--zweit:#161616;--rand2:#333;--grau:#2a2a2a;--auf-akzent:#000;
@@ -25,7 +25,7 @@ html[data-thema="hell"]{--bg:#f3f4f6;--panel:#fff;--rand:#d3d7dd;--text:#15181c;
   --verlauf:#fafafa;--feld:#fff;--tief:#f6f7f9;--zweit:#eceef1;--rand2:#c9ced6;--grau:#dfe3e8;--auf-akzent:#fff;
   --ok-bg:#dcf3e5;--warn-bg:#fbefd2;--rot-bg:#fbdede;--jetzt-bg:#e6e6e6;--w-gelb:#9a6200;--w-rot:#c62828;--lila:#6d4fd6;
   --leiste:rgba(255,255,255,.96);--besucht:#444;--zl-text:#333;--mbalken:#e3e6ea;
-  --knopf-bg:#111;--knopf-text:#fff;--knopf-rand:#111;--knopf-hover-bg:#333;--knopf-hover-text:#fff}
+  --auf-ok:#fff;--knopf-bg:#111;--knopf-text:#fff;--knopf-rand:#111;--knopf-hover-bg:#333;--knopf-hover-text:#fff}
 html[data-thema="hell"] .knopf.zweit{background:#fff;color:#111;border-color:#111}
 html[data-thema="hell"] .stufe.gewaehlt{outline-color:#111}
 html[data-thema="hell"] .s-blau,html[data-thema="hell"] .clipnr{background:#111;color:#fff}
@@ -60,7 +60,8 @@ button.knopf,a.knopf{background:var(--knopf-bg);color:var(--knopf-text);border:1
 .knopf.zweit{background:var(--zweit);color:var(--text);border:1px solid var(--rand)}
 .knopf.zweit:hover:not(:disabled){background:var(--zweit);color:var(--akzent);border-color:var(--akzent)}
 a.knopf{text-decoration:none;display:inline-block}
-button.knopf.gross{font-size:16px;padding:12px 26px;background:var(--ok)}
+button.knopf.gross{font-size:16px;padding:12px 26px;background:var(--ok);color:var(--auf-ok);border-color:var(--ok)}
+button.knopf.gross:hover:not(:disabled){background:color-mix(in srgb,var(--ok) 85%,#fff);color:var(--auf-ok)}
 button:disabled{opacity:.45;cursor:not-allowed}
 .bilder{--kachel:170px;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--kachel),1fr));gap:10px;height:420px;min-height:160px;max-height:85vh;overflow-y:auto;overflow-x:hidden;padding:4px;resize:vertical}
 .bild{position:relative;border:1px solid var(--rand);border-radius:8px;padding:6px;font-size:12px;background:var(--feld);min-width:0}
@@ -209,6 +210,7 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
 .zl-abschnitte{position:relative;height:22px;border-bottom:1px solid var(--rand)}
 .zl-ab{position:absolute;top:0;bottom:0;font-size:11px;color:var(--zl-text);padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:1px solid var(--rand2)}
 .zl-ab.b{background:color-mix(in srgb,var(--text) 4%,transparent)}
+.zl-ab.refrain{background:color-mix(in srgb,var(--akzent) 22%,transparent);font-weight:700}
 .zl-clips{position:relative;height:68px}
 .zl-clip{position:absolute;top:0;bottom:0;border-right:2px solid var(--tief);overflow:hidden;background:var(--feld)}
 .zl-clip img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -664,7 +666,7 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
       <button class="knopf gross" id="ndStart" disabled>Clip neu rendern</button>
     </div>
     <div id="ndLaeuft" style="display:none">
-      <p>Status: <b id="ndStatus">–</b> · läuft seit <span id="ndZeit">–</span></p>
+      <p>Status: <b id="ndStatus">–</b> · <span id="ndZeitText">läuft seit</span> <span id="ndZeit">–</span></p>
       <div class="zeile" id="ndVergleich" style="display:none">
         <div><label>Vorher</label><video id="ndVorher" controls preload="metadata" style="width:100%;max-height:360px;background:#000;border-radius:6px"></video></div>
         <div><label>Nachher</label><video id="ndNachher" controls preload="metadata" style="width:100%;max-height:360px;background:#000;border-radius:6px"></video></div>
@@ -932,7 +934,7 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
       <li><b>🧪 Testlauf:</b> Auf „Prüfen &amp; Freigeben“ einen Clip wählen (Clips mit Dialog sind mit 💬 markiert und vorausgewählt), „Testlauf prüfen“, dann „OK – Testclip rendern“. Gerendert wird nur dieser Clip in der kleinsten Auflösung, optional auf 5 s gekürzt. So siehst du in wenigen Minuten, ob Gesichter, Stimmen, Hochformat und Dialog stimmen. Der Hauptplan bleibt unverändert; danach wie gewohnt „Rendern starten“.</li>
       <li><b>Darsteller-Bibliothek:</b> In der Besetzung mit ★ eine Figur (Bild, Name, „Wer ist das?“, Stimme) für alle Projekte merken. Später oben in der Besetzung auswählen und „＋ Einsetzen“ (oder „Alle einsetzen“). 🗑 entfernt nur den Eintrag, nicht die Dateien.</li>
       <li><b>Nach einer Maestro-Neuinstallation:</b> Alte Projekte gehören dem alten MCP-Client. Der Assistent zeigt sie als „frühere Maestro-Verbindung“: Ansehen, Fassungen wählen, neu schneiden und exportieren geht weiter, Nachdrehen nicht mehr.</li>
-      <li><b>Zeitleiste:</b> Unter „Clips &amp; Schnitt“ zeigt sie die Song-Wellenform, darüber die Abschnitte (Intro, Strophe, Refrain …) und je Clip ein Standbild aus der Mitte. Der farbige Streifen unten am Clip ist sein Stand (grün fertig, blau läuft, lila Nachdreh, gelb Vergleich). Klick auf ein Standbild spielt den Clip ab. Die Bilder rechnet ffmpeg einmal aus und merkt sie sich.</li>
+      <li><b>Zeitleiste:</b> Unter „Clips &amp; Schnitt“ zeigt sie die Song-Wellenform, darüber die Abschnitte (Intro, Strophe, Refrain … – aus dem Liedtext und den Whisper-Zeiten, Refrains farbig) und je Clip ein Standbild aus der Mitte. Der farbige Streifen unten am Clip ist sein Stand (grün fertig, blau läuft, lila Nachdreh, gelb Vergleich). Klick auf ein Standbild spielt den Clip ab. Die Bilder rechnet ffmpeg einmal aus und merkt sie sich.</li>
       <li><b>Auflösungsleiter:</b> Unter „Auflösung“ stehen alle Stufen des Formats als Felder – grün, gelb oder rot nach Maestros Empfehlung für deine Grafikkarte. Ein Klick wählt die Auflösung. Echte Speicherwerte gibt es erst beim Rendern (Live-Reiter).</li>
       <li><b>Export (YouTube &amp; Shorts):</b> Seite „3 · Rendern“ → Karte „📤 Export“. Erst „✂ Video neu zusammenschneiden“, dann Format (16:9 oder Shorts 9:16), Hochskalieren (FlashVSR 2× → 1080p, läuft in Maestro auf der Grafikkarte), Lautheit −14 LUFS und Vorschaubild wählen und „Exportieren“. Das Ergebnis liegt in der Galerie, das Original bleibt.</li>
       <li><b>🌐 Sprache (seit 1.20):</b> Unter Einstellungen: automatisch (Windows-Sprache), Deutsch oder English. Im Englisch-Modus schreibt die KI Konzept, Ideen, Titel und Kurzfassungen auf Englisch; Prompts für Maestro sind immer englisch, Liedtext und Dialoge behalten ihre Sprache. Seit 1.21 ist im Englisch-Modus die ganze Oberfläche englisch, auch Meldungen und Tabellen vom Server; Aufträge an Claude/Gemini behalten ihre deutschen Anweisungen, oben steht ein englischer Hinweis. Ausprobieren ohne Umstellen mit <code>?lang=en</code> hinter der Adresse. Englische Kurzanleitung: ANLEITUNG_EN.txt.</li>
@@ -1857,7 +1859,14 @@ function ndSchritt(f){
   return '';
 }
 function ndZustand(nr){
-  const n = window.ND_STAND; if (!n || n.clip !== nr) return null;
+  const n = window.ND_STAND; if (!n) return null;
+  const r = n.reihe;   // v1.26.0: ganze Nachdreh-Reihe in der Zeitleiste zeigen
+  if (r && (r.clips || []).includes(nr) && n.clip !== nr) {
+    if ((r.fehler || []).includes(nr)) return 'ndfehler';
+    if ((r.fertig || []).includes(nr)) return 'vergleich';
+    return 'nachdreh';
+  }
+  if (n.clip !== nr) return null;
   return {rendert:'nachdreh', fertig:'vergleich', fehler:'ndfehler'}[n.phase] || null;
 }
 function ndStandText(c){
@@ -1942,14 +1951,15 @@ function zlZeichnen(){
   const proz = t => (100 * t / ende).toFixed(3) + '%';
   const breite = c => (100 * Math.max(0.1, c.ende - c.start) / ende).toFixed(3) + '%';
   // Abschnitte (Strophe, Refrain …) aus aufeinanderfolgenden Clips mit gleichem Abschnitt
-  const ab = [];
-  zeiten.forEach(c => { const n = (c.abschnitt || '').trim(); const l = ab[ab.length - 1];
+  let ab = [];
+  if (ZL.abschnitte && ZL.abschnitte.length) ab = ZL.abschnitte.map(a => ({...a}));   // v1.26.0: aus Liedtext + Whisper
+  else zeiten.forEach(c => { const n = (c.abschnitt || '').trim(); const l = ab[ab.length - 1];
     if (l && l.name === n) l.ende = c.ende; else ab.push({name: n, start: c.start, ende: c.ende}); });
   const mitAbschnitten = ab.some(a => a.name);
   const fertig = j.projekt_status === 'fertig' || j.status === 'completed';
   const dateien = ZL.dateien || {};
   let h = '';
-  if (mitAbschnitten) h += '<div class="zl-abschnitte">' + ab.map((a, i) => `<div class="zl-ab${i % 2 ? ' b' : ''}" style="left:${proz(a.start)};width:${proz(a.ende - a.start)}" title="${esc(a.name)} · ${minSek(a.start)}–${minSek(a.ende)}">${esc(a.name || '–')}</div>`).join('') + '</div>';
+  if (mitAbschnitten) h += '<div class="zl-abschnitte">' + ab.map((a, i) => `<div class="zl-ab${i % 2 ? ' b' : ''}${/chorus|refrain/i.test(a.typ || a.name) && !/pre/i.test(a.typ || a.name) ? ' refrain' : ''}" style="left:${proz(a.start)};width:${proz(a.ende - a.start)}" title="${esc(a.name)} · ${minSek(a.start)}–${minSek(a.ende)}">${esc(a.name || '–')}</div>`).join('') + '</div>';
   h += '<div class="zl-clips">' + zeiten.map((c, i) => {
     const nr = clips[i].nr, z = zustand(nr), datei = dateien[String(nr)];
     const bild = datei && (z === 'fertig' || z === 'vergleich' || fertig) ? `<img loading="lazy" alt="" src="/api/clipbild?name=${encodeURIComponent(datei)}">` : `<div class="leer z-${z}"></div>`;
@@ -2425,10 +2435,12 @@ function nachdrehVerfolgen(){
       $('ndTitel').textContent = `Clip ${r.clip} neu drehen`;
       const de = {rendert:'wird gerendert …', fertig:'fertig – bitte vergleichen', fehler:'fehlgeschlagen', uebernommen:'übernommen, Video neu geschnitten', verworfen:'verworfen – im Video bleibt die bisherige Fassung'};
       $('ndStatus').textContent = (de[r.phase] || r.status) + (r.phase === 'rendert' && ndSchritt(r.fortschritt) ? ' (' + ndSchritt(r.fortschritt) + ')' : ''); $('ndZeit').textContent = r.laufzeit || '–';
+      $('ndZeitText').textContent = r.phase === 'rendert' ? t('läuft seit') : t('Renderzeit');
       $('ndFehler').textContent = r.fehler ? 'Fehler: ' + r.fehler : '';
       if (r.phase === 'fertig' && r.dateien && r.dateien.length) {
         $('ndVergleich').style.display = 'grid'; $('ndEntscheidung').style.display = 'block';
-        if (ND && ND.datei) $('ndVorher').src = medienUrl(ND.datei);
+        const vorher = r.vorher || (ND && ND.datei);   // v1.25.1: auch bei der Nachdreh-Reihe
+        if (vorher && !$('ndVorher').src.endsWith(medienUrl(vorher))) $('ndVorher').src = medienUrl(vorher);
         const neu = medienUrl(r.dateien[r.dateien.length - 1]); if (!$('ndNachher').src.endsWith(neu)) $('ndNachher').src = neu;
       }
       if (['fertig','fehler','uebernommen','verworfen'].includes(r.phase)) clearInterval(ndTimer);

@@ -258,6 +258,14 @@ GEHEN = re.compile(rf"\b(?:walks?|walking|leads?|leading|steps?|stepping|runs?|r
                    rf"[^.;]{{0,70}}?\b(?:past|from|out of|away from|behind|over|across)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+){{0,2}}{MOEBEL}\b", re.I)
 ABLEGEN = re.compile(r"\b(?:lays?|laying|places?|placing|puts?|putting|sets?|setting|drops?|dropping)\s+(?:down\s+)?(?:the|a|an|her|his|their|it)\b"
                      r"(?!\s+(?:own\s+)?(?:hands?|head|forehead|arms?|cheek|fingers?|palm|chin)\b)[^.;]{0,80}?\b(?:on|onto|down)\b", re.I)
+TISCH_SITZ = re.compile(r"\b(?:sit|sits|sitting|seated|sit down|sits down)\b[^.;]{0,90}?\btable\b|\btable\b[^.;]{0,60}?\b(?:sit|sits|sitting|seated)\b", re.I)
+TISCH_OK = re.compile(r"behind the table edge|never (?:passing |pass |going |go )?through the table|knees (?:are )?under the table", re.I)
+TISCH_SATZ = "; knees under the tabletop, bodies fully behind the table edge, never passing through the table."
+SEITE = re.compile(r"\b(?:on|to|at) the (left|right)\b(?: side)?(?: of the (?:frame|shot|image|picture))?"
+                   r"|\b(?:frame|screen) (left|right)\b"
+                   r"|\bon (?:her|his) (left|right)\b(?!\s+(?:hand|arm|shoulder|cheek|leg|foot|ear|wrist|knee|hip|side of the))", re.I)
+SEITENWECHSEL = re.compile(r"\b(?:cross(?:es|ing)? (?:over|to the other side|the frame)|switch(?:es)? sides|swap(?:s|ping)? sides|to the other side)\b", re.I)
+BEWEGUNG = re.compile(r"\b(?:walks?|walking|enters?|entering|crosses|crossing|moves?|moving|runs?|running|strides?|approaches|comes? closer)\b", re.I)
 UMARMUNG = re.compile(r"\b(?:embrace[sd]?|embracing|hugs?|hugging|wraps? (?:his|her|their) arms|hold(?:s|ing)? each other|in each other's arms)\b", re.I)
 
 
@@ -305,6 +313,20 @@ def vorbeugung(prompt: str, figuren: list[str] | None = None) -> list[dict]:
                 w.append({"regel": "umarmung", "stufe": "gelb", "fund": UMARMUNG.search(s).group(0), "korrigierbar": False,
                           "text": "Umarmung, während eine Figur etwas hält – H3 lässt den Gegenstand dabei gern die Hand wechseln. Ergänzen: „… stays in Raven's right hand the whole time; Tom's hands are empty.“"})
                 break
+    if not TISCH_OK.search(prompt or ""):   # v1.26.0: Figur sitzt im Tisch
+        for s in _saetze(text):
+            m = TISCH_SITZ.search(s)
+            if m:
+                w.append({"regel": "tisch", "stufe": "gelb", "fund": m.group(0)[:60], "korrigierbar": True,
+                          "text": "Figuren sitzen am Tisch ohne Angabe, wo ihr Körper endet – H3 lässt Beine oder Oberkörper dann gern durch die Tischplatte gehen. 🔧 ergänzt „knees under the tabletop, bodies fully behind the table edge, never passing through the table“."})
+                break
+    sw = seiten_sprung(prompt, namen)   # v1.26.0: links/rechts zwischen den Clips
+    if sw:
+        w.append({"regel": "seite", "stufe": "gelb", "fund": sw, "korrigierbar": False,
+                  "text": f"{sw} steht laut vorigem Clip auf der anderen Bildseite – H3 springt dann. Gleiche Seite behalten oder das Hinübergehen zeigen („walks across to the left side of the frame“)."})
+    elif seiten_fehlen(prompt, namen):
+        w.append({"regel": "seite", "stufe": "gelb", "fund": "links/rechts", "korrigierbar": False,
+                  "text": "Mehrere Figuren und Bewegung, aber nirgends steht, wer links und wer rechts im Bild ist – H3 vertauscht dann gern die Seiten zwischen Clips. Z. B. „Viktor on the left side of the frame, Raven on the right“, auch im „Final state“."})
     m = re.search(r"Opening state \(continues from the previous clip\):\s*([^.]*)\.", prompt or "")
     if m:
         rest = re.split(r"\[Shot 2\]", (prompt or "")[m.end():])[0]
@@ -313,6 +335,54 @@ def vorbeugung(prompt: str, figuren: list[str] | None = None) -> list[dict]:
             w.append({"regel": "figur_fehlt", "stufe": "gelb", "fund": fehlt[0], "korrigierbar": False,
                       "text": f"{', '.join(fehlt)} ist laut vorigem Clip noch da, kommt in Shot 1 aber nicht vor – H3 lässt die Figur dann weg. In Shot 1 sagen, wo sie ist (auch im Hintergrund)."})
     return w
+
+
+def seiten(text: str, namen: list[str]) -> dict:
+    """{Name: 'left'|'right'} aus Angaben wie 'Viktor on the left side of the frame' (v1.26.0)."""
+    erg = {}
+    for teil in re.split(r"[.;]|,\s+(?=[A-Z])|\s+and\s+(?=[A-Z])", text or ""):
+        stellen = sorted((mm.start(), n) for n in namen if n for mm in re.finditer(rf"\b{re.escape(n)}\b", teil))
+        if not stellen:
+            continue
+        for s in SEITE.finditer(teil):
+            vorher = [(p, n) for p, n in stellen if p < s.start()]
+            zwischen = teil[(vorher[-1][0] if vorher else 0):s.start()]
+            if re.search(r"\b(?:wall|mirror|fireplace|door(?:way)?|window|arch|table|candelabra|bed|sofa)s?\b[^,;]{0,20}?"
+                         r"\b(?:hangs?|is|are|sits?|lies?|burns?|stands?)\s*$", zwischen, re.I):
+                continue   # 'the mirror hangs on the right' gehoert nicht zur Figur
+            vorher = [n for p, n in vorher]
+            name = vorher[-1] if vorher else stellen[0][1]
+            erg[name] = (s.group(1) or s.group(2) or s.group(3)).lower()
+    return erg
+
+
+def _start_und_shot1(prompt: str):
+    m = re.search(r"Opening state \(continues from the previous clip\):\s*([^.]*)\.", prompt or "")
+    if not m:
+        return None, ""
+    rest = (prompt or "")[m.end():]
+    return m.group(1), re.split(r"\[Shot 2\]", rest)[0]
+
+
+def seiten_sprung(prompt: str, namen: list[str]) -> str:
+    """Uebergabe sagt 'X links', Shot 1 stellt X rechts hin (ohne sichtbaren Seitenwechsel). Rueckgabe: Name."""
+    start, shot1 = _start_und_shot1(prompt)
+    if start is None or SEITENWECHSEL.search(shot1):
+        return ""
+    vorher, jetzt = seiten(start, namen), seiten(shot1, namen)
+    for n, s in jetzt.items():
+        if vorher.get(n) and vorher[n] != s:
+            return n
+    return ""
+
+
+def seiten_fehlen(prompt: str, namen: list[str]) -> bool:
+    """Zwei+ Figuren aus der Uebergabe, Shot 1 mit Bewegung, aber nirgends links/rechts."""
+    import steckbrief as sb
+    start, shot1 = _start_und_shot1(prompt)
+    if start is None or sum(1 for n in namen if n and sb._kommt_vor(n, start)) < 2:
+        return False
+    return bool(BEWEGUNG.search(shot1)) and not SEITE.search(start + " " + shot1)
 
 
 UNTEN = re.compile(r"\b(?:seated|sitting|sits|sit|kneel(?:s|ing)?|knelt|lying|lies|lie down|crouch(?:es|ing)?)\b", re.I)
@@ -384,7 +454,7 @@ def paar_namen(text: str, figuren: list[str] | None) -> tuple[str, str] | None:
 
 
 # ------------------------------------------------------------ Automatische Korrektur (seit 1.5.0)
-AUTO = {"spur", "paar", "name", "zeit", "nebeneinander", "stimmen", "lachen", "lippen", "schrift", "kamera", "zitat", "deutsch"}
+AUTO = {"spur", "tisch", "paar", "name", "zeit", "nebeneinander", "stimmen", "lachen", "lippen", "schrift", "kamera", "zitat", "deutsch"}
 ERSETZEN_NEBEN = [
     (r"\bnext to (him|her)\b", r"facing \1 at a slight angle, one step closer to the camera"),
     (r"\b(next to each other|side by side|beside each other|shoulder to shoulder|next to them)\b",
@@ -456,6 +526,16 @@ def korrigieren(prompt: str, regeln: list[str] | None = None, uebersetzer=None, 
                 return re.sub(r"\.\s*$", "", satz.rstrip()) + "; the floor itself stays clean." + (" " if satz.endswith(" ") else "")
             return satz
         text = re.sub(r"[^.!?]*[.!?]\s*", _spur, text, count=0)
+    if "tisch" in regeln and not TISCH_OK.search(text):   # v1.26.0
+        erledigt = []
+        def _tisch(m):
+            satz = m.group(0)
+            if not erledigt and TISCH_SITZ.search(satz):
+                erledigt.append(1)
+                aenderungen.append({"regel": "tisch", "alt": satz.strip()[:60], "neu": "… never passing through the table."})
+                return re.sub(r"[.;]\s*$", "", satz.rstrip()) + TISCH_SATZ + (" " if satz.endswith(" ") else "")
+            return satz
+        text = re.sub(r"[^.!?]*[.!?]\s*", _tisch, text, count=0)
     if "paar" in regeln:
         zwei = paar_namen(_zurueck(text, dialoge), figuren)
         if zwei:

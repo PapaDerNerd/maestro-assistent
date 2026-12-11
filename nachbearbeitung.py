@@ -11,6 +11,7 @@ import planer
 import schnitt
 import re
 import time
+from pathlib import Path
 from mcp_client import MaestroFehler
 from zustand import AKTUELL, CONFIG, mcp, melden, ollama
 
@@ -71,6 +72,7 @@ def nachdreh_stand() -> dict:
     if st["status"] in ("completed", "complete", "done") and nd.get("status") == "rendert":
         nd["status"] = "fertig"
         nd["dateien"] = st["dateien"]
+        nd["ende"] = time.time()
         _verlauf_setzen(nd, "fertig")
         dauer = time.time() - nd.get("start", time.time())
         protokoll.eintragen(AKTUELL, "nachdreh", f"Nachdreh Clip {nr} fertig nach " + deutsch.dauer(dauer),
@@ -80,13 +82,35 @@ def nachdreh_stand() -> dict:
         planer.projekt_speichern(AKTUELL)
     elif st["status"] in ("failed", "error", "cancelled") and nd.get("status") == "rendert":
         nd["status"] = "fehler"
+        nd["ende"] = time.time()
         _verlauf_setzen(nd, "fehler")
         protokoll.eintragen(AKTUELL, "fehler", f"Nachdreh Clip {nr} fehlgeschlagen: "
                             + str(st.get("fehler") or st.get("meldung") or st["status"]))
         planer.projekt_speichern(AKTUELL)
+    ende = nd.get("ende") or (time.time() if nd.get("status") == "rendert" else None)
+    if not ende:   # aeltere Nachdrehs ohne Endzeit: Zeitpunkt der fertigen Datei
+        try:
+            ende = (galerie.ordner(CONFIG) / (nd.get("dateien") or [""])[-1]).stat().st_mtime
+        except OSError:
+            ende = time.time()
     return {**st, "clip": nr, "phase": nd.get("status"), "neu_gedreht": gedreht,
-            "laufzeit": deutsch.dauer(time.time() - nd.get("start", time.time())),
+            "laufzeit": deutsch.dauer(max(0, ende - nd.get("start", ende))),
+            "vorher": nd.get("vorher_datei") or nd.setdefault("vorher_datei", vorher_datei(nr)),
             "reihe": AKTUELL.get("_reihe")}
+
+
+def vorher_datei(nr: int) -> str:
+    """Fassung vor dem laufenden Nachdreh: juengste andere Datei desselben Clips in der Galerie (v1.25.1)."""
+    nd = AKTUELL.get("nachdreh") or {}
+    jetzt = set(nd.get("dateien") or [])
+    try:
+        eintraege = galerie.liste(CONFIG, {AKTUELL.get("job_id", ""): AKTUELL.get("name", "")}).get("dateien") or []
+    except Exception:
+        return ""
+    for d in eintraege:   # neueste zuerst
+        if d.get("pipeline") == AKTUELL.get("job_id") and d.get("clip_nr") == nr and d["name"] not in jetzt:
+            return d["name"]
+    return ""
 
 
 def nachdreh_beginnen(pruefung: dict, kategorie: str, problem: str, prompt: str) -> dict:
@@ -109,7 +133,8 @@ def nachdreh_beginnen(pruefung: dict, kategorie: str, problem: str, prompt: str)
     if 0 < ci < len(alle):
         prompt = steckbrief.uebergabe_einfuegen(prompt, alle[ci - 1].get("video_prompt", ""), AKTUELL)
     erg = nachdreh.starten(mcp(), AKTUELL, pruefung, kategorie, problem, prompt)
-    AKTUELL["nachdreh"] = {**erg, "status": "rendert", "start": time.time(), "problem": problem, "prompt": prompt}
+    AKTUELL["nachdreh"] = {**erg, "status": "rendert", "start": time.time(), "problem": problem, "prompt": prompt,
+                           "vorher_datei": pruefung.get("datei") or ""}   # v1.25.1: fuer den Vorher/Nachher-Vergleich
     (AKTUELL.get("nachdreh_vorlagen") or {}).pop(str(ci), None)   # vorbereiteter Prompt ist jetzt verbraucht
     AKTUELL.setdefault("nachdreh_verlauf", []).append(dict(AKTUELL["nachdreh"]))
     AKTUELL.pop("_nachdreh_pruefung", None)
@@ -261,6 +286,24 @@ def anfaenge_pruefen(projekt: dict, clips: list[dict] | None = None, melden=meld
     return anfang.fuer_clips(ffmpeg, projekt, clips)
 
 
+def einschuebe_setzen(projekt: dict, clips: list[dict], melden=print) -> int:
+    """v1.26.0: projekt['einschuebe'] = {Clip-Index: {ab, quelle (Clip-Index), quelle_ab, fuer_datei}} an die Clips haengen.
+    Gilt nur fuer die Fassung, an der die Zeit gemessen wurde (fuer_datei) – sonst Hinweis und weglassen."""
+    n = 0
+    nach_nr = {c["nr"]: c for c in clips}
+    for k, e in (projekt.get("einschuebe") or {}).items():
+        c, q = nach_nr.get(int(k) + 1), nach_nr.get(int(e.get("quelle", -9)) + 1)
+        if not c or not q:
+            continue
+        if e.get("fuer_datei") and Path(c["datei"]).name != e["fuer_datei"]:
+            melden(f"Clip {c['nr']}: Einschub übersprungen – er gehört zu einer anderen Fassung dieses Clips.")
+            continue
+        c["einschub"] = {"ab": float(e["ab"]), "datei": q["datei"], "quelle_ab": float(e.get("quelle_ab") or 0)}
+        melden(f"Clip {c['nr']}: ab {float(e['ab']):.1f} s Ausschnitt aus Clip {q['nr']} (ab {float(e.get('quelle_ab') or 0):.1f} s).")
+        n += 1
+    return n
+
+
 def video_neu_schneiden(uebergang: str = "", blende: float = 0) -> None:
     """Gesamtvideo selbst mit ffmpeg schneiden (Maestros Rejoin ist fuer Agenten gesperrt, Issue #240)."""
     import anfang
@@ -275,7 +318,8 @@ def video_neu_schneiden(uebergang: str = "", blende: float = 0) -> None:
         for c in clips:
             if c["nr"] in befunde:
                 c["anfang"] = anfang.filter_text(befunde[c["nr"]])
-                melden(f"Clip {c['nr']}: {anfang.text(befunde[c['nr']])} – das erste gute Bild wird so lange gehalten.")
+                melden(f"Clip {c['nr']}: {anfang.text(befunde[c['nr']])} – {anfang.art_text(befunde[c['nr']])}.")
+    einschuebe_setzen(projekt, clips, melden)
     neu = [str(c["nr"]) for c in clips if c["nachdreh"]]
     if neu:
         melden("Neu gedrehte Clips im Video: " + ", ".join(neu))

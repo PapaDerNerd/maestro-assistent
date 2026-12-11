@@ -199,6 +199,11 @@ H3_REGELN = """How MiniMax H3 prompts work (official Maestro guide, condensed):
   * Embraces while holding a prop: say who holds it "the whole time" and that the other's hands are empty.
   * Close-ups of a prop name its surface ("on the floor, no table, no ledge").
   * Unique furniture: "exactly one candelabra in the whole room".
+  * Sitting at a table: "their knees are under the tabletop and their bodies stay fully behind the table edge,
+    never passing through the table".
+  * SCREEN SIDES: every "Final state" names each character's side of the frame ("Viktor on the left side of the
+    frame, Raven on the right") and fixed landmarks keep their side (fireplace and doorway left, windows right).
+    The next clip keeps these sides; a character changes sides only by visibly walking across.
 - Keep one instance of each character (no duplicates in the background).
 - CROWDS AND GROUPS (guests, friends, dancers): faces of small background people render badly. In wide shots keep
   groups in the background, softly out of focus (shallow depth of field). At most two supporting people are sharp,

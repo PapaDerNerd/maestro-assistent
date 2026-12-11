@@ -492,3 +492,13 @@ Maestros H3-Videomodelle brauchen eine NVIDIA-Grafikkarte mit mindestens 6 GB. P
 Mit weniger als 32 GB Arbeitsspeicher empfiehlt Maestro 480p und kurze Clips.	With less than 32 GB of system memory Maestro recommends 480p and short clips.
 Unter 8 GB: Whisper small und 480p als sichere Wahl.	Below 8 GB: Whisper small and 480p as the safe choice.
 14,4 s (1080p bis 10,1 s bei 64 GB RAM)	14.4 s (1080p up to 10.1 s with 64 GB RAM)
+Clip {}: ab {} s Ausschnitt aus Clip {} (ab {} s).	Clip {}: from {} s on, excerpt from clip {} (from {} s).
+Clip {}: Einschub übersprungen – er gehört zu einer anderen Fassung dieses Clips.	Clip {}: insert skipped – it belongs to a different version of this clip.
+{} steht laut vorigem Clip auf der anderen Bildseite – H3 springt dann. Gleiche Seite behalten oder das Hinübergehen zeigen („walks across to the left side of the frame“).	According to the previous clip, {} is on the other side of the frame – H3 then jumps. Keep the same side or show the crossing (“walks across to the left side of the frame”).
+Mehrere Figuren und Bewegung, aber nirgends steht, wer links und wer rechts im Bild ist – H3 vertauscht dann gern die Seiten zwischen Clips. Z. B. „Viktor on the left side of the frame, Raven on the right“, auch im „Final state“.	Several characters and movement, but nowhere does it say who is on the left and who on the right of the frame – H3 then likes to swap sides between clips. E.g. “Viktor on the left side of the frame, Raven on the right”, also in the “Final state”.
+Figuren sitzen am Tisch ohne Angabe, wo ihr Körper endet – H3 lässt Beine oder Oberkörper dann gern durch die Tischplatte gehen. 🔧 ergänzt „knees under the tabletop, bodies fully behind the table edge, never passing through the table“.	Characters sit at a table without saying where their bodies end – H3 then likes to push legs or torso through the tabletop. 🔧 adds “knees under the tabletop, bodies fully behind the table edge, never passing through the table”.
+Clip, Zeitpunkt (ab) und Quell-Clip angeben.	Specify the clip, the time (from) and the source clip.
+beginnt mit weißem Studio-Hintergrund (Referenzbild) bis {} s	starts with a white studio background (reference image) until {} s
+die erste gute Einstellung läuft bis zum nächsten Schnitt in Zeitlupe	the first good shot runs in slow motion up to the next cut
+das erste gute Bild wird so lange gehalten	the first good frame is held that long
+Clip {}: {} – {}.	Clip {}: {} – {}.
