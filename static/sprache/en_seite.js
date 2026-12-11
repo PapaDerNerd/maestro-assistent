@@ -440,5 +440,7 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "Manche Clips beginnen mit dem leeren Ortsfoto oder einem grauen Hintergrund, bevor die Szene einsetzt. Der Assistent prüft die ersten Sekunden jedes Clips. Beim Schneiden kann er den kaputten Anfang mit dem ersten guten Bild überdecken – Länge und Lippensync bleiben gleich. Besser ist ein Nachdreh.": "Some clips start with the empty location photo or a grey background before the scene begins. The assistant checks the first seconds of every clip. When cutting, it can cover the broken start with the first good frame – length and lip sync stay the same. A reshoot is better.",
 "🔍 Clip-Anfänge": "🔍 Clip starts",
 "Prüfe die Clip-Anfänge …": "Checking the clip starts …",
-"Alle Clip-Anfänge sind in Ordnung.": "All clip starts are fine."
+"Alle Clip-Anfänge sind in Ordnung.": "All clip starts are fine.",
+"Nachgedrehte Fassung (neueste)": "Reshot version (newest)",
+"(nachgedreht)": "(reshot)"
 });

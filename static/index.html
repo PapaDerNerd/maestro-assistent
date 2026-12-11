@@ -128,7 +128,12 @@ body.film .nur-film{display:block}body.film td.nur-film,body.film th.nur-film{di
 @media (max-width:900px){.messer{grid-template-columns:repeat(2,1fr)}.infos{grid-template-columns:repeat(2,1fr)}}
 
 .clipnr{position:absolute;top:8px;left:8px;z-index:2;background:#22d3ee;color:#04121a;font-weight:800;font-size:15px;padding:3px 10px;border-radius:8px;box-shadow:0 2px 6px #0008;pointer-events:none}
-.clipnr.alt{background:#64748b;color:#fff}
+.clipnr.alt,html[data-thema] .clipnr.alt{background:#4b5563;color:#e5e7eb;opacity:.85}
+.clipnr.neu,html[data-thema] .clipnr.neu{background:#22c55e;color:#04140a}
+.medium.karte-neu{outline:2px solid #22c55e;outline-offset:-2px}
+.medium.karte-alt{opacity:.6}
+.medium.karte-alt:hover{opacity:1}
+.fassung-neu{color:#22c55e;font-weight:700}
 .medium .bildrahmen{position:relative}
 .medium.leuchten{outline:3px solid var(--akzent);outline-offset:2px;transition:outline .3s}
 .cliptitel{font-weight:700;font-size:14px;margin:6px 0 2px}
@@ -2096,11 +2101,11 @@ function mediumKarte(d){
   const medium = d.typ === 'video'
     ? `<video src="${url}" controls preload="metadata"></video>`
     : `<img src="${url}" loading="lazy">`;
-  const nr = d.clip_nr ? `<div class="clipnr ${d.aeltere_fassung?'alt':''}" title="${d.aeltere_fassung?'Ältere Fassung (vor dem Neudrehen)':'Clip-Nummer wie in der Zeitleiste'}">Clip ${d.clip_nr}</div>` : '';
-  const titel = d.clip_nr ? `<div class="cliptitel">Clip ${d.clip_nr}${d.clip_titel ? ' · ' + esc(d.clip_titel) : ''}${d.aeltere_fassung ? ' <span class="hinweis" style="font-weight:400">(ältere Fassung)</span>' : ''}</div>` : '';
+  const nr = d.clip_nr ? `<div class="clipnr ${d.aeltere_fassung?'alt':(d.nachgedreht?'neu':'')}" title="${d.aeltere_fassung?'Ältere Fassung (vor dem Neudrehen)':(d.nachgedreht?'Nachgedrehte Fassung (neueste)':'Clip-Nummer wie in der Zeitleiste')}">Clip ${d.clip_nr}${d.nachgedreht?' ✦':''}</div>` : '';
+  const titel = d.clip_nr ? `<div class="cliptitel">Clip ${d.clip_nr}${d.clip_titel ? ' · ' + esc(d.clip_titel) : ''}${d.aeltere_fassung ? ' <span class="hinweis" style="font-weight:400">(ältere Fassung)</span>' : ''}${d.nachgedreht ? ' <span class="fassung-neu">(nachgedreht)</span>' : ''}</div>` : '';
   const etiketten = [d.komplett ? '<span class="etikett gruen">Komplettes Video</span>' : (d.art ? `<span class="etikett">${esc(d.art)}</span>` : ''),
     d.projekt ? `<span class="etikett">${esc(d.projekt)}</span>` : ''].join(' ');
-  return `<div class="medium ${d.komplett?'komplett':''}" ${d.clip_nr && !d.aeltere_fassung ? `data-clip="${d.clip_nr}"` : ''}><div class="bildrahmen">${nr}${medium}</div>
+  return `<div class="medium ${d.komplett?'komplett':''} ${d.nachgedreht?'karte-neu':''} ${d.aeltere_fassung?'karte-alt':''}" ${d.clip_nr && !d.aeltere_fassung ? `data-clip="${d.clip_nr}"` : ''}><div class="bildrahmen">${nr}${medium}</div>
     ${titel}<div class="name">${esc(d.name)}</div>
     <div class="zeile2">${etiketten}<span class="hinweis" style="font-size:11px">${esc(d.datum)} · ${d.groesse_mb} MB</span></div>
     <div class="symbolleiste"><a class="sym s-blau" href="${url}&download=1" title="Herunterladen" aria-label="Herunterladen">⬇</a>

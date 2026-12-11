@@ -1,4 +1,9 @@
 window.VERSIONEN = [
+  { version: "1.24.1", datum: "11.12.2026", punkte: [
+    "Galerie: Nachgedrehte Clips sind jetzt deutlich zu erkennen – grünes Clip-Schild mit ✦, grüner Rahmen und „(nachgedreht)“ im Titel. Ältere Fassungen haben ein graues Schild und sind leicht abgeblendet (in allen Farbschemata; vorher überdeckte das Farbschema die Unterscheidung)"
+  ], punkte_en: [
+    "Gallery: reshot clips are now easy to spot – green clip badge with ✦, green frame and “(reshot)” in the title. Older versions have a grey badge and are slightly dimmed (in all colour schemes; previously the colour scheme hid the difference)"
+  ]},
   { version: "1.24.0", datum: "10.12.2026", punkte: [
     "Prüfung „leerer Anfang“: Unter „Clips verbessern & Schnitt“ prüft der Assistent die ersten Sekunden jedes Clips (auch fertige Nachdrehs) und meldet ungeplante Schnitte (leeres Ortsfoto vor der Szene) und graue Überblendungen. Eingestellt an „My Wife, My Life, My Destiny“: erkennt Clip 4 und 9 und den grauen Testclip, sonst keinen",
     "Beim Neu-Schneiden wird ein kaputter Anfang auf Wunsch mit dem ersten guten Bild überdeckt (Standbild) – Länge und Lippensync bleiben gleich. Abschaltbar in derselben Karte",

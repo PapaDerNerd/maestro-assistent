@@ -86,6 +86,14 @@ def liste(cfg: dict, meine_pipelines: dict[str, str], max_anzahl: int = 300,
             schluessel = (d["pipeline"], d["clip_nr"])
             d["aeltere_fassung"] = schluessel in gesehen
             gesehen.add(schluessel)
+    # v1.24.1: neueste Fassung eines mehrfach gedrehten Clips = nachgedreht
+    anzahl = {}
+    for d in dateien:
+        if d.get("clip_nr") and d.get("pipeline"):
+            anzahl[(d["pipeline"], d["clip_nr"])] = anzahl.get((d["pipeline"], d["clip_nr"]), 0) + 1
+    for d in dateien:
+        d["nachgedreht"] = bool(d.get("clip_nr") and d.get("pipeline") and not d.get("aeltere_fassung")
+                                and anzahl.get((d["pipeline"], d["clip_nr"]), 0) > 1)
     return {"ordner": str(wurzel), "vorhanden": True, "dateien": dateien}
 
 

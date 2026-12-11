@@ -2,6 +2,10 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.24.1 (11.12.2026)
+
+- Galerie: Nachgedrehte Clips sind jetzt deutlich zu erkennen – grünes Clip-Schild mit ✦, grüner Rahmen und „(nachgedreht)“ im Titel. Ältere Fassungen haben ein graues Schild und sind leicht abgeblendet (in allen Farbschemata; vorher überdeckte das Farbschema die Unterscheidung)
+
 ## 1.24.0 (10.12.2026)
 
 - Prüfung „leerer Anfang“: Unter „Clips verbessern & Schnitt“ prüft der Assistent die ersten Sekunden jedes Clips (auch fertige Nachdrehs) und meldet ungeplante Schnitte (leeres Ortsfoto vor der Szene) und graue Überblendungen. Eingestellt an „My Wife, My Life, My Destiny“: erkennt Clip 4 und 9 und den grauen Testclip, sonst keinen
