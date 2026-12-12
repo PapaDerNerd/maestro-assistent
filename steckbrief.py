@@ -74,10 +74,27 @@ def pruef_extras(projekt: dict) -> dict:
 def orte(projekt: dict) -> dict[str, str]:
     """{Ortsname: englische Beschreibung} – eigener Ort-Steckbrief hat Vorrang vor der automatischen Uebersetzung."""
     aus = dict((projekt.get("orte_auto") or {}))
+    bild_orte = {}
     for b in projekt.get("bilder") or []:
         if b.get("rolle") == "scene" and b.get("label") and planer.eine_zeile(b.get("steckbrief")):
-            aus[b["label"]] = planer.eine_zeile(b["steckbrief"])
+            bild_orte[b["label"]] = planer.eine_zeile(b["steckbrief"])
+    # v1.26.4: 'Weihnachtsmarkt (fest)' aus dem Konzept ist derselbe Ort wie das Bild 'Weihnachtsmarkt'
+    basis = {_ort_basis(n) for n in bild_orte}
+    aus = {n: t for n, t in aus.items() if _ort_basis(n) not in basis}
+    aus.update(bild_orte)
     return {n: t for n, t in aus.items() if t}
+
+
+def _ort_basis(name: str) -> str:
+    return re.sub(r"\s*\([^)]*\)\s*", " ", str(name or "")).strip().lower()
+
+
+DEUTSCH = re.compile(r"[äöüß]|\b(?:der|die|das|und|mit|ein|eine|einem|hinten|links|rechts|vorne)\b", re.I)
+
+
+def ist_deutsch(text: str) -> bool:
+    """Grobe Pruefung, ob eine 'Uebersetzung' noch deutsch ist (H3 versteht nur Englisch)."""
+    return len(DEUTSCH.findall(text or "")) >= 3
 
 
 def orte_ohne_steckbrief(projekt: dict) -> list[tuple[str, str]]:
@@ -87,7 +104,7 @@ def orte_ohne_steckbrief(projekt: dict) -> list[tuple[str, str]]:
     for eintrag in ((projekt.get("konzept") or {}).get("orte") or []):
         name, _, text = str(eintrag).partition(":")
         name, text = name.strip(), text.strip()
-        if name and text and name not in vorhanden:
+        if name and text and name not in vorhanden and _ort_basis(name) not in {_ort_basis(n) for n in vorhanden}:
             aus.append((name, text))
     return aus
 
@@ -98,13 +115,16 @@ def szenen_satz(prompt: str, ortsliste: dict[str, str], kein_mikro: bool = False
         gewaehlt = list(ortsliste.items())
     else:
         gewaehlt = [(n, t) for n, t in ortsliste.items() if _kommt_vor(n, prompt)]
+        if not gewaehlt and ortsliste:   # v1.26.4: Prompt nennt den Ort nicht beim Namen -> Ort aus dem Bild (zuletzt)
+            gewaehlt = [list(ortsliste.items())[-1]]
+    gewaehlt = [(n, t) for n, t in gewaehlt if not ist_deutsch(t)]
     teile = [f"{n} = {re.sub(r'[.]+\s+', '; ', t.rstrip('. '))}" for n, t in gewaehlt]
     if kein_mikro:
         teile.append(KEIN_MIKRO_SZENE)
     return (MARKE_ORT + " " + "; ".join(teile) + ". ") if teile else ""
 
 
-EINZEL = re.compile(r"\ba single (?:[\w-]+,? ){0,5}?(candelabra|chandelier|mirror|table|chair|armchair|lamp|bed|sofa|couch|piano|"
+EINZEL = re.compile(r"\ba single ((?:[\w-]+,? ){0,5}?)(candelabra|chandelier|mirror|table|chair|armchair|lamp|bed|sofa|couch|piano|"
                     r"throne|altar|clock|wardrobe|desk|bench|fireplace|christmas tree|tree)\b", re.I)
 
 
@@ -112,7 +132,9 @@ def einzelstuecke(text: str) -> list[str]:
     """Moebel/Einzelstuecke, die der Prompt mit 'a single …' beschreibt (Reihenfolge des Auftretens, ohne Doppelte)."""
     aus = []
     for m in EINZEL.finditer(text or ""):
-        w = m.group(1).lower()
+        w = m.group(2).lower()
+        if w == "tree":   # v1.26.4: 'small fir tree' neben dem grossen Christbaum – volle Beschreibung behalten
+            w = (m.group(1).replace(",", "").strip() + " tree").strip()
         if w not in aus:
             aus.append(w)
     return aus
@@ -125,7 +147,7 @@ def alles_einfuegen(prompt: str, projekt: dict) -> str:
     ort_satz = szenen_satz(rest, orte(projekt), ohne_mikro(projekt))
     einzeln = einzelstuecke(rest)
     if ort_satz and einzeln:   # v1.24.0: doppelte Kerzenleuchter u. Ae. vermeiden
-        ort_satz = ort_satz.rstrip()[:-1] + "; exactly one " + " and one ".join(einzeln) + " in the whole room. "
+        ort_satz = ort_satz.rstrip()[:-1] + "; exactly one " + " and one ".join(einzeln) + " in the whole scene. "
     satz = ort_satz + neben_satz(rest, nebenfiguren(projekt),
                                                                               list(steckbriefe(projekt)))
     if not satz:
@@ -338,7 +360,7 @@ def einfuegen(prompt: str, briefe: dict[str, str]) -> str:
 
 def _alten_satz_weg(prompt: str) -> str:
     """Entfernt die eingefuegten Saetze 'Fixed look …', 'Scene …' und 'Other people …' (enden jeweils am ersten '. ')."""
-    for marke in (MARKE, MARKE_ORT, MARKE_NEBEN, "Opening state (continues from the previous clip):"):
+    for marke in (MARKE, MARKE_ORT, MARKE_NEBEN, MARKE_MOEBEL, "Opening state (continues from the previous clip):"):
         i = prompt.find(marke)
         if i < 0:
             continue
@@ -555,7 +577,11 @@ def ort_uebersetzen(ollama, name: str, text: str) -> str:
         f"Location {name}:\n{text}",
         {"type": "object", "properties": {"ort": {"type": "string"}}, "required": ["ort"]},
         temperatur=0.1, max_ausgabe=250)
-    return planer.eine_zeile(d.get("ort"))
+    ort = planer.eine_zeile(d.get("ort"))
+    ort = re.sub(r"^\s*" + re.escape(name) + r"\s*:\s*", "", ort)
+    if ist_deutsch(ort):   # v1.26.4: Ollama hat nicht uebersetzt – lieber kein Ortssatz als ein deutscher
+        raise ValueError("Übersetzung blieb deutsch")
+    return ort
 
 
 # --- Haltungs-Uebergabe (seit v1.23.0) -----------------------------------------------------------------------
@@ -573,6 +599,23 @@ def letzter_endzustand(prompt: str) -> str:
         return ""
     t = LEER_ENDE.sub("", treffer[-1]).strip(" ;,")
     return t
+
+
+# v1.27.0: Bildausschnitt am Ende des vorigen Clips -> Fluss-Pruefung (Nah -> Totale ohne Abschnittswechsel = Sprung)
+AUSSCHNITT = re.compile(r"\b(extreme close-up|medium close-up|close-up|medium-wide shot|medium wide shot|medium-wide|"
+                        r"medium shot|wide shot|long shot|establishing shot|two-shot|full shot)\b", re.I)
+AUSSCHNITT_STUFE = {"extreme close-up": 0, "close-up": 1, "medium close-up": 2, "medium shot": 3, "two-shot": 3,
+                    "medium-wide shot": 4, "medium wide shot": 4, "medium-wide": 4, "full shot": 4,
+                    "wide shot": 5, "long shot": 5, "establishing shot": 5}
+MARKE_AUSSCHNITT = "the previous clip ended on a"
+
+
+def ausschnitt_ende(prompt: str) -> str:
+    """Bildausschnitt, auf dem der letzte Shot endet (letzte Nennung, z. B. 'pulls back to a wide shot')."""
+    teile = re.split(r"\[Shot \d+\]", prompt or "")
+    letzter = re.split(r"Final state:", teile[-1])[0] if teile else ""
+    treffer = AUSSCHNITT.findall(letzter)
+    return treffer[-1].lower() if treffer else ""
 
 
 def orte_im_clip(prompt: str, ortsliste) -> set[str]:
@@ -608,6 +651,9 @@ def uebergabe_satz(vorher: str, jetzt: str, projekt: dict) -> str:
         im_clip = [n for n in figuren_namen if n and _kommt_vor(n, _alten_satz_weg(vorher))]
         if 1 <= len(im_clip) <= 3:
             ende = " and ".join([", ".join(im_clip[:-1]), im_clip[-1]] if len(im_clip) > 1 else im_clip) + ": " + ende
+    rahmen = ausschnitt_ende(vorher)
+    if rahmen:   # v1.27.0: H3 und die Fluss-Pruefung wissen, wo die Kamera stand
+        ende += f"; {MARKE_AUSSCHNITT} {rahmen}"
     return f"{MARKE_START} {ende}. "
 
 
@@ -628,6 +674,46 @@ def uebergabe_einfuegen(jetzt: str, vorher: str, projekt: dict) -> str:
     if drinnen:
         start += drinnen.end()
     return ohne[:start] + satz + ohne[start:]
+
+
+MARKE_MOEBEL = "Fixed furniture (identical in every clip):"
+# v1.26.3: Sitzmoebel, die in irgendeinem Clip vorkommen, stehen in JEDEM Clip mit diesem Tisch – sonst ist die
+# Bank mal da, mal nicht. Anker = das Moebel, zu dem sie gehoeren.
+MOEBEL_FEST = [
+    ("table", re.compile(r"\bbench(?:es)?\b", re.I), "the long dark wooden table always has one long wooden bench along its back side, present even when empty"),
+    ("table", re.compile(r"\bchairs?\b[^.;]{0,60}\btable\b|\btable\b[^.;]{0,60}\bchairs?\b", re.I), "the long dark wooden table always has wooden chairs along it, present even when empty"),
+]
+
+
+def _moebel_weg(prompt: str) -> str:
+    return re.sub(re.escape(MARKE_MOEBEL) + r"[^.]*\.\s*", "", prompt or "")
+
+
+def moebel_alle(prompts: list[dict], projekt: dict) -> list[str]:
+    """Feste Sitzmoebel in alle Clips setzen, deren Ort den Anker (Tisch) hat. Rueckgabe: eingesetzte Saetze."""
+    ortsliste = orte(projekt)
+    texte = [_moebel_weg(p.get("video_prompt", "")) for p in prompts]
+    saetze = [satz for anker, muster, satz in MOEBEL_FEST if any(muster.search(t) for t in texte)]
+    if not saetze:
+        for p, t in zip(prompts, texte):
+            p["video_prompt"] = t
+        return []
+    satz = MARKE_MOEBEL + " " + "; ".join(saetze) + ". "
+    for p, t in zip(prompts, texte):
+        clip_orte = orte_im_clip(t, ortsliste)
+        hat_tisch = any(re.search(r"\btable\b", ortsliste.get(o, ""), re.I) for o in clip_orte) \
+            or (not clip_orte and re.search(r"\btable\b", t, re.I))
+        if hat_tisch:
+            m = re.search(r"\bInside (?:the )?\S+?[.,]?\s", t)
+            if m:   # direkt nach 'Inside the X.' – vor Uebergabe und Requisiten
+                e = t.find(". ", m.start())
+                pos = e + 2 if e >= 0 else m.end()
+            else:
+                k = t.find("[Shot 2]")
+                pos = k if k >= 0 else len(t)
+            t = t[:pos] + satz + t[pos:]
+        p["video_prompt"] = t
+    return saetze
 
 
 def uebergaben_alle(prompts: list[dict], projekt: dict) -> int:

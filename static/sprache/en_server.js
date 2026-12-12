@@ -290,12 +290,19 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "Figuren sitzen am Tisch ohne Angabe, wo ihr Körper endet – H3 lässt Beine oder Oberkörper dann gern durch die Tischplatte gehen. 🔧 ergänzt „knees under the tabletop, bodies fully behind the table edge, never passing through the table“.": "Characters sit at a table without saying where their bodies end – H3 then likes to push legs or torso through the tabletop. 🔧 adds “knees under the tabletop, bodies fully behind the table edge, never passing through the table”.",
 "Clip, Zeitpunkt (ab) und Quell-Clip angeben.": "Specify the clip, the time (from) and the source clip.",
 "die erste gute Einstellung läuft bis zum nächsten Schnitt in Zeitlupe": "the first good shot runs in slow motion up to the next cut",
-"das erste gute Bild wird so lange gehalten": "the first good frame is held that long"
+"das erste gute Bild wird so lange gehalten": "the first good frame is held that long",
+"Feste Möbel: Sitzbank/Stühle am Tisch stehen jetzt in jedem Clip mit diesem Tisch.": "Fixed furniture: bench/chairs at the table now appear in every clip with that table.",
+"Übersetzung blieb deutsch": "the translation stayed German",
+"Der vorige Clip endet mitten in einer Bewegung, dieser beginnt im Stand – die Bewegung reißt ab. Fließend: „… still walking, continues …“; sonst den vorigen Clip mit Ankommen/Stehenbleiben enden lassen.": "The previous clip ends mid-movement, this one starts standing still – the movement breaks off. To flow: “… still walking, continues …”; otherwise let the previous clip end with arriving/stopping."
 });
 window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Dieses Projekt wurde mit der Einstellung 'Seamless' angelegt \\(Maestro\\-Standard\\)\\. Das Modell H3 Fused kann das nicht, Maestro schaltet es beim ersten Render still ab, lehnt aber das Nachdrehen ab\\. Bei diesem Projekt geht Nachdrehen deshalb leider nicht\\. Neue Projekte ab Version 0\\.9\\.1 werden ohne Seamless angelegt, dort klappt es\\.  \\(Maestro:\\s*(.*)",
 "This project was created with the setting 'Seamless' (Maestro default). The H3 Fused model cannot do that, Maestro silently switches it off at the first render but rejects the reshoot. That is why reshooting unfortunately does not work for this project. New projects from version 0.9.1 are created without Seamless, it works there.  (Maestro: $1"
+],
+[
+"Bildausschnitt springt von „(.+?)“ \\(Ende voriger Clip\\) auf „(.+?)“ – wirkt wie ein Schnitt\\. Fließend: mit demselben Ausschnitt beginnen und dann ziehen \\(„starts as a close\\-up, then pulls back …“\\)\\. Gewollter Schnitt \\(z\\. B\\. neuer Liedabschnitt\\): Shot 1 mit „Cut:“ beginnen\\.",
+"Framing jumps from “$1” (end of previous clip) to “$2” – feels like a cut. To flow: start with the same framing and then move (“starts as a close-up, then pulls back …”). Intended cut (e.g. new song section): start shot 1 with “Cut:”."
 ],
 [
 "Maestro arbeitet gerade \\((.+?)\\)\\. Solange Maestro rendert, ist die Grafikkarte belegt und Ollama müsste auf dem Prozessor rechnen \\(sehr langsam\\)\\. Bitte warten, bis Maestro fertig ist, oder den Auftrag in Maestro abbrechen\\. Danach erneut „Plan erstellen lassen“\\.",

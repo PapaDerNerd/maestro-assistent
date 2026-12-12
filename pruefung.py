@@ -257,11 +257,12 @@ MOEBEL = r"(?:table|desk|bed|sofa|couch|bench|counter|bar|altar|piano)"
 GEHEN = re.compile(rf"\b(?:walks?|walking|leads?|leading|steps?|stepping|runs?|running|moves?|crosses|strides?|rises?|rising)\b"
                    rf"[^.;]{{0,70}}?\b(?:past|from|out of|away from|behind|over|across)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+){{0,2}}{MOEBEL}\b", re.I)
 ABLEGEN = re.compile(r"\b(?:lays?|laying|places?|placing|puts?|putting|sets?|setting|drops?|dropping)\s+(?:down\s+)?(?:the|a|an|her|his|their|it)\b"
-                     r"(?!\s+(?:own\s+)?(?:hands?|head|forehead|arms?|cheek|fingers?|palm|chin)\b)[^.;]{0,80}?\b(?:on|onto|down)\b", re.I)
+                     r"(?!\s+(?:own\s+)?(?:(?:left|right|other|free)\s+)?(?:hands?|head|forehead|arms?|cheek|fingers?|palm|chin|shoulders?)\b)[^.;]{0,80}?\b(?:on|onto|down)\b", re.I)
 TISCH_SITZ = re.compile(r"\b(?:sit|sits|sitting|seated|sit down|sits down)\b[^.;]{0,90}?\btable\b|\btable\b[^.;]{0,60}?\b(?:sit|sits|sitting|seated)\b", re.I)
 TISCH_OK = re.compile(r"behind the table edge|never (?:passing |pass |going |go )?through the table|knees (?:are )?under the table", re.I)
 TISCH_SATZ = "; knees under the tabletop, bodies fully behind the table edge, never passing through the table."
-SEITE = re.compile(r"\b(?:on|to|at) the (left|right)\b(?: side)?(?: of the (?:frame|shot|image|picture))?"
+SEITE = re.compile(r"\b(?:on|to|at) the (left|right)\b(?!\s+(?:end|edge|corner|half|hand|arm|shoulder)\b)"
+                   r"(?!\s+side of the (?!frame|shot|image|picture))(?: side)?(?: of the (?:frame|shot|image|picture))?"
                    r"|\b(?:frame|screen) (left|right)\b"
                    r"|\bon (?:her|his) (left|right)\b(?!\s+(?:hand|arm|shoulder|cheek|leg|foot|ear|wrist|knee|hip|side of the))", re.I)
 SEITENWECHSEL = re.compile(r"\b(?:cross(?:es|ing)? (?:over|to the other side|the frame)|switch(?:es)? sides|swap(?:s|ping)? sides|to the other side)\b", re.I)
@@ -327,6 +328,8 @@ def vorbeugung(prompt: str, figuren: list[str] | None = None) -> list[dict]:
     elif seiten_fehlen(prompt, namen):
         w.append({"regel": "seite", "stufe": "gelb", "fund": "links/rechts", "korrigierbar": False,
                   "text": "Mehrere Figuren und Bewegung, aber nirgends steht, wer links und wer rechts im Bild ist – H3 vertauscht dann gern die Seiten zwischen Clips. Z. B. „Viktor on the left side of the frame, Raven on the right“, auch im „Final state“."})
+    for fl in fluss(prompt):   # v1.27.0: Ausschnitt- und Bewegungs-Sprung zwischen Clips
+        w.append(fl)
     m = re.search(r"Opening state \(continues from the previous clip\):\s*([^.]*)\.", prompt or "")
     if m:
         rest = re.split(r"\[Shot 2\]", (prompt or "")[m.end():])[0]
@@ -335,6 +338,38 @@ def vorbeugung(prompt: str, figuren: list[str] | None = None) -> list[dict]:
             w.append({"regel": "figur_fehlt", "stufe": "gelb", "fund": fehlt[0], "korrigierbar": False,
                       "text": f"{', '.join(fehlt)} ist laut vorigem Clip noch da, kommt in Shot 1 aber nicht vor – H3 lässt die Figur dann weg. In Shot 1 sagen, wo sie ist (auch im Hintergrund)."})
     return w
+
+
+BEWEGT_ENDE = re.compile(r"\b(?:walking|dancing|running|striding|stumbling|wandering|spinning|twirling|swaying|turning|stepping|"
+                         r"climbing|riding|driving|falling|jumping|mid-stride|in motion|on the move)\b", re.I)
+BEWEGT_START = re.compile(r"\b(?:walks?|walking|dances?|dancing|runs?|running|strides?|striding|keeps?|continues?|still|"
+                          r"mid-stride|sways?|swaying|turns?|turning|steps?|stepping|spins?|twirls?|stumbles?|moves?|moving)\b", re.I)
+SCHNITT_GEWOLLT = re.compile(r"\[Shot 1\]\s*(?:Cut\b|Hard cut\b|New scene\b|Time jump\b)|\bCut to\b", re.I)
+
+
+def fluss(prompt: str) -> list[dict]:
+    """v1.27.0: Fliesst der Clip aus dem vorigen? Ausschnitt-Sprung (>= 2 Stufen) und abgerissene Bewegung (gelb)."""
+    import steckbrief as sb
+    start, shot1 = _start_und_shot1(prompt)
+    if start is None or SCHNITT_GEWOLLT.search(prompt or ""):
+        return []
+    aus = []
+    m = re.search(re.escape(sb.MARKE_AUSSCHNITT) + r" ([\w -]+?)\s*$", start)
+    erster = sb.AUSSCHNITT.search(shot1[:250])
+    if m and erster:
+        a, b = m.group(1).lower(), erster.group(1).lower()
+        sa, sb_ = sb.AUSSCHNITT_STUFE.get(a), sb.AUSSCHNITT_STUFE.get(b)
+        if sa is not None and sb_ is not None and abs(sa - sb_) >= 2:
+            aus.append({"regel": "fluss", "stufe": "gelb", "fund": f"{a} → {b}", "korrigierbar": False,
+                        "text": f"Bildausschnitt springt von „{a}“ (Ende voriger Clip) auf „{b}“ – wirkt wie ein Schnitt. "
+                                "Fließend: mit demselben Ausschnitt beginnen und dann ziehen („starts as a close-up, then pulls back …“). "
+                                "Gewollter Schnitt (z. B. neuer Liedabschnitt): Shot 1 mit „Cut:“ beginnen."})
+    ende_text = re.sub(re.escape(sb.MARKE_AUSSCHNITT) + r".*$", "", start)
+    if BEWEGT_ENDE.search(ende_text) and not BEWEGT_START.search(shot1[:300]):
+        aus.append({"regel": "fluss", "stufe": "gelb", "fund": BEWEGT_ENDE.search(ende_text).group(0), "korrigierbar": False,
+                    "text": "Der vorige Clip endet mitten in einer Bewegung, dieser beginnt im Stand – die Bewegung reißt ab. "
+                            "Fließend: „… still walking, continues …“; sonst den vorigen Clip mit Ankommen/Stehenbleiben enden lassen."})
+    return aus
 
 
 def seiten(text: str, namen: list[str]) -> dict:
@@ -350,6 +385,8 @@ def seiten(text: str, namen: list[str]) -> dict:
             if re.search(r"\b(?:wall|mirror|fireplace|door(?:way)?|window|arch|table|candelabra|bed|sofa)s?\b[^,;]{0,20}?"
                          r"\b(?:hangs?|is|are|sits?|lies?|burns?|stands?)\s*$", zwischen, re.I):
                 continue   # 'the mirror hangs on the right' gehoert nicht zur Figur
+            if s.group(3) and len(zwischen) > 12 + max((len(n) for p, n in vorher[-1:]), default=0):
+                continue   # 'his left arm around a friend on his left' beschreibt den Freund, nicht die Figur
             vorher = [n for p, n in vorher]
             name = vorher[-1] if vorher else stellen[0][1]
             erg[name] = (s.group(1) or s.group(2) or s.group(3)).lower()

@@ -770,6 +770,51 @@ class SeitenUndTischTest(unittest.TestCase):
         self.assertIn("never passing through the table", neu)
         self.assertNotIn("tisch", [w["regel"] for w in pruefung.vorbeugung(neu, self.N)])
 
+    def test_feste_moebel_in_allen_clips(self):
+        import steckbrief as sb
+        p = {"orte_auto": {"Halle": "stone hall with a long wooden table", "Strand": "beach"}}
+        pr = [{"video_prompt": "[Shot 1] Inside the Halle. Raven stands. [Shot 2] x."},
+              {"video_prompt": "[Shot 1] Inside the Halle. Both sit on the bench at the table. [Shot 2] x."},
+              {"video_prompt": "[Shot 1] Inside the Strand. Raven walks. [Shot 2] x."}]
+        self.assertTrue(sb.moebel_alle(pr, p))
+        sb.moebel_alle(pr, p)   # idempotent
+        self.assertEqual(pr[0]["video_prompt"].count(sb.MARKE_MOEBEL), 1)
+        self.assertIn("bench", pr[0]["video_prompt"])
+        self.assertNotIn(sb.MARKE_MOEBEL, pr[2]["video_prompt"])
+
+    def test_ort_aus_bild_und_einzelner_baum(self):
+        import steckbrief as sb
+        p = {"orte_auto": {"Markt (fest)": "links der Stand mit Theke und Lichterketten, hinten der große Christbaum"},
+             "bilder": [{"rolle": "scene", "label": "Markt", "steckbrief": "Snowy night market square with a tall lit Christmas tree."}]}
+        self.assertEqual(list(sb.orte(p)), ["Markt"])
+        p["orte_auto"]["Bar"] = "Eine Bar mit der Theke links und den Hockern rechts"
+        satz = sb.szenen_satz("A wide shot of the stall.", sb.orte(p))
+        self.assertIn("Snowy night market", satz)
+        self.assertNotIn("Theke", satz)
+        self.assertEqual(sb.einzelstuecke("a single small decorated fir tree at the counter; a single candelabra"),
+                         ["small decorated fir tree", "candelabra"])
+
+    def test_seiten_relativ_und_tischende(self):
+        import pruefung
+        n = ["Michael"]
+        self.assertEqual(pruefung.seiten("Michael stands at the left end of the table on the right side of the frame", n),
+                         {"Michael": "right"})
+        self.assertEqual(pruefung.seiten("Michael at the table, his left arm around one friend on his left", n), {})
+        self.assertNotIn("ablegen", [w["regel"] for w in pruefung.vorbeugung(
+            "[Shot 1] Michael puts his left arm around the shoulders of a friend on the bench. [Shot 2] x.", n)])
+
+    def test_fluss_ausschnitt_und_bewegung(self):
+        import steckbrief as sb, pruefung
+        vorher = "[Shot 1] Michael at the table. [Shot 2] At 00:05.000, the camera pushes in to a close-up. Final state: Michael walking left across the square."
+        p = {"bilder": [{"rolle": "character", "label": "Michael", "steckbrief": "red cap"}]}
+        jetzt = sb.uebergabe_einfuegen("[Shot 1] Wide shot. Michael stands at the stall. [Shot 2] x.", vorher, p)
+        self.assertIn("the previous clip ended on a close-up", jetzt)
+        regeln = [w["fund"] for w in pruefung.fluss(jetzt)]
+        self.assertEqual(len(regeln), 2)   # Ausschnitt-Sprung + abgerissene Bewegung
+        flies = sb.uebergabe_einfuegen("[Shot 1] Close-up. Michael, still walking left, grins. [Shot 2] x.", vorher, p)
+        self.assertEqual(pruefung.fluss(flies), [])
+        self.assertEqual(pruefung.fluss(jetzt.replace("[Shot 1] ", "[Shot 1] Cut: ")), [])
+
     def test_studio_anfang_und_zeitlupe(self):
         import anfang
         weiss, ort = bytes([235]) * (48 * 27), bytes([60, 70, 80]) * (48 * 9)

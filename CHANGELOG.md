@@ -2,6 +2,28 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.27.0 (12.12.2026)
+
+- Fluss zwischen den Clips: Die Übergabe am Anfang jedes Clips nennt jetzt auch den Bildausschnitt, auf dem der vorige Clip endete („the previous clip ended on a close-up“)
+- Prompt-Prüfung „Fluss“: gelbe Warnung, wenn der Ausschnitt ohne gewollten Schnitt springt (z. B. Totale → Nahaufnahme) oder eine Bewegung abreißt (voriger Clip endet im Gehen, dieser beginnt im Stand). Gewollte Schnitte beginnen Shot 1 mit „Cut:“
+- Planung (Ollama und Claude): Regel „FLOW“ – die Clips sind eine durchgehende Aufnahme, Shot 1 beginnt im Ausschnitt und in der Kamerarichtung des vorigen Endes, unfertige Bewegungen laufen weiter, neue Totalen nur beim Wechsel des Liedabschnitts
+
+## 1.26.4 (12.12.2026)
+
+- Ort im Prompt: Heißt der Ort im Konzept „Weihnachtsmarkt (fest)“ und das Ortsbild „Weihnachtsmarkt“, ist das jetzt derselbe Ort. Vorher fehlte die Ortsbeschreibung in allen Clips, weil der Prompt den Ort nicht beim Namen nannte – jetzt kommt sie aus dem Ortsbild
+- Ort-Übersetzung: Bleibt Ollamas „Übersetzung“ deutsch, wird sie nicht mehr übernommen (H3 versteht nur Englisch)
+- Einzelstücke: Bei Bäumen bleibt die volle Beschreibung („exactly one small decorated fir tree“), damit ein großer Christbaum daneben erlaubt bleibt; „in the whole scene“ statt „in the whole room“ (passt auch draußen)
+- Prompt-Prüfung: keine Fehlalarme mehr bei „at the left end of the table“, „on his left“ (beschreibt einen anderen) und „puts his left arm around …“
+
+## 1.26.3 (11.12.2026)
+
+- Feste Möbel: Kommt in irgendeinem Clip eine Sitzbank oder Stühle am Tisch vor, steht beim Planen in JEDEM Clip mit diesem Tisch der Satz „Fixed furniture (identical in every clip): … one long wooden bench along its back side, present even when empty“ – vorher war die Bank nur da, wo jemand saß
+- Planung (Ollama und Claude): Regel „Bank oder Stühle am Tisch stehen in jedem Clip, auch leer“
+
+## 1.26.2 (11.12.2026)
+
+- Song & Briefing: Das Briefing steht jetzt unter dem Liedtext – erst Song und Text, dann die Idee (der Vorschlag aus dem Songtext braucht den Text ohnehin vorher)
+
 ## 1.26.1 (11.12.2026)
 
 - Anfangsprüfung: erkennt jetzt auch Clips, die mit dem weißen Studio-Hintergrund des Figuren-Referenzbildes beginnen (Figur doppelt, wie ein Charakterblatt) und erst nach Sekunden in den Ort schneiden oder blenden. Geprüft werden die ersten 5 s statt 3,5 s

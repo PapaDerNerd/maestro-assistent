@@ -174,6 +174,8 @@ def vorbereiten(projekt: dict, kontext: dict, fenster: list, prompts: list) -> N
             + (["kein Mikro"] if steckbrief.ohne_mikro(projekt) else [])
         melden("Steckbriefe eingefügt – " + "; ".join(teile))
     n = steckbrief.uebergaben_alle(prompts, projekt)   # v1.23.0: Haltung des vorigen Clips am Anfang
+    if steckbrief.moebel_alle(prompts, projekt):   # v1.26.3: Bank/Stuehle in jedem Clip mit dem Tisch
+        melden("Feste Möbel: Sitzbank/Stühle am Tisch stehen jetzt in jedem Clip mit diesem Tisch.")
     if n:
         melden(f"Haltungs-Übergabe: {n} Clips beginnen mit dem Endzustand des vorigen Clips (gleicher Ort).")
     doppelt = 0

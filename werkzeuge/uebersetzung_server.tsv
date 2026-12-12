@@ -502,3 +502,7 @@ beginnt mit weißem Studio-Hintergrund (Referenzbild) bis {} s	starts with a whi
 die erste gute Einstellung läuft bis zum nächsten Schnitt in Zeitlupe	the first good shot runs in slow motion up to the next cut
 das erste gute Bild wird so lange gehalten	the first good frame is held that long
 Clip {}: {} – {}.	Clip {}: {} – {}.
+Feste Möbel: Sitzbank/Stühle am Tisch stehen jetzt in jedem Clip mit diesem Tisch.	Fixed furniture: bench/chairs at the table now appear in every clip with that table.
+Übersetzung blieb deutsch	the translation stayed German
+Bildausschnitt springt von „{}“ (Ende voriger Clip) auf „{}“ – wirkt wie ein Schnitt. Fließend: mit demselben Ausschnitt beginnen und dann ziehen („starts as a close-up, then pulls back …“). Gewollter Schnitt (z. B. neuer Liedabschnitt): Shot 1 mit „Cut:“ beginnen.	Framing jumps from “{}” (end of previous clip) to “{}” – feels like a cut. To flow: start with the same framing and then move (“starts as a close-up, then pulls back …”). Intended cut (e.g. new song section): start shot 1 with “Cut:”.
+Der vorige Clip endet mitten in einer Bewegung, dieser beginnt im Stand – die Bewegung reißt ab. Fließend: „… still walking, continues …“; sonst den vorigen Clip mit Ankommen/Stehenbleiben enden lassen.	The previous clip ends mid-movement, this one starts standing still – the movement breaks off. To flow: “… still walking, continues …”; otherwise let the previous clip end with arriving/stopping.

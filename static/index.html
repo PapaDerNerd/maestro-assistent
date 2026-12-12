@@ -327,6 +327,13 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
         <select id="dauerVorlage" style="width:auto"><option value="">Vorlage</option><option>15</option><option>30</option><option>60</option><option>90</option><option>120</option><option>180</option></select></div></div>
       <div id="feldName"><label>Projektname</label><input id="name" placeholder="z. B. Heut ist mir alles egal"></div>
     </div>
+    <div class="nur-musik">
+      <div id="feldLiedtext">
+      <label>Liedtext / Suno-Text (gern komplett mit [Verse], [Chorus] …)</label>
+      <textarea id="liedtext" placeholder="Den ganzen Suno-Text einfügen. Mit installiertem Whisper ordnet der Assistent jede Zeile ihrer genauen Zeit im Song zu."></textarea>
+      <p class="hinweis" id="sunoInfo"></p>
+      </div>
+    </div><!-- v1.26.2: Briefing unter dem Liedtext -->
     <div id="feldBriefing">
     <label id="briefingLabel">Briefing: Stimmung, Story, Look, Ort (gern auf Deutsch)</label>
     <textarea id="briefing" placeholder="Wovon handelt der Song? Welche Stimmung, welche Orte, welcher Look? Was sollen die Figuren tun?"></textarea>
@@ -346,11 +353,6 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
     </div>
     </div><!-- /feldBriefing -->
     <div class="nur-musik">
-      <div id="feldLiedtext">
-      <label>Liedtext / Suno-Text (gern komplett mit [Verse], [Chorus] …)</label>
-      <textarea id="liedtext" placeholder="Den ganzen Suno-Text einfügen. Mit installiertem Whisper ordnet der Assistent jede Zeile ihrer genauen Zeit im Song zu."></textarea>
-      <p class="hinweis" id="sunoInfo"></p>
-      </div>
       <div class="zeile">
         <div><label>Suno-Style / Genre (optional; wird auch aus „Style: …“ im Text erkannt)</label><input id="style" placeholder="z. B. german schlager, 80s synth pop, male vocals, melancholic"></div>
         <div><label>Gesangsspur aus Suno-Stems (optional, verbessert das Timing)</label><select id="gesang"></select></div>

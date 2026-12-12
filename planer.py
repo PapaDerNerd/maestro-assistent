@@ -198,9 +198,16 @@ H3_REGELN = """How MiniMax H3 prompts work (official Maestro guide, condensed):
   * Putting a prop down: "her hand holds it until it touches the floor, then she lets go".
   * Embraces while holding a prop: say who holds it "the whole time" and that the other's hands are empty.
   * Close-ups of a prop name its surface ("on the floor, no table, no ledge").
-  * Unique furniture: "exactly one candelabra in the whole room".
+  * Unique furniture: "exactly one candelabra in the whole scene".
   * Sitting at a table: "their knees are under the tabletop and their bodies stay fully behind the table edge,
     never passing through the table".
+  * FLOW: the clips form one continuous take unless a cut is wanted. Shot 1 of the next clip starts in the SAME
+    framing and camera direction in which the previous clip ended (ended on a close-up -> start as a close-up, then
+    pull back if needed). If a movement is unfinished at the end of a clip ("Final state: Michael walking left"),
+    the next clip continues it mid-motion ("Michael, still walking left, …"). New wide/establishing shots only at a
+    change of song section; then begin Shot 1 with "Cut:".
+  * Fixed furniture: a bench or chairs at a table exist in EVERY clip with that table (also when empty), never only
+    in the clips where someone sits.
   * SCREEN SIDES: every "Final state" names each character's side of the frame ("Viktor on the left side of the
     frame, Raven on the right") and fixed landmarks keep their side (fireplace and doorway left, windows right).
     The next clip keeps these sides; a character changes sides only by visibly walking across.
