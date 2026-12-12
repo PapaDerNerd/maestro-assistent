@@ -207,7 +207,14 @@ H3_REGELN = """How MiniMax H3 prompts work (official Maestro guide, condensed):
     round wooden base, visible wood grain") – otherwise H3 turns them into a real person and duplicates them.
   * Never write negated people ("not a person", "no people") – describe positively what is visible.
   * Positions of OBJECTS always by frame side ("on the right side of the frame"), never "on his right".
-  * Groups stand loosely in small groups, never in a line, and do not look at the camera.
+  * Groups: describe them positively, e.g. "spread out in small clusters of two or three at different depths,
+    chatting with each other, turned partly away from the camera" – never write "not in a line"/"not looking at the
+    camera" (H3 then renders exactly that).
+  * Unique furniture gets a fixed SHAPE in every clip ("one round high wooden standing table on a single central
+    post"); the location text uses the singular when there is only one.
+  * Statues/figures get a full fixed look (face, beard, colours, hands) and a fixed frame side ("on the left side
+    of the frame"), word for word the same in every clip.
+  * Time of day and light stay the same in every clip ("it is night in every shot and the sky stays dark").
   * FLOW: the clips form one continuous take unless a cut is wanted. Shot 1 of the next clip starts in the SAME
     framing and camera direction in which the previous clip ended (ended on a close-up -> start as a close-up, then
     pull back if needed). If a movement is unfinished at the end of a clip ("Final state: Michael walking left"),

@@ -119,9 +119,27 @@ def szenen_satz(prompt: str, ortsliste: dict[str, str], kein_mikro: bool = False
             gewaehlt = [list(ortsliste.items())[-1]]
     gewaehlt = [(n, t) for n, t in gewaehlt if not ist_deutsch(t)]
     teile = [f"{n} = {re.sub(r'[.]+\s+', '; ', t.rstrip('. '))}" for n, t in gewaehlt]
+    licht = licht_satz(" ".join(t for _, t in gewaehlt))
+    if licht:   # v1.28.0: Tageszeit fest – sonst springt das Licht bei einer neuen Totale (Einer geht noch, Clip 18)
+        teile.append(licht)
     if kein_mikro:
         teile.append(KEIN_MIKRO_SZENE)
     return (MARKE_ORT + " " + "; ".join(teile) + ". ") if teile else ""
+
+
+LICHT = [(r"\bnight\b|\bnighttime\b|\bmidnight\b", "it is night in every shot and the sky stays dark"),
+         (r"\bsunset\b|\bgolden hour\b", "it is sunset in every shot with the same warm low sunlight"),
+         (r"\bsunrise\b|\bdawn\b", "it is dawn in every shot with the same soft early light"),
+         (r"\bdusk\b|\bblue hour\b|\bevening\b|\btwilight\b", "it is the same evening blue hour in every shot"),
+         (r"\bdaylight\b|\bsunny\b|\bmidday\b|\bnoon\b|\bmorning\b|\bdaytime\b", "it is daytime in every shot with the same light")]
+
+
+def licht_satz(text: str) -> str:
+    """v1.28.0: feste Tageszeit aus der Ortsbeschreibung (erste passende Angabe)."""
+    for muster, satz in LICHT:
+        if re.search(muster, text or "", re.I):
+            return satz
+    return ""
 
 
 EINZEL = re.compile(r"\b(?:a|the) single ((?:[\w-]+,? ){0,5}?)(candelabra|chandelier|mirror|table|chair|armchair|lamp|bed|sofa|couch|piano|"
@@ -290,7 +308,8 @@ UNSCHARF = re.compile(r"\b(out of focus|blurred|blurry|bokeh|shallow depth of fi
 TOTALE = re.compile(r"\b(wide|extreme wide|full shot|establishing|long shot)\b", re.I)
 GRUPPE_ZUSATZ = "in wide shots they stay in the softly blurred background"
 # v1.27.6: Einer geht noch – Gaeste standen wie Statisten in einer Reihe und schauten in die Kamera
-GRUPPE_LOCKER = "they stand loosely in small groups, never in a line, and do not look at the camera"
+GRUPPE_LOCKER = ("spread out in small clusters of two or three at different depths, chatting with each other, "
+                 "turned partly away from the camera")   # v1.28.0: positiv – "never in a line" wurde als Reihe gelesen
 
 
 def ist_gruppe(name: str, text: str = "") -> bool:
@@ -328,7 +347,7 @@ def neben_satz(prompt: str, liste: dict[str, str], hauptfiguren: list[str] | Non
         return ""
     teile = [f"{n} = {re.sub(r'[.]+\s+', '; ', t.rstrip('. '))}"
              + (f", {GRUPPE_ZUSATZ}" if ist_gruppe(n, t) and GRUPPE_ZUSATZ not in t else "")
-             + (f", {GRUPPE_LOCKER}" if ist_gruppe(n, t) and not re.search(r"\bin a (?:line|row)\b|never in a line", t, re.I) else "")
+             + (f", {GRUPPE_LOCKER}" if ist_gruppe(n, t) and not re.search(r"\bclusters?\b", t, re.I) else "")
              for n, t in gewaehlt]
     if hauptfiguren:
         wer = " and ".join(hauptfiguren)
@@ -394,7 +413,10 @@ def konflikte(prompt: str, briefe: dict[str, str]) -> list[dict]:
     for satz in re.split(r"(?<=[.!?])\s+|\[Shot \d+\]", text):
         for name in briefe:
             if _kommt_vor(name, satz):
-                w = KLEIDUNG.search(satz)
+                # v1.28.0: Kleidung einer Statue/Figur ("red painted coat") gehoert nicht der Person
+                pruef = re.sub(r"\b(?:statue|figure|sculpture|snowman|mannequin|doll)\b[^.;]*", " ", satz, flags=re.I)
+                pruef = re.sub(r"\b(?:painted|carved)\s+(?:[\w-]+\s+){0,2}", " ", pruef, flags=re.I)
+                w = KLEIDUNG.search(pruef) if _kommt_vor(name, pruef) else None
                 if w and not re.search(r"\b(microphone|mic)\b", w.group(0), re.I):
                     funde.append({"name": name, "stelle": w.group(0), "satz": satz.strip()[:160]})
                     break
@@ -740,6 +762,8 @@ MARKE_MOEBEL = "Fixed furniture (identical in every clip):"
 # Bank mal da, mal nicht. Anker = das Moebel, zu dem sie gehoeren.
 MOEBEL_FEST = [
     ("table", re.compile(r"\bbench(?:es)?\b", re.I), "the long dark wooden table always has one long wooden bench along its back side, present even when empty"),
+    ("table", re.compile(r"\bstanding table\b", re.I),   # v1.28.0: Form fest (Einer geht noch: rund vs. lang)
+     "the standing table is one round high wooden table on a single central post, the same table in every shot"),
     ("table", re.compile(r"\bchairs?\b[^.;]{0,60}\btable\b|\btable\b[^.;]{0,60}\bchairs?\b", re.I), "the long dark wooden table always has wooden chairs along it, present even when empty"),
 ]
 
@@ -760,8 +784,8 @@ def moebel_alle(prompts: list[dict], projekt: dict) -> list[str]:
     satz = MARKE_MOEBEL + " " + "; ".join(saetze) + ". "
     for p, t in zip(prompts, texte):
         clip_orte = orte_im_clip(t, ortsliste)
-        hat_tisch = any(re.search(r"\btable\b", ortsliste.get(o, ""), re.I) for o in clip_orte) \
-            or (not clip_orte and re.search(r"\btable\b", t, re.I))
+        hat_tisch = any(re.search(r"\btables?\b", ortsliste.get(o, ""), re.I) for o in clip_orte) \
+            or (not clip_orte and re.search(r"\btables?\b", t, re.I))
         if hat_tisch:
             m = re.search(r"\bInside (?:the )?\S+?[.,]?\s", t)
             if m:   # direkt nach 'Inside the X.' – vor Uebergabe und Requisiten

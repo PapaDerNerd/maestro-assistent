@@ -1,4 +1,26 @@
 window.VERSIONEN = [
+  { version: "1.28.1", datum: "12.12.2026", punkte: [
+    "Neu geprüfter Plan bleibt „wartet auf Freigabe“: Vorher setzte die Abfrage des alten, fertigen Renders das Projekt nach einem Neustart wieder auf „fertig“, sodass ein neuer Komplett-Render nicht gestartet werden konnte",
+    "Prompt-Prüfung „Outfit“: Kleidung einer Statue/Figur („red painted coat“) gilt nicht mehr als Kleidung der Hauptfigur"
+  ], punkte_en: [
+    "A newly checked plan stays “waiting for approval”: previously, after a restart, the status query of the old finished render set the project back to “finished”, so a new full render could not be started",
+    "Prompt check “outfit”: clothing of a statue/figure (“red painted coat”) no longer counts as the main character's clothing"
+  ]},
+  { version: "1.28.0", datum: "12.12.2026", punkte: [
+    "Gruppen werden jetzt positiv inszeniert („spread out in small clusters of two or three at different depths, chatting with each other, turned partly away from the camera“) – „never in a line“ hatte H3 als Reihe gelesen",
+    "Prompt-Prüfung „Verneinung“ erkennt auch „never in a line“ und „not looking at the camera“",
+    "Feste Möbel: Ein Stehtisch bekommt in jedem Clip dieselbe Form („one round high wooden table on a single central post“); neue Prüfungen „Tisch ohne Form“ und „Mehrzahl im Ortstext“",
+    "Neue Prüfungen für Statuen/Figuren: ohne Gesicht und Farben (H3 erfindet sie jedes Mal neu) und ohne feste Bildseite (rutscht im Bild herum)",
+    "Tageszeit fest: Nennt die Ortsbeschreibung Nacht, Abend, Sonnenuntergang oder Tag, steht in jedem Clip z. B. „it is night in every shot and the sky stays dark“ (gegen Lichtsprünge)",
+    "Planung (Ollama und Claude): Regeln für positive Gruppen, feste Möbelform, festes Aussehen und Bildseite von Statuen sowie gleiche Tageszeit"
+  ], punkte_en: [
+    "Groups are now staged positively (“spread out in small clusters of two or three at different depths, chatting with each other, turned partly away from the camera”) – H3 had read “never in a line” as a line",
+    "Prompt check “negation” also detects “never in a line” and “not looking at the camera”",
+    "Fixed furniture: a standing table gets the same shape in every clip (“one round high wooden table on a single central post”); new checks “table without shape” and “plural in location text”",
+    "New checks for statues/figures: without face and colours (H3 reinvents them every time) and without a fixed frame side (slides around in the frame)",
+    "Fixed time of day: if the location description names night, evening, sunset or day, every clip gets e.g. “it is night in every shot and the sky stays dark” (against light jumps)",
+    "Planning (Ollama and Claude): rules for positive groups, fixed furniture shape, fixed look and frame side of statues and the same time of day"
+  ]},
   { version: "1.27.6", datum: "12.12.2026", punkte: [
     "Prompt-Prüfung „Verneinte Person“: „not a person“, „no people“ u. Ä. rufen bei H3 oft erst eine Person herbei – Hinweis, positiv zu beschreiben",
     "Prompt-Prüfung „Lebensgroße Figur“: Weihnachtsmann-, Schaufenster- oder Engelsfiguren ohne Material/Sockel werden leicht zu echten Menschen und verdoppeln sich – Hinweis auf „carved wooden statue on a round wooden base“",

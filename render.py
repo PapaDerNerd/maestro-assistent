@@ -353,7 +353,7 @@ def job_status() -> dict:
             if not ist_verwaist(e):
                 raise
             projekt["verwaist"] = True
-            if projekt.get("status") not in ("fertig", "fehler"):
+            if projekt.get("status") == "rendert":   # v1.28.1: neu geprueften Plan (wartet_auf_ok) nicht ueberschreiben
                 projekt["status"] = "fertig"
             protokoll.eintragen(projekt, "info", "Maestro kennt den Auftrag für die neue Verbindung nicht mehr "
                                 "(Neuinstallation/neuer Client). Weiter mit den Dateien im Ausgabeordner.")
@@ -361,7 +361,7 @@ def job_status() -> dict:
             return _verwaist_status(projekt)
     zustand = str((daten or {}).get("status") or (daten or {}).get("state") or "") if isinstance(daten, dict) else ""
     z = zustand.lower()
-    if z in FERTIG_WOERTER and projekt.get("status") != "fertig":
+    if z in FERTIG_WOERTER and projekt.get("status") == "rendert":   # v1.28.1: nur ein laufender Render wird "fertig"
         projekt["status"] = "fertig"
         projekt["job_ende"] = time.time()
         dauer = time.time() - projekt.get("job_start", time.time())
@@ -369,7 +369,7 @@ def job_status() -> dict:
         protokoll.eintragen(projekt, "render", f"Render fertig nach {deutsch.dauer(dauer)}", dauer_s=round(dauer),
                             frames=projekt.get("frames", 0))
         planer.projekt_speichern(projekt)
-    elif z in FEHLER_WOERTER and projekt.get("status") != "fehler":
+    elif z in FEHLER_WOERTER and projekt.get("status") == "rendert":   # v1.28.1
         projekt["status"] = "fehler"
         projekt["job_ende"] = time.time()
         protokoll.eintragen(projekt, "fehler", "Render fehlgeschlagen: " + str((daten or {}).get("fehler") or (daten or {}).get("error") or z)

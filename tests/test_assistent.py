@@ -838,7 +838,24 @@ class SeitenUndTischTest(unittest.TestCase):
         self.assertIn("verneint", regeln("[Shot 1] A statue, clearly a decoration and not a person. [Shot 2] x."))
         self.assertIn("seite_relativ", regeln("[Shot 1] Michael hugs the Santa figure on his right. [Shot 2] x."))
         self.assertNotIn("seite_relativ", regeln("[Shot 1] Michael hugs one friend on his left. [Shot 2] x."))
-        self.assertIn("never in a line", sb.neben_satz("the guests cheer", {"guests": "eight adults in coats"}))
+        self.assertIn("small clusters", sb.neben_satz("the guests cheer", {"guests": "eight adults in coats"}))
+
+    def test_vorbeugung_1_28(self):
+        import pruefung, steckbrief as sb
+        regeln = lambda p: [w["regel"] for w in pruefung.vorbeugung(p, ["Michael"])]
+        self.assertIn("verneint", regeln("[Shot 1] Friends stand around, never in a line. [Shot 2] x."))
+        self.assertIn("form", regeln("[Shot 1] Michael leans on the wooden standing table. [Shot 2] x."))
+        self.assertNotIn("form", regeln("[Shot 1] Michael leans on the round wooden standing table. [Shot 2] x."))
+        p = "[Shot 1] Scene (identical in every clip): Markt = square with wooden standing tables. Michael at the standing table. [Shot 2] x."
+        self.assertIn("mehrzahl", regeln(p))
+        statue = "[Shot 1] A single life-size carved wooden Santa Claus statue on a round wooden base at the stall. [Shot 2] x."
+        self.assertIn("figur_aussehen", regeln(statue))
+        self.assertIn("lage", regeln(statue))
+        self.assertNotIn("lage", regeln(statue.replace("at the stall", "on the left side of the frame")))
+        self.assertEqual(sb.licht_satz("Snowy night market"), "it is night in every shot and the sky stays dark")
+        pr = [{"video_prompt": "[Shot 1] Inside the Markt. Michael at the standing table. [Shot 2] x."}]
+        sb.moebel_alle(pr, {"orte_auto": {"Markt": "square with wooden standing tables"}})
+        self.assertIn("round high wooden table", pr[0]["video_prompt"])
 
     def test_nebenfigur_mit_artikel(self):
         import steckbrief as sb

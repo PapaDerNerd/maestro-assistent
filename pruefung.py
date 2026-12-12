@@ -276,6 +276,11 @@ def _saetze(text: str) -> list[str]:
 
 PERSON_VERNEINT = re.compile(r"\b(?:not|no|never|nor)\s+(?:a\s+|an\s+|any\s+)?(?:real\s+|living\s+|actual\s+)?"
                              r"(?:person|people|human|humans|man|woman|men|women)\b", re.I)
+ANORDNUNG_VERNEINT = re.compile(r"\b(?:never|not|no)\s+(?:standing\s+|lined up\s+)?in a (?:line|row)\b|"
+                                r"\b(?:not|never|without|do not|don't)\s+look(?:ing|s)?\s+(?:at|into) the camera\b", re.I)
+TISCH_FORM = re.compile(r"\b(?:round|square|rectangular|oval|long|narrow|circular|trestle)\b[^.;,]{0,30}\btable\b", re.I)
+FIGUR_GESICHT = re.compile(r"\b(?:face|cheeks?|eyes|skin|beard)\b", re.I)
+FIGUR_ORTSFEST = re.compile(r"\b(?:statue|figure|sculpture|snowman|mannequin)\b", re.I)
 FIGUR_LEBENSECHT = re.compile(r"\b(?:life-size|life-sized|full-size|human-size)\b[^.;]{0,50}?\b(?:figure|statue|mannequin|doll|"
                               r"scarecrow|santa claus|santa|snowman|soldier|angel)\b|\b(?:mannequin|wax figure|scarecrow)\b", re.I)
 FIGUR_MATERIAL = re.compile(r"\b(?:carved|wooden base|round base|on a base|pedestal|wood grain|plaster|stone|bronze|"
@@ -342,10 +347,28 @@ def vorbeugung(prompt: str, figuren: list[str] | None = None) -> list[dict]:
     if m:
         w.append({"regel": "verneint", "stufe": "gelb", "fund": m.group(0), "korrigierbar": False,
                   "text": "Verneinte Person („not a person“, „no people“ …) – H3 liest oft nur das Hauptwort und setzt eine zusätzliche Figur ins Bild. Positiv beschreiben, was zu sehen ist (z. B. „clearly a painted wooden decoration“)."})
+    m = ANORDNUNG_VERNEINT.search(text)   # v1.28.0: "never in a line" -> Reihe, "not looking at the camera" -> Blick in die Kamera
+    if m:
+        w.append({"regel": "verneint", "stufe": "gelb", "fund": m.group(0), "korrigierbar": False,
+                  "text": "Verneinte Anordnung („never in a line“, „not looking at the camera“) – H3 setzt dann genau das ins Bild. Positiv beschreiben: „spread out in small clusters at different depths, chatting with each other, turned partly away from the camera“."})
+    if re.search(r"\bthe (?:[\w-]+ ){0,3}table\b", text, re.I) and not TISCH_FORM.search(prompt or "") \
+            and not re.search(r"\bround high wooden table\b", prompt or "", re.I):   # v1.28.0
+        w.append({"regel": "form", "stufe": "gelb", "fund": "table", "korrigierbar": False,
+                  "text": "Tisch ohne Form (rund, eckig, lang …) – H3 wechselt die Form dann zwischen den Clips (runder Stehtisch ↔ langer Tisch). Form fest nennen, in jedem Clip gleich."})
+    szene = re.search(r"Scene \(identical in every clip\):[^.]*\.", prompt or "")
+    if szene and re.search(r"\b\w+ tables\b", szene.group(0)) and "Fixed furniture" not in (prompt or "") and re.search(r"\b(?:the|a) single [\w -]{0,30}table\b|\bthe (?:[\w-]+ ){0,2}table\b", text, re.I):
+        w.append({"regel": "mehrzahl", "stufe": "gelb", "fund": re.search(r"\b\w+ tables\b", szene.group(0)).group(0), "korrigierbar": False,
+                  "text": "Die Ortsbeschreibung nennt mehrere Tische, die Handlung aber einen bestimmten – H3 wechselt dann zwischen verschiedenen Tischen. Im Ort-Steckbrief die Einzahl verwenden („one round high standing table“)."})
     m = FIGUR_LEBENSECHT.search(text)   # v1.27.6: lebensgrosse Figur wird zum Menschen und verdoppelt sich
     if m and not FIGUR_MATERIAL.search(text):
         w.append({"regel": "figur_echt", "stufe": "gelb", "fund": m.group(0)[:60], "korrigierbar": False,
                   "text": "Lebensgroße Figur ohne Material/Sockel – H3 macht daraus leicht einen echten Menschen und verdoppelt ihn (zweiter Weihnachtsmann). Material nennen: „carved wooden statue on a round wooden base, visible wood grain“."})
+    if FIGUR_LEBENSECHT.search(text) and FIGUR_MATERIAL.search(text) and not FIGUR_GESICHT.search(text):   # v1.28.0
+        w.append({"regel": "figur_aussehen", "stufe": "gelb", "fund": FIGUR_LEBENSECHT.search(text).group(0)[:60], "korrigierbar": False,
+                  "text": "Figur/Statue ohne Gesicht und Farben – H3 erfindet sie in jedem Clip neu (mal helles, mal dunkles Gesicht). Gesicht, Bart, Farben und Hände festlegen und in jedem Clip wortgleich lassen."})
+    if FIGUR_ORTSFEST.search(text) and not re.search(r"side of the frame|\bframe (?:left|right)\b|\bscreen (?:left|right)\b", prompt or "", re.I):
+        w.append({"regel": "lage", "stufe": "gelb", "fund": FIGUR_ORTSFEST.search(text).group(0), "korrigierbar": False,
+                  "text": "Ortsfeste Figur/Statue ohne Bildseite – bewegt sich die Kamera, rutscht sie im Bild herum (Einer geht noch: links an der Bude, dann zwischen den Gästen). Zusätzlich „on the left side of the frame“ o. Ä. nennen."})
     m = SEITE_RELATIV_DING.search(text)   # v1.27.6: "the Santa figure on his right" war seine linke Seite
     if m:
         w.append({"regel": "seite_relativ", "stufe": "gelb", "fund": m.group(0)[-60:], "korrigierbar": False,

@@ -2,6 +2,20 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.28.1 (12.12.2026)
+
+- Neu geprüfter Plan bleibt „wartet auf Freigabe“: Vorher setzte die Abfrage des alten, fertigen Renders das Projekt nach einem Neustart wieder auf „fertig“, sodass ein neuer Komplett-Render nicht gestartet werden konnte
+- Prompt-Prüfung „Outfit“: Kleidung einer Statue/Figur („red painted coat“) gilt nicht mehr als Kleidung der Hauptfigur
+
+## 1.28.0 (12.12.2026)
+
+- Gruppen werden jetzt positiv inszeniert („spread out in small clusters of two or three at different depths, chatting with each other, turned partly away from the camera“) – „never in a line“ hatte H3 als Reihe gelesen
+- Prompt-Prüfung „Verneinung“ erkennt auch „never in a line“ und „not looking at the camera“
+- Feste Möbel: Ein Stehtisch bekommt in jedem Clip dieselbe Form („one round high wooden table on a single central post“); neue Prüfungen „Tisch ohne Form“ und „Mehrzahl im Ortstext“
+- Neue Prüfungen für Statuen/Figuren: ohne Gesicht und Farben (H3 erfindet sie jedes Mal neu) und ohne feste Bildseite (rutscht im Bild herum)
+- Tageszeit fest: Nennt die Ortsbeschreibung Nacht, Abend, Sonnenuntergang oder Tag, steht in jedem Clip z. B. „it is night in every shot and the sky stays dark“ (gegen Lichtsprünge)
+- Planung (Ollama und Claude): Regeln für positive Gruppen, feste Möbelform, festes Aussehen und Bildseite von Statuen sowie gleiche Tageszeit
+
 ## 1.27.6 (12.12.2026)
 
 - Prompt-Prüfung „Verneinte Person“: „not a person“, „no people“ u. Ä. rufen bei H3 oft erst eine Person herbei – Hinweis, positiv zu beschreiben
