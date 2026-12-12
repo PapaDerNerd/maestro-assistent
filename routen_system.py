@@ -94,6 +94,11 @@ def get(h, url):
     return NICHT
 
 
+def body_erzwingen(url) -> bool:
+    """?erzwingen=1 an /api/update: trotz laufendem Rendern einspielen (bewusst)."""
+    return "erzwingen=1" in (url.query or "")
+
+
 def post(h, url, body):
     if url.path in ("/api/benchmark/pruefen", "/api/benchmark/starten"):
         import benchmark
@@ -129,6 +134,12 @@ def post(h, url, body):
         roh = h.rfile.read(laenge)
         if AUFGABE.get("laeuft"):
             return h._json({"fehler": "Gerade läuft eine Aufgabe – Update bitte danach einspielen."}, 409)
+        import zustand as _z   # v1.27.2: Neustart waehrend des Renderns kostet die Maestro-Sitzung (Auftrag verwaist)
+        if not body_erzwingen(url) and (_z.AKTUELL.get("status") == "rendert"
+                                        or (_z.AKTUELL.get("nachdreh") or {}).get("status") == "rendert"):
+            return h._json({"fehler": "Maestro rendert gerade für dieses Projekt. Ein Update startet den Assistenten neu – "
+                                      "danach darf er den laufenden Auftrag nicht mehr verfolgen oder abbrechen. "
+                                      "Bitte nach dem Rendern einspielen."}, 409)
         try:
             erg = aktualisieren.einspielen(roh, VERSION)
         except aktualisieren.UpdateFehler as e:

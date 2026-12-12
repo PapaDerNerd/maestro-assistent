@@ -76,6 +76,8 @@ def rendern(bestaetigte_id: str = "") -> None:
         erneut_pruefen([])
         raise MaestroFehler("Maestro hatte den geprüften Plan nicht mehr (z. B. nach einem Neustart von Maestro). Er ist jetzt mit "
                             "denselben Prompts und Einstellungen neu geprüft – bitte Häkchen setzen und noch einmal „Rendern starten“.") from None
+    for alt in ("verwaist", "abgebrochen", "job_ende"):   # v1.27.4: neuer Auftrag – Reste des alten nicht mitschleppen
+        projekt.pop(alt, None)
     projekt.update(job_id=_job_id(antwort), job_antwort=antwort, job_start=time.time(), status="rendert")
     preset = planer.preset_speichern(projekt)
     planer.projekt_speichern(projekt)
@@ -86,6 +88,25 @@ def rendern(bestaetigte_id: str = "") -> None:
 
 
 FERTIG_WOERTER = ("completed", "complete", "done", "finished", "success", "succeeded")
+def abbrechen(projekt: dict) -> dict:
+    """v1.27.1: laufendes Rendern in Maestro stoppen (Director-Pipeline 'stop', Scope generate).
+    Fertige Clips bleiben in Maestros Ordner; danach kann neu geplant/geprueft und neu gerendert werden."""
+    pid = str(projekt.get("job_id") or "")
+    if not pid or projekt.get("status") != "rendert":
+        raise MaestroFehler("Es läuft gerade kein Rendern, das abgebrochen werden könnte.")
+    op = schutz._op_id(mcp(), "api.post_director_pipeline_by_pid_stop")
+    antwort = mcp().aufruf("execute_operation", {"operation_id": op, "path_params": {"pid": pid},
+                                                 "request_id": planer.neue_request_id("stop")}, timeout=120)
+    erg = antwort.get("result", antwort) if isinstance(antwort, dict) else {}
+    if isinstance(erg, dict) and erg.get("cancelled") is False:
+        raise MaestroFehler(f"Maestro hat nicht abgebrochen (Status: {erg.get('status') or 'unbekannt'}).")
+    projekt.update(status="fehler", job_ende=time.time(), abgebrochen=True)
+    protokoll.eintragen(projekt, "fehler", "Rendern auf Wunsch abgebrochen – fertige Clips bleiben erhalten.")
+    planer.projekt_speichern(projekt)
+    melden("⏹ Rendern abgebrochen. Fertige Clips bleiben erhalten; du kannst den Plan ändern und neu prüfen lassen.")
+    return erg if isinstance(erg, dict) else {}
+
+
 FEHLER_WOERTER = ("failed", "error", "cancelled", "canceled", "aborted", "crashed", "interrupted")
 PIPELINE_OP = {"id": "api.get_director_pipelines_by_pid"}
 

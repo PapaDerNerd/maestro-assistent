@@ -11,6 +11,7 @@ import protokoll
 from urllib.parse import parse_qs
 
 import claude_bruecke
+import re
 import drehbuch
 import planer
 import pruefung as promptcheck
@@ -104,8 +105,31 @@ def post(h, url, body):
             return h._json({"fehler": f"„{name}“ hat ein Referenzbild – das Aussehen steht im Figuren-Steckbrief."}, 400)
         eigen = AKTUELL.setdefault("nebenfiguren", {})
         text = planer.eine_zeile(body.get("aussehen"))
+        konzept = dict(steckbrief.nebenfiguren_konzept(AKTUELL))
+        if body.get("vorschlag") and body.get("ziel") in ("claude", "gemini"):   # v1.27.3: Kopierbruecke
+
+            besch = body.get("beschreibung") or konzept.get(name) or name
+            system, nutzer = steckbrief.nebenfigur_anweisung(
+                name, besch, list(steckbrief.steckbriefe(AKTUELL)),
+                steckbrief.gruppen_anzahl(AKTUELL, name, besch) if steckbrief.ist_gruppe(name, besch) else 0)
+            info = claude_bruecke.ZIELE[body["ziel"]]
+            ort = "; ".join(f"{n}: {t}" for n, t in steckbrief.orte(AKTUELL).items())
+            auftrag = (f"Hello {info['name']}! Please describe the look of a supporting character for a music video "
+                       "(video model MiniMax H3). Reply ONLY with the JSON block.\n\n=== TASK ===\n" + system
+                       + ("\n\n=== LOCATION ===\n" + ort if ort else "")
+                       + "\n\n=== CHARACTER ===\n" + nutzer
+                       + '\n\n=== RESPONSE FORMAT (JSON only) ===\n```json\n{"aussehen": "one English line"}\n```')
+            return h._json({"auftrag": auftrag, **info})
+        if body.get("antwort"):   # v1.27.3: Antwort von Claude/Gemini einlesen
+
+            try:
+                text = planer.eine_zeile(claude_bruecke.json_lesen(body["antwort"]).get("aussehen"))
+            except ValueError:
+                text = planer.eine_zeile(re.sub(r"```(?:json)?", "", str(body["antwort"])))
+            if len(text) < 20:
+                return h._json({"fehler": "Die Antwort enthält keine brauchbare Beschreibung – bitte den JSON-Block einfügen."}, 400)
+            return h._json({"aussehen": steckbrief._einzeln_sichern(name, text)})
         if body.get("vorschlag"):   # neuen Vorschlag von Ollama holen
-            konzept = dict(steckbrief.nebenfiguren_konzept(AKTUELL))
             try:
                 besch = body.get("beschreibung") or konzept.get(name) or name
                 text = steckbrief.nebenfigur_uebersetzen(ollama(), name, besch, list(steckbrief.steckbriefe(AKTUELL)),
@@ -277,6 +301,14 @@ def post(h, url, body):
             AKTUELL["self_refiner"] = body["self_refiner"]     # nachtraeglich ein-/ausschalten, ohne neu zu planen
         ok = im_hintergrund("pruefen", erneut_pruefen, body.get("clips", []))
         return h._json({"ok": ok} if ok else {"fehler": "Es laeuft schon eine Aufgabe."}, 200 if ok else 409)
+    if url.path == "/api/abbrechen":   # v1.27.1
+        if body.get("bestaetigt") is not True:
+            return h._json({"fehler": "Abbrechen nur nach Bestätigung."}, 400)
+        import render as _render
+        try:
+            return h._json({"ok": True, "maestro": _render.abbrechen(AKTUELL)})
+        except MaestroFehler as e:
+            return h._json({"fehler": str(e)}, 400)
     if url.path == "/api/rendern":
         if body.get("bestaetigt") is not True:
             return h._json({"fehler": "Rendern nur nach ausdruecklicher Freigabe."}, 400)

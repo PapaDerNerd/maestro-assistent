@@ -502,7 +502,7 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
   </div>
   <div class="karte" id="nebenKarte" style="display:none">
     <h2>👥 Nebenfiguren – festes Aussehen</h2>
-    <p class="hinweis">Personen und Gruppen ohne Referenzbild (Gäste, Tante, Tänzer …). Ihr Aussehen kommt wortgleich in jeden Clip, in dem der Name vorkommt – zusammen mit dem Satz, dass niemand sonst das Outfit der Hauptfigur trägt. Ohne das gibt H3 Gästen gern dasselbe Outfit wie der Hauptfigur. Den Vorschlag macht Ollama aus dem Konzept; Text auf Englisch. Nach einer Änderung „Änderungen prüfen lassen“ (gilt auch für jeden Nachdreh).</p>
+    <p class="hinweis">Personen und Gruppen ohne Referenzbild (Gäste, Tante, Tänzer …). Ihr Aussehen kommt wortgleich in jeden Clip, in dem der Name vorkommt – zusammen mit dem Satz, dass niemand sonst das Outfit der Hauptfigur trägt. Ohne das gibt H3 Gästen gern dasselbe Outfit wie der Hauptfigur. Den Vorschlag macht Ollama aus dem Konzept – oder Claude bzw. Gemini (kostenlos per Kopieren); Text auf Englisch. Nach einer Änderung „Änderungen prüfen lassen“ (gilt auch für jeden Nachdreh).</p>
     <table id="nebenTab"></table>
     <p class="fehler" id="nebenFehler"></p>
   </div>
@@ -571,6 +571,12 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
       <div><span class="hinweis">Rest gesamt (Schätzung)</span><b id="jobRestGesamt">–</b></div>
     </div>
     <div class="fehler" id="jobFehler"></div>
+    <div id="abbruchBox" style="display:none;margin-top:10px">
+      <button class="knopf zweit" id="abbruchKnopf">⏹ Rendern abbrechen</button>
+      <span id="abbruchFrage" style="display:none"><span>Wirklich abbrechen? Fertige Clips bleiben erhalten, die übrigen werden nicht mehr gerendert.</span>
+        <button class="knopf" id="abbruchJa">Ja, abbrechen</button> <button class="knopf zweit" id="abbruchNein">Nein</button></span>
+      <span class="hinweis" id="abbruchInfo"></span>
+    </div>
   </div>
   <details class="karte" id="auslKarte">
     <summary><h2>Auslastung des PCs</h2><span class="hinweis" id="auslKurz">CPU, RAM, GPU, VRAM – zum Aufklappen</span></summary>
@@ -1837,6 +1843,16 @@ $('pruefKnopf').onclick = async () => {
     const d = {nr: +tr.dataset.nr}; tr.querySelectorAll('[data-feld]').forEach(el => d[el.dataset.feld] = el.value); return d; });
   try { await api('/api/pruefen', {clips, self_refiner: $('frRefiner').checked}); zuSeite('projekt'); verfolgen(); } catch(e) { $('fehler2').textContent = e.message; }
 };
+$('abbruchKnopf').onclick = () => { $('abbruchFrage').style.display = ''; $('abbruchKnopf').style.display = 'none'; };
+$('abbruchNein').onclick = () => { $('abbruchFrage').style.display = 'none'; $('abbruchKnopf').style.display = ''; };
+$('abbruchJa').onclick = async () => {   // v1.27.1: laufendes Rendern in Maestro stoppen
+  $('abbruchJa').disabled = true; $('abbruchInfo').textContent = t('Maestro wird gestoppt …');
+  try {
+    const r = await api('/api/abbrechen', {bestaetigt: true});
+    $('abbruchInfo').textContent = r.fehler ? r.fehler : t('Abgebrochen. Fertige Clips bleiben erhalten – Plan ändern und neu prüfen lassen.');
+  } catch (e) { $('abbruchInfo').textContent = String(e); }
+  $('abbruchJa').disabled = false; $('abbruchFrage').style.display = 'none'; $('abbruchKnopf').style.display = '';
+};
 $('renderKnopf').onclick = async () => {
   if (!confirm('Jetzt mit genau diesen Einstellungen rendern?')) return;
   $('renderInfo').innerHTML = '⏳ <span>' + t('Rendern wird gestartet …') + '</span>'; $('renderKnopf').disabled = true;   // v1.22.2: sichtbare Rückmeldung (auch im Easy-Modus)
@@ -2595,14 +2611,34 @@ function nebenZeigen(liste){
     liste.map(n => `<tr data-name="${esc(n.name)}"><td><b>${esc(n.name)}</b><br><span class="hinweis">${n.clips.length ? 'Clips ' + esc(n.clips.join(', ')) : 'in keinem Prompt'}</span></td>
       <td class="de">${esc(n.konzept)}</td>
       <td><textarea data-neben="aussehen" style="min-height:54px" placeholder="wird beim nächsten Prüfen automatisch vorgeschlagen">${esc(n.aussehen)}</textarea>
-        <span class="hinweis">${n.quelle === 'eigen' ? '✏ eigener Text' : n.quelle === 'auto' ? '🤖 Vorschlag von Ollama' : 'noch leer'}</span></td>
+        <span class="hinweis">${n.quelle === 'eigen' ? '✏ eigener Text' : n.quelle === 'auto' ? '🤖 Vorschlag von Ollama' : 'noch leer'}</span>
+        <div data-neben="bruecke" style="display:none;margin-top:6px"><span class="hinweis" data-neben="brueckeInfo"></span>
+          <textarea data-neben="antwort" style="min-height:44px" placeholder="Antwort von Claude/Gemini hier einfügen"></textarea>
+          <button class="knopf zweit klein" data-neben-akt="antwort">Antwort übernehmen</button></div></td>
       <td style="white-space:nowrap"><button class="knopf zweit klein" data-neben-akt="speichern">💾</button>
-        <button class="knopf zweit klein" data-neben-akt="vorschlag" title="Neuen Vorschlag von Ollama holen">🤖</button></td></tr>`).join('');
+        <button class="knopf zweit klein" data-neben-akt="vorschlag" title="Neuen Vorschlag von Ollama holen">🤖</button>
+        <button class="knopf zweit klein" data-neben-akt="claude" title="Vorschlag von Claude (kostenlos per Kopieren)">✨ Claude</button>
+        <button class="knopf zweit klein" data-neben-akt="gemini" title="Vorschlag von Gemini (kostenlos per Kopieren)">✨ Gemini</button></td></tr>`).join('');
   document.querySelectorAll('[data-neben-akt]').forEach(b => b.onclick = async () => {
     const tr = b.closest('tr'), name = tr.dataset.name, feld = tr.querySelector('[data-neben="aussehen"]');
     $('nebenFehler').textContent = '';
     try {
       if (b.dataset.nebenAkt === 'vorschlag') { b.disabled = true; const r = await api('/api/nebenfiguren', {name, vorschlag: true}); feld.value = r.aussehen || ''; b.disabled = false; return; }
+      if (['claude', 'gemini'].includes(b.dataset.nebenAkt)) {   // v1.27.3: Kopierbruecke wie beim Briefing
+        const r = await api('/api/nebenfiguren', {name, vorschlag: true, ziel: b.dataset.nebenAkt});
+        let ok = false; try { await navigator.clipboard.writeText(r.auftrag); ok = true; } catch(e) {}
+        window.open(r.url, '_blank');
+        tr.querySelector('[data-neben="bruecke"]').style.display = '';
+        tr.querySelector('[data-neben="brueckeInfo"]').textContent = ok ? t('Auftrag kopiert – dort mit Strg+V einfügen, Antwort kopieren und hier einfügen.')
+          : t('Kopieren ging nicht automatisch. Bitte im Browser die Zwischenablage erlauben und erneut klicken.');
+        return;
+      }
+      if (b.dataset.nebenAkt === 'antwort') {
+        const r = await api('/api/nebenfiguren', {name, antwort: tr.querySelector('[data-neben="antwort"]').value});
+        feld.value = r.aussehen || ''; tr.querySelector('[data-neben="bruecke"]').style.display = 'none';
+        $('nebenFehler').textContent = t('Vorschlag eingesetzt – mit 💾 speichern, dann „Änderungen prüfen lassen“.');
+        return;
+      }
       const r = await api('/api/nebenfiguren', {name, aussehen: feld.value}); nebenZeigen(r.liste);
       $('nebenFehler').textContent = ''; $('okHaken').checked = false; renderKnopfPruefen();
     } catch(e) { b.disabled = false; $('nebenFehler').textContent = e.message; }
@@ -2784,6 +2820,7 @@ async function standHolen(){
   schrittSetzen('st2', gerendert ? 'ok' : s === 'wartet_auf_ok' ? 'jetzt' : '', gerendert ? '✓' : s === 'wartet_auf_ok' ? 'wartet auf OK' : '');
   schrittSetzen('st3', s === 'fehler' ? 'rot' : s === 'fertig' ? 'ok' : s === 'rendert' ? 'jetzt' : '',
     s === 'fehler' ? 'Fehler' : s === 'rendert' ? 'läuft' : s === 'fertig' ? (st.exporte ? '✓ exportiert' : (st.schnitte || st.rejoins) ? '✓ geschnitten' : '✓ fertig') : '');
+  $('abbruchBox').style.display = s === 'rendert' ? '' : 'none';   // v1.27.1
   if (s === 'rendert' && vorher !== undefined && vorher !== 'rendert') { RENDER_REITER_GEWAEHLT = false; reiterZeigen('live'); }
 }
 $('projektKopf').onclick = () => { const s = STAND.status || '';

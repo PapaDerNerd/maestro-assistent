@@ -815,6 +815,36 @@ class SeitenUndTischTest(unittest.TestCase):
         self.assertEqual(pruefung.fluss(flies), [])
         self.assertEqual(pruefung.fluss(jetzt.replace("[Shot 1] ", "[Shot 1] Cut: ")), [])
 
+    def test_gesang_und_figur_einzeln(self):
+        import steckbrief as sb
+        p = {"art": "musikvideo", "bilder": [{"rolle": "character", "label": "Michael", "steckbrief": "red cap"}],
+             "ausrichtung": {"zeilen": [{"start": 2.0, "ende": 6.0, "sicher": True}]}}
+        pr = [{"video_prompt": "[Shot 1] Michael walks to the table. Final state: Michael at the table. [Shot 2] x."},
+              {"video_prompt": "[Shot 1] Michael sings softly. Final state: y. [Shot 2] x."},
+              {"video_prompt": "[Shot 1] Michael waits. Final state: z. [Shot 2] x."}]
+        fenster = [{"start_seconds": 0, "end_seconds": 9}, {"start_seconds": 0, "end_seconds": 9}, {"start_seconds": 9, "end_seconds": 18}]
+        self.assertEqual(sb.gesang_alle(pr, fenster, p), [1])
+        self.assertEqual(sb.gesang_alle(pr, fenster, p), [1])   # idempotent
+        self.assertEqual(pr[0]["video_prompt"].count(sb.MARKE_GESANG), 1)
+        self.assertIn("Lip-sync: Michael sings", pr[0]["video_prompt"])
+        self.assertEqual(sb.einzelstuecke("the single life-size painted wooden Santa Claus figure at the stall"),
+                         ["life-size painted wooden Santa Claus figure"])
+
+    def test_neue_vorbeugung_1_27_6(self):
+        import pruefung, steckbrief as sb
+        regeln = lambda p: [w["regel"] for w in pruefung.vorbeugung(p, ["Michael"])]
+        self.assertIn("figur_echt", regeln("[Shot 1] A single life-size painted wooden Santa Claus figure stands at the stall. [Shot 2] x."))
+        self.assertNotIn("figur_echt", regeln("[Shot 1] A single life-size carved wooden Santa Claus statue on a round wooden base. [Shot 2] x."))
+        self.assertIn("verneint", regeln("[Shot 1] A statue, clearly a decoration and not a person. [Shot 2] x."))
+        self.assertIn("seite_relativ", regeln("[Shot 1] Michael hugs the Santa figure on his right. [Shot 2] x."))
+        self.assertNotIn("seite_relativ", regeln("[Shot 1] Michael hugs one friend on his left. [Shot 2] x."))
+        self.assertIn("never in a line", sb.neben_satz("the guests cheer", {"guests": "eight adults in coats"}))
+
+    def test_nebenfigur_mit_artikel(self):
+        import steckbrief as sb
+        satz = sb.neben_satz("the blurred Market Friends throw their arms up", {"the Market Friends": "eight adults in coats"})
+        self.assertIn("the Market Friends = eight adults", satz)
+
     def test_studio_anfang_und_zeitlupe(self):
         import anfang
         weiss, ort = bytes([235]) * (48 * 27), bytes([60, 70, 80]) * (48 * 9)

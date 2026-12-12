@@ -201,6 +201,13 @@ H3_REGELN = """How MiniMax H3 prompts work (official Maestro guide, condensed):
   * Unique furniture: "exactly one candelabra in the whole scene".
   * Sitting at a table: "their knees are under the tabletop and their bodies stay fully behind the table edge,
     never passing through the table".
+  * SINGING: in every clip with sung lyrics the singer visibly sings ("Michael sings …"), also while walking or
+    gesturing – otherwise H3 renders no lip-sync.
+  * Life-size figures/statues (Santa, mannequin, angel): always name material and base ("carved wooden statue on a
+    round wooden base, visible wood grain") – otherwise H3 turns them into a real person and duplicates them.
+  * Never write negated people ("not a person", "no people") – describe positively what is visible.
+  * Positions of OBJECTS always by frame side ("on the right side of the frame"), never "on his right".
+  * Groups stand loosely in small groups, never in a line, and do not look at the camera.
   * FLOW: the clips form one continuous take unless a cut is wanted. Shot 1 of the next clip starts in the SAME
     framing and camera direction in which the previous clip ended (ended on a close-up -> start as a close-up, then
     pull back if needed). If a movement is unfinished at the end of a clip ("Final state: Michael walking left"),

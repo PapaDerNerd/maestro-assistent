@@ -293,7 +293,16 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "das erste gute Bild wird so lange gehalten": "the first good frame is held that long",
 "Feste Möbel: Sitzbank/Stühle am Tisch stehen jetzt in jedem Clip mit diesem Tisch.": "Fixed furniture: bench/chairs at the table now appear in every clip with that table.",
 "Übersetzung blieb deutsch": "the translation stayed German",
-"Der vorige Clip endet mitten in einer Bewegung, dieser beginnt im Stand – die Bewegung reißt ab. Fließend: „… still walking, continues …“; sonst den vorigen Clip mit Ankommen/Stehenbleiben enden lassen.": "The previous clip ends mid-movement, this one starts standing still – the movement breaks off. To flow: “… still walking, continues …”; otherwise let the previous clip end with arriving/stopping."
+"Der vorige Clip endet mitten in einer Bewegung, dieser beginnt im Stand – die Bewegung reißt ab. Fließend: „… still walking, continues …“; sonst den vorigen Clip mit Ankommen/Stehenbleiben enden lassen.": "The previous clip ends mid-movement, this one starts standing still – the movement breaks off. To flow: “… still walking, continues …”; otherwise let the previous clip end with arriving/stopping.",
+"Rendern auf Wunsch abgebrochen – fertige Clips bleiben erhalten.": "Rendering cancelled on request – finished clips are kept.",
+"⏹ Rendern abgebrochen. Fertige Clips bleiben erhalten; du kannst den Plan ändern und neu prüfen lassen.": "⏹ Rendering cancelled. Finished clips are kept; you can change the plan and have it checked again.",
+"Es läuft gerade kein Rendern, das abgebrochen werden könnte.": "No rendering is running that could be cancelled.",
+"Abbrechen nur nach Bestätigung.": "Cancel only after confirmation.",
+"Maestro rendert gerade für dieses Projekt. Ein Update startet den Assistenten neu – danach darf er den laufenden Auftrag nicht mehr verfolgen oder abbrechen. Bitte nach dem Rendern einspielen.": "Maestro is rendering this project right now. An update restarts the assistant – afterwards it may no longer track or cancel the running job. Please install it after rendering.",
+"Die Antwort enthält keine brauchbare Beschreibung – bitte den JSON-Block einfügen.": "The answer contains no usable description – please paste the JSON block.",
+"Verneinte Person („not a person“, „no people“ …) – H3 liest oft nur das Hauptwort und setzt eine zusätzliche Figur ins Bild. Positiv beschreiben, was zu sehen ist (z. B. „clearly a painted wooden decoration“).": "Negated person (“not a person”, “no people” …) – H3 often reads only the noun and adds an extra character. Describe positively what is visible (e.g. “clearly a painted wooden decoration”).",
+"Lebensgroße Figur ohne Material/Sockel – H3 macht daraus leicht einen echten Menschen und verdoppelt ihn (zweiter Weihnachtsmann). Material nennen: „carved wooden statue on a round wooden base, visible wood grain“.": "Life-size figure without material/base – H3 easily turns it into a real person and duplicates it (second Santa). Name the material: “carved wooden statue on a round wooden base, visible wood grain”.",
+"„on his/her right/left“ ist aus Sicht der Figur – schaut sie zur Kamera, ist das die andere Bildseite. Für Gegenstände besser „on the right side of the frame“.": "“on his/her right/left” is from the character's point of view – if they face the camera, that is the other side of the frame. For objects better “on the right side of the frame”."
 });
 window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
@@ -429,6 +438,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Translation not possible ($1). Please rewrite the description in English."
 ],
 [
+"⚠ Ortsbeschreibung fehlt in Clip (.+?) – bitte Ort\\-Steckbrief bzw\\. Ortsnamen prüfen\\.",
+"⚠ Location description missing in clip $1 – please check the location profile or location name."
+],
+[
 "(.*?) – Maestro rechnet in etwa (.+?) Abschnitten, die Prozentanzeige beginnt bei jedem neu",
 "$1 – Maestro computes in about $2 chunks, the percentage restarts for each"
 ],
@@ -495,6 +508,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Whisper fehlgeschlagen \\((.+?)\\)\\. Textstellen werden nur geschaetzt\\.",
 "Whisper failed ($1). Lyric positions are only estimated."
+],
+[
+"Lippensync: Clips (.+?) lassen den Sänger jetzt ausdrücklich singen\\.",
+"Lip-sync: clips $1 now explicitly let the singer sing."
 ],
 [
 "beginnt mit weißem Studio\\-Hintergrund \\(Referenzbild\\) bis (.+?) s",
@@ -655,6 +672,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Für Clip (.+?) gibt es noch kein fertiges Video\\.",
 "There is no finished video for clip $1 yet."
+],
+[
+"Maestro hat nicht abgebrochen \\(Status: (.+?)\\)\\.",
+"Maestro did not cancel (status: $1)."
 ],
 [
 "Maestro hat keine prepared_id geliefert:\\s*(.*)",

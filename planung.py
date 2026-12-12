@@ -174,6 +174,13 @@ def vorbereiten(projekt: dict, kontext: dict, fenster: list, prompts: list) -> N
             + (["kein Mikro"] if steckbrief.ohne_mikro(projekt) else [])
         melden("Steckbriefe eingefügt – " + "; ".join(teile))
     n = steckbrief.uebergaben_alle(prompts, projekt)   # v1.23.0: Haltung des vorigen Clips am Anfang
+    if orte and any(steckbrief.MARKE_ORT not in p.get("video_prompt", "") or not any(
+            f"{n} = " in p.get("video_prompt", "") for n in orte) for p in prompts):   # v1.27.6
+        ohne = [str(i + 1) for i, p in enumerate(prompts) if not any(f"{n} = " in p.get("video_prompt", "") for n in orte)]
+        melden(f"⚠ Ortsbeschreibung fehlt in Clip {', '.join(ohne)} – bitte Ort-Steckbrief bzw. Ortsnamen prüfen.")
+    gesang = steckbrief.gesang_alle(prompts, fenster, projekt)   # v1.27.3: Lippensync, wo gesungen wird
+    if gesang:
+        melden(f"Lippensync: Clips {', '.join(map(str, gesang))} lassen den Sänger jetzt ausdrücklich singen.")
     if steckbrief.moebel_alle(prompts, projekt):   # v1.26.3: Bank/Stuehle in jedem Clip mit dem Tisch
         melden("Feste Möbel: Sitzbank/Stühle am Tisch stehen jetzt in jedem Clip mit diesem Tisch.")
     if n:

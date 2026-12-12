@@ -132,6 +132,11 @@ def nachdreh_beginnen(pruefung: dict, kategorie: str, problem: str, prompt: str)
     alle = AKTUELL.get("prompts") or []
     if 0 < ci < len(alle):
         prompt = steckbrief.uebergabe_einfuegen(prompt, alle[ci - 1].get("video_prompt", ""), AKTUELL)
+    fenster = AKTUELL.get("fenster") or []
+    if ci < len(fenster):   # v1.27.6: Lippensync auch beim Nachdreh
+        einzel = [{"video_prompt": prompt}]
+        steckbrief.gesang_alle(einzel, [fenster[ci]], AKTUELL)
+        prompt = einzel[0]["video_prompt"]
     erg = nachdreh.starten(mcp(), AKTUELL, pruefung, kategorie, problem, prompt)
     AKTUELL["nachdreh"] = {**erg, "status": "rendert", "start": time.time(), "problem": problem, "prompt": prompt,
                            "vorher_datei": pruefung.get("datei") or ""}   # v1.25.1: fuer den Vorher/Nachher-Vergleich

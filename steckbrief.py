@@ -124,8 +124,8 @@ def szenen_satz(prompt: str, ortsliste: dict[str, str], kein_mikro: bool = False
     return (MARKE_ORT + " " + "; ".join(teile) + ". ") if teile else ""
 
 
-EINZEL = re.compile(r"\ba single ((?:[\w-]+,? ){0,5}?)(candelabra|chandelier|mirror|table|chair|armchair|lamp|bed|sofa|couch|piano|"
-                    r"throne|altar|clock|wardrobe|desk|bench|fireplace|christmas tree|tree)\b", re.I)
+EINZEL = re.compile(r"\b(?:a|the) single ((?:[\w-]+,? ){0,5}?)(candelabra|chandelier|mirror|table|chair|armchair|lamp|bed|sofa|couch|piano|"
+                    r"throne|altar|clock|wardrobe|desk|bench|fireplace|christmas tree|tree|figure|statue|sculpture|snowman)\b", re.I)
 
 
 def einzelstuecke(text: str) -> list[str]:
@@ -133,8 +133,8 @@ def einzelstuecke(text: str) -> list[str]:
     aus = []
     for m in EINZEL.finditer(text or ""):
         w = m.group(2).lower()
-        if w == "tree":   # v1.26.4: 'small fir tree' neben dem grossen Christbaum – volle Beschreibung behalten
-            w = (m.group(1).replace(",", "").strip() + " tree").strip()
+        if w in ("tree", "figure", "statue", "sculpture", "snowman"):   # v1.26.4/1.27.3: volle Beschreibung behalten
+            w = (m.group(1).replace(",", "").strip() + " " + w).strip()
         if w not in aus:
             aus.append(w)
     return aus
@@ -239,22 +239,30 @@ def nebenfigur_uebersetzen(ollama, name: str, text: str, hauptfiguren: list[str]
     text = " ".join(str(text or "").split())
     if not text:
         return ""
+    system, nutzer = nebenfigur_anweisung(name, text, hauptfiguren, anzahl)
+    d = ollama.json_chat(system, nutzer,
+        {"type": "object", "properties": {"aussehen": {"type": "string"}}, "required": ["aussehen"]},
+        temperatur=0.3, max_ausgabe=300)
+    return _einzeln_sichern(name, planer.eine_zeile(d.get("aussehen")))
+
+
+def nebenfigur_anweisung(name: str, text: str, hauptfiguren: list[str] | None = None, anzahl: int = 0) -> tuple[str, str]:
+    """(Systemtext, Nutzertext) fuer den Nebenfiguren-Vorschlag – fuer Ollama und fuer die Claude/Gemini-Bruecke.
+    v1.27.3: Gruppen bekommen abwechslungsreiche, zum Ort passende Kleidung je Person statt alle Pullover + Jeans."""
     verbot = (" Never give them a costume, uniform, signature outfit, hat or accessory of the main character(s) "
               + ", ".join(hauptfiguren) + ", and say so explicitly (e.g. 'no Santa hats') when the main outfit is a "
               "costume.") if hauptfiguren else ""
     zahl = (f" The group has exactly {anzahl} people – use this number." if anzahl else "")
-    d = ollama.json_chat(
-        "You turn a German or English description of a supporting character or a group of people in a music video "
-        "into ONE concise English line that fixes their look for a video model. For a group: the exact number of "
-        "people and a concrete split instead of vague words like 'mixed genders' (e.g. 'four men and four women, "
-        "aged 25 to 50'), then concrete everyday clothing items with colours (e.g. knit sweaters in green, grey and "
-        "cream with jeans). For a single person or an animal: start with 'A single', then species/age, colours and "
-        "size. Keep what the text says, choose plain consistent clothing where it is vague. No actions, no camera, "
-        "no names of other characters." + zahl + verbot + " Max 45 words.",
-        f"{name}:\n{text}",
-        {"type": "object", "properties": {"aussehen": {"type": "string"}}, "required": ["aussehen"]},
-        temperatur=0.1, max_ausgabe=240)
-    return _einzeln_sichern(name, planer.eine_zeile(d.get("aussehen")))
+    system = ("You turn a German or English description of a supporting character or a group of people in a music "
+              "video into ONE concise English line that fixes their look for a video model. For a group: the exact "
+              "number of people and a concrete split instead of vague words like 'mixed genders' (e.g. 'four men and "
+              "four women, aged 25 to 50'), then VARIED individual outfits that fit the place, season and mood: give "
+              "the people different garments, colours and styles (e.g. 'a navy parka, a camel wool coat, a red puffer "
+              "jacket, a grey hoodie under a denim jacket, a green knit sweater; jeans, chinos, a long skirt; beanies "
+              "and scarves on some'), not one uniform look for everybody. For a single person or an animal: start with "
+              "'A single', then species/age, clothing or colours and size. Keep what the text says. No actions, no "
+              "camera, no names of other characters." + zahl + verbot + " Max 60 words.")
+    return system, f"{name}:\n{text}"
 
 
 def nebenfiguren_ergaenzen(projekt: dict, ollama, melden=print) -> list[str]:
@@ -281,6 +289,8 @@ GRUPPEN_TEXT = re.compile(r"\b(group|crowd|guests|friends|dancers|people|adults|
 UNSCHARF = re.compile(r"\b(out of focus|blurred|blurry|bokeh|shallow depth of field|soft focus|defocused)\b", re.I)
 TOTALE = re.compile(r"\b(wide|extreme wide|full shot|establishing|long shot)\b", re.I)
 GRUPPE_ZUSATZ = "in wide shots they stay in the softly blurred background"
+# v1.27.6: Einer geht noch – Gaeste standen wie Statisten in einer Reihe und schauten in die Kamera
+GRUPPE_LOCKER = "they stand loosely in small groups, never in a line, and do not look at the camera"
 
 
 def ist_gruppe(name: str, text: str = "") -> bool:
@@ -317,7 +327,9 @@ def neben_satz(prompt: str, liste: dict[str, str], hauptfiguren: list[str] | Non
     if not gewaehlt:
         return ""
     teile = [f"{n} = {re.sub(r'[.]+\s+', '; ', t.rstrip('. '))}"
-             + (f", {GRUPPE_ZUSATZ}" if ist_gruppe(n, t) and GRUPPE_ZUSATZ not in t else "") for n, t in gewaehlt]
+             + (f", {GRUPPE_ZUSATZ}" if ist_gruppe(n, t) and GRUPPE_ZUSATZ not in t else "")
+             + (f", {GRUPPE_LOCKER}" if ist_gruppe(n, t) and not re.search(r"\bin a (?:line|row)\b|never in a line", t, re.I) else "")
+             for n, t in gewaehlt]
     if hauptfiguren:
         wer = " and ".join(hauptfiguren)
         teile.append(f"only {wer} {'wears' if len(hauptfiguren) == 1 else 'wear'} the outfit from the fixed look, "
@@ -337,7 +349,9 @@ def gruppe_ohne_aussehen(prompt: str, liste: dict[str, str]) -> str:
 
 
 def _kommt_vor(name: str, text: str) -> bool:
-    return bool(re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text, re.I))
+    # v1.27.5: 'the Market Friends' auch als 'the blurred Market Friends' / 'Market Friends' finden
+    kern = re.sub(r"^(?:the|a|an)\s+", "", str(name or "").strip(), flags=re.I) or name
+    return bool(re.search(rf"(?<![\w-]){re.escape(kern)}(?![\w-])", text, re.I))
 
 
 def einfuegen(prompt: str, briefe: dict[str, str]) -> str:
@@ -360,7 +374,7 @@ def einfuegen(prompt: str, briefe: dict[str, str]) -> str:
 
 def _alten_satz_weg(prompt: str) -> str:
     """Entfernt die eingefuegten Saetze 'Fixed look …', 'Scene …' und 'Other people …' (enden jeweils am ersten '. ')."""
-    for marke in (MARKE, MARKE_ORT, MARKE_NEBEN, MARKE_MOEBEL, "Opening state (continues from the previous clip):"):
+    for marke in (MARKE, MARKE_ORT, MARKE_NEBEN, MARKE_MOEBEL, MARKE_GESANG, "Opening state (continues from the previous clip):"):
         i = prompt.find(marke)
         if i < 0:
             continue
@@ -674,6 +688,51 @@ def uebergabe_einfuegen(jetzt: str, vorher: str, projekt: dict) -> str:
     if drinnen:
         start += drinnen.end()
     return ohne[:start] + satz + ohne[start:]
+
+
+MARKE_GESANG = "Lip-sync:"
+SINGT = re.compile(r"\b(?:sing|sings|singing|sung|belts?|belting|lip-sync\w*|mouths? the (?:words|lyrics))\b", re.I)
+SAENGER_WORT = re.compile(r"\b(?:s[äa]nger\w*|singt|singer|sings|vocal\w*|lead)\b", re.I)
+
+
+def saenger(projekt: dict) -> list[str]:
+    """Wer singt? Eine Figur -> sie; sonst die Figuren, die das Konzept als Saenger beschreibt."""
+    namen = [b.get("label") for b in figuren(projekt) if b.get("label")]
+    if len(namen) == 1:
+        return namen
+    konzept = {str(f.get("name")): str(f.get("beschreibung") or "") for f in
+               ((projekt.get("konzept") or {}).get("figuren") or []) if isinstance(f, dict)}
+    return [n for n in namen if SAENGER_WORT.search(konzept.get(n, ""))]
+
+
+def gesang_alle(prompts: list[dict], fenster: list[dict], projekt: dict) -> list[int]:
+    """v1.27.3: Clips mit gesungenen Zeilen (Whisper-Zeiten), deren Prompt den Saenger nicht singen laesst, bekommen
+    'Lip-sync: Michael sings the words heard in this part …' (sonst kein Lippensync, z. B. Einer geht noch Clip 2).
+    Rueckgabe: Clip-Nummern mit eingesetztem Satz."""
+    if projekt.get("art") == "kurzfilm" or projekt.get("ausschnitt"):
+        return []
+    zeilen = [z for z in ((projekt.get("ausrichtung") or {}).get("zeilen") or [])
+              if z.get("start") is not None and z.get("sicher", True)]
+    wer = saenger(projekt)
+    aus = []
+    for i, p in enumerate(prompts):
+        text = re.sub(re.escape(MARKE_GESANG) + r"[^.]*\.\s*", "", p.get("video_prompt", ""))
+        p["video_prompt"] = text
+        if not wer or i >= len(fenster) or not zeilen:
+            continue
+        a, e = float(fenster[i].get("start_seconds") or 0), float(fenster[i].get("end_seconds") or 0)
+        gesungen = sum(max(0.0, min(e, float(z.get("ende") or z["start"])) - max(a, float(z["start"]))) for z in zeilen)
+        if gesungen < 1.5:
+            continue
+        handlung = re.sub(r"never holds or sings into a microphone", "", _alten_satz_weg(text))
+        if SINGT.search(handlung):
+            continue
+        satz = f"{MARKE_GESANG} {' and '.join(wer)} {'sing' if len(wer) > 1 else 'sings'} the words heard in this part with clear, accurate mouth movements, also while moving or gesturing. "
+        k = text.find("Final state:")
+        k = k if k >= 0 else (text.find("[Shot 2]") if "[Shot 2]" in text else len(text))
+        p["video_prompt"] = text[:k] + satz + text[k:]
+        aus.append(i + 1)
+    return aus
 
 
 MARKE_MOEBEL = "Fixed furniture (identical in every clip):"

@@ -1,4 +1,50 @@
 window.VERSIONEN = [
+  { version: "1.27.6", datum: "12.12.2026", punkte: [
+    "Prompt-Prüfung „Verneinte Person“: „not a person“, „no people“ u. Ä. rufen bei H3 oft erst eine Person herbei – Hinweis, positiv zu beschreiben",
+    "Prompt-Prüfung „Lebensgroße Figur“: Weihnachtsmann-, Schaufenster- oder Engelsfiguren ohne Material/Sockel werden leicht zu echten Menschen und verdoppeln sich – Hinweis auf „carved wooden statue on a round wooden base“",
+    "Prompt-Prüfung „Seite aus Sicht der Figur“: „the statue on his right“ ist bei Blick zur Kamera die linke Bildseite – Hinweis auf „on the right side of the frame“",
+    "Gruppen (Gäste, Freunde …) bekommen automatisch „they stand loosely in small groups, never in a line, and do not look at the camera“",
+    "Nachdreh: Lippensync-Satz auch beim Neudrehen einzelner Clips",
+    "Beim Prüfen eine Warnung, wenn in einem Clip die Ortsbeschreibung fehlt"
+  ], punkte_en: [
+    "Prompt check “negated person”: “not a person”, “no people” etc. often summon a person in H3 – hint to describe positively",
+    "Prompt check “life-size figure”: Santa, mannequin or angel figures without material/base easily become real people and duplicate – hint to “carved wooden statue on a round wooden base”",
+    "Prompt check “side from the character's view”: “the statue on his right” is the left side of the frame when facing the camera – hint to “on the right side of the frame”",
+    "Groups (guests, friends …) automatically get “they stand loosely in small groups, never in a line, and do not look at the camera”",
+    "Reshoot: lip-sync sentence also when reshooting single clips",
+    "Warning when checking if a clip is missing the location description"
+  ]},
+  { version: "1.27.5", datum: "12.12.2026", punkte: [
+    "Nebenfiguren mit Artikel im Namen („the Market Friends“) werden auch gefunden, wenn der Prompt „the blurred Market Friends“ schreibt – vorher fehlte in solchen Clips ihr festes Aussehen (Einer geht noch: Clip 7 und 20)"
+  ], punkte_en: [
+    "Supporting characters with an article in the name (“the Market Friends”) are now also found when the prompt says “the blurred Market Friends” – previously their fixed look was missing in such clips (Einer geht noch: clips 7 and 20)"
+  ]},
+  { version: "1.27.4", datum: "12.12.2026", punkte: [
+    "Neues Rendern nach einem Abbruch oder einem verwaisten Auftrag: Der neue Auftrag wird wieder normal verfolgt (vorher blieb die Markierung „frühere Maestro-Verbindung“ hängen)"
+  ], punkte_en: [
+    "Rendering again after a cancel or an orphaned job: the new job is tracked normally again (previously the “earlier Maestro connection” flag stuck)"
+  ]},
+  { version: "1.27.3", datum: "12.12.2026", punkte: [
+    "Lippensync: Clips, in denen laut Whisper gesungen wird, deren Prompt den Sänger aber nicht singen lässt, bekommen beim Prüfen „Lip-sync: Michael sings the words heard in this part …“ (vorher fehlte der Lippensync z. B. in Clip 2 von „Einer geht noch“)",
+    "Nebenfiguren: Neben 🤖 Ollama gibt es jetzt ✨ Claude und ✨ Gemini (kostenlos per Kopieren) für das Aussehen",
+    "Nebenfiguren: Gruppen bekommen abwechslungsreiche, zum Ort passende Kleidung je Person statt alle Pullover und Jeans",
+    "Einzelstücke: Auch Figuren, Statuen und Schneemänner („the single … Santa Claus figure“) bekommen „exactly one … in the whole scene“ – gegen einen zweiten Weihnachtsmann"
+  ], punkte_en: [
+    "Lip-sync: clips in which Whisper hears singing but whose prompt does not let the singer sing get “Lip-sync: Michael sings the words heard in this part …” when checked (lip-sync was missing e.g. in clip 2 of “Einer geht noch”)",
+    "Supporting characters: besides 🤖 Ollama there are now ✨ Claude and ✨ Gemini (free via copy and paste) for the look",
+    "Supporting characters: groups get varied clothing per person that fits the place instead of everyone in sweaters and jeans",
+    "Single items: figures, statues and snowmen (“the single … Santa Claus figure”) also get “exactly one … in the whole scene” – against a second Santa"
+  ]},
+  { version: "1.27.2", datum: "12.12.2026", punkte: [
+    "Update wird abgelehnt, solange Maestro für das geladene Projekt rendert: Der Neustart beendet die Maestro-Sitzung, danach darf der Assistent den laufenden Auftrag nicht mehr verfolgen oder abbrechen (Maestro bindet Aufträge an die Sitzung)"
+  ], punkte_en: [
+    "Updates are refused while Maestro renders the loaded project: the restart ends the Maestro session, and afterwards the assistant may no longer track or cancel the running job (Maestro binds jobs to the session)"
+  ]},
+  { version: "1.27.1", datum: "12.12.2026", punkte: [
+    "Neuer Knopf „⏹ Rendern abbrechen“ im Reiter „Live“, solange gerendert wird (mit Rückfrage). Der Assistent stoppt den Auftrag in Maestro über Agent Access; fertige Clips bleiben erhalten. Danach kann man den Plan ändern (z. B. Gäste), neu prüfen lassen und neu rendern"
+  ], punkte_en: [
+    "New button “⏹ Cancel rendering” in the “Live” tab while rendering (asks first). The assistant stops the job in Maestro via Agent Access; finished clips are kept. Afterwards you can change the plan (e.g. guests), have it checked again and render again"
+  ]},
   { version: "1.27.0", datum: "12.12.2026", punkte: [
     "Fluss zwischen den Clips: Die Übergabe am Anfang jedes Clips nennt jetzt auch den Bildausschnitt, auf dem der vorige Clip endete („the previous clip ended on a close-up“)",
     "Prompt-Prüfung „Fluss“: gelbe Warnung, wenn der Ausschnitt ohne gewollten Schnitt springt (z. B. Totale → Nahaufnahme) oder eine Bewegung abreißt (voriger Clip endet im Gehen, dieser beginnt im Stand). Gewollte Schnitte beginnen Shot 1 mit „Cut:“",

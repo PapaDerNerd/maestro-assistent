@@ -141,7 +141,7 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "✨ Self Refiner für dieses Video (nur H3 Fused, ca. 50 % mehr Renderzeit – nach einem Benchmark gilt dein gemessener Wert) – nach dem Umschalten „Änderungen prüfen lassen“": "✨ Self Refiner for this video (H3 Fused only, approx. 50 % more render time – after a benchmark your measured value applies) – after switching, click “Check changes”",
 "Änderungen prüfen lassen": "Check changes",
 "👥 Nebenfiguren – festes Aussehen": "👥 Supporting characters – fixed look",
-"Personen und Gruppen ohne Referenzbild (Gäste, Tante, Tänzer …). Ihr Aussehen kommt wortgleich in jeden Clip, in dem der Name vorkommt – zusammen mit dem Satz, dass niemand sonst das Outfit der Hauptfigur trägt. Ohne das gibt H3 Gästen gern dasselbe Outfit wie der Hauptfigur. Den Vorschlag macht Ollama aus dem Konzept; Text auf Englisch. Nach einer Änderung „Änderungen prüfen lassen“ (gilt auch für jeden Nachdreh).": "People and groups without a reference image (guests, aunt, dancers …). Their look is inserted word for word into every clip that mentions the name – together with a sentence that nobody else wears the main character’s outfit. Without it, H3 likes to give guests the same outfit as the main character. Ollama makes the suggestion from the concept; text in English. After a change, click “Check changes” (also applies to every reshoot).",
+"Personen und Gruppen ohne Referenzbild (Gäste, Tante, Tänzer …). Ihr Aussehen kommt wortgleich in jeden Clip, in dem der Name vorkommt – zusammen mit dem Satz, dass niemand sonst das Outfit der Hauptfigur trägt. Ohne das gibt H3 Gästen gern dasselbe Outfit wie der Hauptfigur. Den Vorschlag macht Ollama aus dem Konzept – oder Claude bzw. Gemini (kostenlos per Kopieren); Text auf Englisch. Nach einer Änderung „Änderungen prüfen lassen“ (gilt auch für jeden Nachdreh).": "People and groups without a reference image (guests, aunt, dancers …). Their look is inserted word for word into every clip that mentions the name – together with a sentence that nobody else wears the main character’s outfit. Without it, H3 likes to give guests the same outfit as the main character. Ollama suggests it from the concept – or Claude or Gemini (free via copy and paste); text in English. After a change, click “Check changes” (also applies to every reshoot).",
 "🧪 Testlauf (Probeclip)": "🧪 Test run (sample clip)",
 "Rendert <b>einen</b> Clip – zum schnellen Prüfen von Gesichtern, Stimmen, Hochformat und Dialog, bevor der ganze Film läuft. Der Hauptplan bleibt unverändert. Für <b>A/B-Vergleiche</b> denselben Clip mit festem Seed und je einer geänderten Einstellung rendern.": "Renders <b>one</b> clip – to quickly check faces, voices, portrait format and dialogue before the whole film runs. The main plan stays unchanged. For <b>A/B comparisons</b> render the same clip with a fixed seed and one changed setting each.",
 "Clip": "Clip",
@@ -477,5 +477,18 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "Nicht geeignet": "Not suitable",
 "an": "on",
 "aus": "off",
-"läuft seit": "running for"
+"läuft seit": "running for",
+"Ja, abbrechen": "Yes, cancel",
+"Nein": "No",
+"Wirklich abbrechen? Fertige Clips bleiben erhalten, die übrigen werden nicht mehr gerendert.": "Really cancel? Finished clips are kept, the remaining ones will not be rendered.",
+"Rendern abbrechen": "Cancel rendering",
+"Maestro wird gestoppt …": "Stopping Maestro …",
+"Abgebrochen. Fertige Clips bleiben erhalten – Plan ändern und neu prüfen lassen.": "Cancelled. Finished clips are kept – change the plan and have it checked again.",
+"⏹ Rendern abbrechen": "⏹ Cancel rendering",
+"Antwort von Claude/Gemini hier einfügen": "Paste the answer from Claude/Gemini here",
+"Auftrag kopiert – dort mit Strg+V einfügen, Antwort kopieren und hier einfügen.": "Request copied – paste it there with Ctrl+V, copy the answer and paste it here.",
+"Kopieren ging nicht automatisch. Bitte im Browser die Zwischenablage erlauben und erneut klicken.": "Copying did not work automatically. Please allow the clipboard in the browser and click again.",
+"Vorschlag eingesetzt – mit 💾 speichern, dann „Änderungen prüfen lassen“.": "Suggestion inserted – save with 💾, then “Check changes”.",
+"Vorschlag von Claude (kostenlos per Kopieren)": "Suggestion from Claude (free via copy and paste)",
+"Vorschlag von Gemini (kostenlos per Kopieren)": "Suggestion from Gemini (free via copy and paste)"
 });

@@ -2,6 +2,38 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.27.6 (12.12.2026)
+
+- Prompt-Prüfung „Verneinte Person“: „not a person“, „no people“ u. Ä. rufen bei H3 oft erst eine Person herbei – Hinweis, positiv zu beschreiben
+- Prompt-Prüfung „Lebensgroße Figur“: Weihnachtsmann-, Schaufenster- oder Engelsfiguren ohne Material/Sockel werden leicht zu echten Menschen und verdoppeln sich – Hinweis auf „carved wooden statue on a round wooden base“
+- Prompt-Prüfung „Seite aus Sicht der Figur“: „the statue on his right“ ist bei Blick zur Kamera die linke Bildseite – Hinweis auf „on the right side of the frame“
+- Gruppen (Gäste, Freunde …) bekommen automatisch „they stand loosely in small groups, never in a line, and do not look at the camera“
+- Nachdreh: Lippensync-Satz auch beim Neudrehen einzelner Clips
+- Beim Prüfen eine Warnung, wenn in einem Clip die Ortsbeschreibung fehlt
+
+## 1.27.5 (12.12.2026)
+
+- Nebenfiguren mit Artikel im Namen („the Market Friends“) werden auch gefunden, wenn der Prompt „the blurred Market Friends“ schreibt – vorher fehlte in solchen Clips ihr festes Aussehen (Einer geht noch: Clip 7 und 20)
+
+## 1.27.4 (12.12.2026)
+
+- Neues Rendern nach einem Abbruch oder einem verwaisten Auftrag: Der neue Auftrag wird wieder normal verfolgt (vorher blieb die Markierung „frühere Maestro-Verbindung“ hängen)
+
+## 1.27.3 (12.12.2026)
+
+- Lippensync: Clips, in denen laut Whisper gesungen wird, deren Prompt den Sänger aber nicht singen lässt, bekommen beim Prüfen „Lip-sync: Michael sings the words heard in this part …“ (vorher fehlte der Lippensync z. B. in Clip 2 von „Einer geht noch“)
+- Nebenfiguren: Neben 🤖 Ollama gibt es jetzt ✨ Claude und ✨ Gemini (kostenlos per Kopieren) für das Aussehen
+- Nebenfiguren: Gruppen bekommen abwechslungsreiche, zum Ort passende Kleidung je Person statt alle Pullover und Jeans
+- Einzelstücke: Auch Figuren, Statuen und Schneemänner („the single … Santa Claus figure“) bekommen „exactly one … in the whole scene“ – gegen einen zweiten Weihnachtsmann
+
+## 1.27.2 (12.12.2026)
+
+- Update wird abgelehnt, solange Maestro für das geladene Projekt rendert: Der Neustart beendet die Maestro-Sitzung, danach darf der Assistent den laufenden Auftrag nicht mehr verfolgen oder abbrechen (Maestro bindet Aufträge an die Sitzung)
+
+## 1.27.1 (12.12.2026)
+
+- Neuer Knopf „⏹ Rendern abbrechen“ im Reiter „Live“, solange gerendert wird (mit Rückfrage). Der Assistent stoppt den Auftrag in Maestro über Agent Access; fertige Clips bleiben erhalten. Danach kann man den Plan ändern (z. B. Gäste), neu prüfen lassen und neu rendern
+
 ## 1.27.0 (12.12.2026)
 
 - Fluss zwischen den Clips: Die Übergabe am Anfang jedes Clips nennt jetzt auch den Bildausschnitt, auf dem der vorige Clip endete („the previous clip ended on a close-up“)

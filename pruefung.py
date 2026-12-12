@@ -274,6 +274,16 @@ def _saetze(text: str) -> list[str]:
     return [s for s in re.split(r"(?<=[.!?])\s+", text or "") if s.strip()]
 
 
+PERSON_VERNEINT = re.compile(r"\b(?:not|no|never|nor)\s+(?:a\s+|an\s+|any\s+)?(?:real\s+|living\s+|actual\s+)?"
+                             r"(?:person|people|human|humans|man|woman|men|women)\b", re.I)
+FIGUR_LEBENSECHT = re.compile(r"\b(?:life-size|life-sized|full-size|human-size)\b[^.;]{0,50}?\b(?:figure|statue|mannequin|doll|"
+                              r"scarecrow|santa claus|santa|snowman|soldier|angel)\b|\b(?:mannequin|wax figure|scarecrow)\b", re.I)
+FIGUR_MATERIAL = re.compile(r"\b(?:carved|wooden base|round base|on a base|pedestal|wood grain|plaster|stone|bronze|"
+                            r"porcelain|papier|cardboard|cut-out|faded paint|chipped paint)\b", re.I)
+SEITE_RELATIV_DING = re.compile(r"\b(?:figure|statue|table|stall|counter|tree|lamp|lantern|mug|cup|door|doorway|window|"
+                                r"fireplace|car|bar|sofa|couch|bench|piano|mirror)\b[^.;,]{0,40}?\b(?:on|to) (?:his|her) (?:right|left)\b", re.I)
+
+
 def vorbeugung(prompt: str, figuren: list[str] | None = None) -> list[dict]:
     """Typische H3-Fehler, die sich im Prompt ankuendigen (Lehmspur, Spiegel-Doppelgaenger, durch Moebel gehen …)."""
     import steckbrief as sb
@@ -328,6 +338,18 @@ def vorbeugung(prompt: str, figuren: list[str] | None = None) -> list[dict]:
     elif seiten_fehlen(prompt, namen):
         w.append({"regel": "seite", "stufe": "gelb", "fund": "links/rechts", "korrigierbar": False,
                   "text": "Mehrere Figuren und Bewegung, aber nirgends steht, wer links und wer rechts im Bild ist – H3 vertauscht dann gern die Seiten zwischen Clips. Z. B. „Viktor on the left side of the frame, Raven on the right“, auch im „Final state“."})
+    m = PERSON_VERNEINT.search(text)   # v1.27.6: "not a person" ruft eine Person erst herbei
+    if m:
+        w.append({"regel": "verneint", "stufe": "gelb", "fund": m.group(0), "korrigierbar": False,
+                  "text": "Verneinte Person („not a person“, „no people“ …) – H3 liest oft nur das Hauptwort und setzt eine zusätzliche Figur ins Bild. Positiv beschreiben, was zu sehen ist (z. B. „clearly a painted wooden decoration“)."})
+    m = FIGUR_LEBENSECHT.search(text)   # v1.27.6: lebensgrosse Figur wird zum Menschen und verdoppelt sich
+    if m and not FIGUR_MATERIAL.search(text):
+        w.append({"regel": "figur_echt", "stufe": "gelb", "fund": m.group(0)[:60], "korrigierbar": False,
+                  "text": "Lebensgroße Figur ohne Material/Sockel – H3 macht daraus leicht einen echten Menschen und verdoppelt ihn (zweiter Weihnachtsmann). Material nennen: „carved wooden statue on a round wooden base, visible wood grain“."})
+    m = SEITE_RELATIV_DING.search(text)   # v1.27.6: "the Santa figure on his right" war seine linke Seite
+    if m:
+        w.append({"regel": "seite_relativ", "stufe": "gelb", "fund": m.group(0)[-60:], "korrigierbar": False,
+                  "text": "„on his/her right/left“ ist aus Sicht der Figur – schaut sie zur Kamera, ist das die andere Bildseite. Für Gegenstände besser „on the right side of the frame“."})
     for fl in fluss(prompt):   # v1.27.0: Ausschnitt- und Bewegungs-Sprung zwischen Clips
         w.append(fl)
     m = re.search(r"Opening state \(continues from the previous clip\):\s*([^.]*)\.", prompt or "")
