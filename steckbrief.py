@@ -160,14 +160,16 @@ def einzelstuecke(text: str) -> list[str]:
 
 def alles_einfuegen(prompt: str, projekt: dict) -> str:
     """Figuren-Steckbriefe, Ort, Mikro-Regel und Nebenfiguren in Shot 1 einsetzen (idempotent)."""
+    dinge = gegenstaende(projekt)
+    if dinge:   # v1.29.0: volle Beschreibung im Text -> kurzer Name (genau einmal beschrieben, im festen Satz)
+        prompt = dinge_kuerzen(_dinge_weg(prompt or ""), dinge)
     neu = einfuegen(prompt, steckbriefe(projekt))
     rest = _alten_satz_weg(neu)
     ort_satz = szenen_satz(rest, orte(projekt), ohne_mikro(projekt))
     einzeln = einzelstuecke(rest)
     if ort_satz and einzeln:   # v1.24.0: doppelte Kerzenleuchter u. Ae. vermeiden
         ort_satz = ort_satz.rstrip()[:-1] + "; exactly one " + " and one ".join(einzeln) + " in the whole scene. "
-    satz = ort_satz + neben_satz(rest, nebenfiguren(projekt),
-                                                                              list(steckbriefe(projekt)))
+    satz = ort_satz + neben_satz(rest, nebenfiguren(projekt), list(steckbriefe(projekt))) + dinge_satz(rest + " " + _start_text(prompt), dinge)
     if not satz:
         return neu
     m = re.match(r"\s*\[Shot 1\]\s*", neu)
@@ -314,7 +316,13 @@ GRUPPE_LOCKER = ("spread out in small clusters of two or three at different dept
 
 def ist_gruppe(name: str, text: str = "") -> bool:
     """Gruppe statt Einzelperson (Party Friends, eight guests …)?"""
-    return bool(GRUPPE.search(name or "") or GRUPPEN_TEXT.search(text or ""))
+    if GRUPPE.search(name or ""):
+        return True
+    # v1.29.1: "Jonas = one of the Market Friends: a man …" ist eine Einzelperson, keine Gruppe
+    if re.match(r"\s*(?:a|an|one)\s+(?:(?:young|old|older|tall|short|[\w-]+-year-old)\s+)?(?:man|woman|boy|girl|person|guy|lady)\b|"
+                r"\s*one of the\b", text or "", re.I):
+        return False
+    return bool(GRUPPEN_TEXT.search(text or ""))
 
 
 def gruppe_im_prompt(prompt: str, liste: dict[str, str]) -> bool:
@@ -393,7 +401,7 @@ def einfuegen(prompt: str, briefe: dict[str, str]) -> str:
 
 def _alten_satz_weg(prompt: str) -> str:
     """Entfernt die eingefuegten Saetze 'Fixed look …', 'Scene …' und 'Other people …' (enden jeweils am ersten '. ')."""
-    for marke in (MARKE, MARKE_ORT, MARKE_NEBEN, MARKE_MOEBEL, MARKE_GESANG, "Opening state (continues from the previous clip):"):
+    for marke in (MARKE, MARKE_ORT, MARKE_NEBEN, MARKE_DINGE, MARKE_MOEBEL, MARKE_GESANG, "Opening state (continues from the previous clip):"):
         i = prompt.find(marke)
         if i < 0:
             continue
@@ -701,7 +709,7 @@ def uebergabe_einfuegen(jetzt: str, vorher: str, projekt: dict) -> str:
         return ohne
     m = re.match(r"\s*\[Shot 1\]\s*", ohne)
     start = m.end() if m else 0
-    for marke in (MARKE, MARKE_ORT, MARKE_NEBEN):   # hinter die festen Saetze
+    for marke in (MARKE, MARKE_ORT, MARKE_NEBEN, MARKE_DINGE):   # hinter die festen Saetze
         i = ohne.find(marke, start)
         if i >= 0:
             e = ohne.find(". ", i)
@@ -809,3 +817,136 @@ def uebergaben_alle(prompts: list[dict], projekt: dict) -> int:
     if prompts:
         prompts[0]["video_prompt"] = _start_weg(prompts[0].get("video_prompt", ""))
     return n
+
+
+# --- Feste Gegenstaende (v1.29.0) ---------------------------------------------------------------------------
+# Problem (Einer geht noch, 13.12.2026): Die Weihnachtsmann-Statue stand mal links, mal rechts der Bude und hob mal
+# die Arme – die Lage stand nur in Clip 1 ("at the stall's right front corner"), sonst "at its corner", eine Haltung
+# nirgends. In Clip 5 stand sie im selben Shot zweimal im Text (Startzustand + volle Beschreibung) -> zwei Statuen.
+# Loesung wie beim Ort: ein fester Satz mit Aussehen, Lage und Haltung, wortgleich in jedem Clip, der den Gegenstand
+# nennt; im Handlungstext steht danach nur noch der kurze Name.
+
+MARKE_DINGE = "Fixed objects (identical in every clip):"
+DING_WORT = re.compile(r"\b(statue|figure|sculpture|snowman|mannequin|scarecrow|fountain|christmas tree|tree)\b", re.I)
+HALTUNG_STANDARD = {
+    "statue": "facing the camera, both carved arms resting straight down at its sides, the pose never changes",
+    "figure": "facing the camera, both arms resting straight down at its sides, the pose never changes",
+    "sculpture": "facing the camera, the pose never changes",
+    "mannequin": "facing the camera, both arms resting straight down at its sides, the pose never changes",
+    "scarecrow": "facing the camera, both arms stretched out to the sides, the pose never changes",
+    "snowman": "facing the camera",
+}
+LAGE_VAGE = re.compile(r"\s*,?\s*\b(?:stands? |is |sits? )?(?:at its (?:corner|side|edge|base)|at the corner|in the corner|"
+                       r"nearby|close by|next to it|beside it|somewhere(?: [\w-]+){0,3})\b", re.I)
+
+
+def _start_text(prompt: str) -> str:
+    i = (prompt or "").find(MARKE_START)
+    return prompt[i:prompt.find(". ", i) + 1] if i >= 0 else ""
+
+
+def _dinge_weg(prompt: str) -> str:
+    return re.sub(re.escape(MARKE_DINGE) + r"[^.]*\.\s*", "", prompt or "")
+
+
+def gegenstaende(projekt: dict) -> list[dict]:
+    """[{name, aussehen, lage, haltung, bild}] – nur Eintraege mit Name und Aussehen."""
+    aus = []
+    for g in projekt.get("gegenstaende") or []:
+        if not isinstance(g, dict):
+            continue
+        name = planer.eine_zeile(g.get("name")).strip()
+        aussehen = planer.eine_zeile(g.get("aussehen")).strip().rstrip(".")
+        if name and aussehen:
+            aus.append({"name": name, "aussehen": aussehen, "lage": planer.eine_zeile(g.get("lage")).strip().rstrip("."),
+                        "haltung": planer.eine_zeile(g.get("haltung")).strip().rstrip("."), "bild": str(g.get("bild") or "")})
+    return aus
+
+
+def _kern(text: str) -> str:
+    """Beschreibung ohne fuehrendes 'a single' / 'the' / 'one'."""
+    return re.sub(r"^(?:(?:a|an|the|one)\s+)?(?:single\s+)?", "", (text or "").strip(), flags=re.I)
+
+
+def ding_hauptwort(g: dict) -> str:
+    m = list(DING_WORT.finditer(g.get("name", ""))) or list(DING_WORT.finditer(g.get("aussehen", "")))
+    return m[-1].group(1).lower() if m else ""
+
+
+def _ding_kommt_vor(g: dict, text: str, alle: list[dict]) -> bool:
+    if _kommt_vor(g["name"], text) or _kern(g["aussehen"]).lower() in (text or "").lower():
+        return True
+    wort = ding_hauptwort(g)   # "the Santa statue" findet auch "the wooden statue", wenn es nur eine Statue gibt
+    return bool(wort) and sum(ding_hauptwort(x) == wort for x in alle) == 1 and \
+        bool(re.search(rf"\b{re.escape(wort)}\b", text or "", re.I))
+
+
+def dinge_kuerzen(prompt: str, liste: list[dict]) -> str:
+    """Volle Beschreibung im Handlungstext -> kurzer Name; vage Lage ("at its corner") dahinter weg (Lage steht fest)."""
+    for g in liste:
+        kern = _kern(g["aussehen"])
+        if len(kern) > 25:
+            muster = r"\b(?:(?:a|an|the|one)\s+)?(?:single\s+)?" + r"\s+".join(map(re.escape, kern.split()))
+            prompt = re.sub(muster, g["name"], prompt, flags=re.I)
+        if g.get("lage"):
+            prompt = re.sub(rf"({re.escape(g['name'])}){LAGE_VAGE.pattern}", r"\1", prompt, flags=re.I)
+    return prompt
+
+
+def dinge_satz(prompt: str, liste: list[dict]) -> str:
+    """'Fixed objects (identical in every clip): the Santa statue = …; it stands …, facing …; it never moves … .'"""
+    teile = []
+    for g in liste:
+        if not _ding_kommt_vor(g, prompt, liste):
+            continue
+        t = f"{g['name']} = {re.sub(r'[.]+\s+', '; ', g['aussehen'])}"
+        lage = re.sub(r"^(?:it\s+)?", "", g.get("lage") or "", flags=re.I)
+        haltung = g.get("haltung") or HALTUNG_STANDARD.get(ding_hauptwort(g), "")
+        if lage:
+            t += f"; it {lage if re.match(r'(?:stands?|is|sits?|hangs?|lies)\b', lage) else 'stands ' + lage}"
+        if haltung:
+            t += f", {haltung}"
+        t += "; it never moves and exists exactly once in the whole scene"
+        teile.append(t)
+    return (MARKE_DINGE + " " + "; ".join(teile) + ". ") if teile else ""
+
+
+VORSCHLAG = re.compile(r"\b(?:a|the) single ((?:(?!\bsingle\b|\bstands?\b)[^.;]){0,160}?\b(?:statue|figure|sculpture|snowman|mannequin|scarecrow)\b"
+                       r"[^.;]{0,260}?)(?=\s+(?:stands?|is|sits?|at (?:its|the)|on the (?:cobblestones|floor|ground))\b|;|\.\s|$)", re.I)
+LAGE_SATZ = re.compile(r"\s+((?:stands? )?(?:on the [\w ]{3,30}? )?(?:at|in front of|beside|next to|on|to the (?:left|right) of) "
+                       r"the [\w' -]{3,60})", re.I)
+
+
+def gegenstaende_vorschlagen(prompts: list[dict]) -> list[dict]:
+    """Statuen/Figuren aus den Prompts: laengste Beschreibung, erste genaue Lage, Standard-Haltung. Nur Vorschlag."""
+    funde: dict[str, dict] = {}
+    for p in prompts:
+        text = _alten_satz_weg(p.get("video_prompt", "") if isinstance(p, dict) else str(p))
+        for m in VORSCHLAG.finditer(text):
+            besch = m.group(1).strip(" ,")
+            wort = DING_WORT.findall(besch)[0].lower() if DING_WORT.findall(besch) else ""
+            if not wort:
+                continue
+            f = funde.setdefault(wort, {"aussehen": "", "lage": "", "anzahl": 0})
+            f["anzahl"] += 1
+            if len(besch) > len(f["aussehen"]):
+                f["aussehen"] = besch
+            l = LAGE_SATZ.match(text[m.end():])
+            if l and not f["lage"] and re.search(r"\b(left|right|front|back|corner|end|centre|center)\b", l.group(1), re.I):
+                f["lage"] = l.group(1).strip()
+    aus = []
+    for wort, f in funde.items():
+        eigen = re.findall(r"\b[A-Z][a-z]+\b", f["aussehen"])   # "Santa Claus" -> "the Santa statue"
+        name = "the " + (eigen[0] + " " if eigen else "") + wort
+        aus.append({"name": name, "aussehen": "a single " + f["aussehen"], "lage": f["lage"],
+                    "haltung": HALTUNG_STANDARD.get(wort, ""), "bild": "", "vorschlag": True})
+    return aus
+
+
+def gegenstand_bild_prompt(g: dict) -> str:
+    """Prompt fuer ein Referenzbild des Gegenstands (freigestellt, frontal, neutral)."""
+    haltung = g.get("haltung") or HALTUNG_STANDARD.get(ding_hauptwort(g), "")
+    return (f"Product-style reference photo of {_kern(g['aussehen']) and 'a ' + _kern(g['aussehen'])}"
+            + (f", {haltung}" if haltung else "")
+            + ". Full view from the front, centered, the whole object visible from top to bottom, plain light grey "
+              "studio background, soft even light, sharp detail, no people, no text, no watermark.")

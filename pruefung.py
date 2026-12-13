@@ -289,6 +289,31 @@ SEITE_RELATIV_DING = re.compile(r"\b(?:figure|statue|table|stall|counter|tree|la
                                 r"fireplace|car|bar|sofa|couch|bench|piano|mirror)\b[^.;,]{0,40}?\b(?:on|to) (?:his|her) (?:right|left)\b", re.I)
 
 
+KONTAKT_UNBENANNT = re.compile(r"\b(?:(?:puts?|wraps?|has|with|throws?|drapes?|slings?) (?:his|her|their|an|one) (?:left |right )?arms? around|"
+                               r"arms? around|arm in arm with|links? arms with|hugs?|embraces?|holds? hands with|takes? the hand of|"
+                               r"dances? with|kisses?|leans? (?:on|against))\s+(?:the shoulders of\s+|the waist of\s+)?"
+                               r"(?:one|a|an|another|some|one of the)\s+(?:[\w-]+\s+){0,3}?(?:friends?|guests?|woman|man|person|stranger|"
+                               r"girl|guy|lady|member|dancer|partygoer|reveller|onlooker|\w*[A-Z][a-z]+ Friends?)\b")
+LAGE_UNGENAU = re.compile(r"\b(?:at its (?:corner|side|edge)|at the corner|in the corner|nearby|close by|next to it|beside it|somewhere)\b", re.I)
+DING_FEST = "Fixed objects (identical in every clip):"
+DING_VOLL = re.compile(r"\b(?:a|the) single (?:[\w-]+,? ){0,6}?(statue|figure|sculpture|snowman|mannequin|scarecrow)\b", re.I)
+
+
+def ding_doppelt(prompt: str) -> str:
+    """v1.29.0: Statue/Figur im selben Shot zweimal vorgestellt ('the Santa statue' im Startzustand + 'a single … statue')."""
+    import steckbrief as sb
+    if DING_FEST in (prompt or ""):
+        return ""
+    i = (prompt or "").find(sb.MARKE_START)
+    start = prompt[i:prompt.find(". ", i) + 1] if i >= 0 else ""
+    shot1 = re.split(r"\[Shot 2\]", sb._alten_satz_weg(prompt or ""))[0]
+    for m in DING_VOLL.finditer(shot1):
+        wort = m.group(1).lower()
+        if re.search(rf"\b{wort}\b", start, re.I) or len(re.findall(rf"\b(?:a|the) single (?:[\w-]+,? ){{0,6}}?{wort}\b", shot1, re.I)) > 1:
+            return m.group(0)[:60]
+    return ""
+
+
 def vorbeugung(prompt: str, figuren: list[str] | None = None) -> list[dict]:
     """Typische H3-Fehler, die sich im Prompt ankuendigen (Lehmspur, Spiegel-Doppelgaenger, durch Moebel gehen …)."""
     import steckbrief as sb
@@ -373,6 +398,31 @@ def vorbeugung(prompt: str, figuren: list[str] | None = None) -> list[dict]:
     if m:
         w.append({"regel": "seite_relativ", "stufe": "gelb", "fund": m.group(0)[-60:], "korrigierbar": False,
                   "text": "„on his/her right/left“ ist aus Sicht der Figur – schaut sie zur Kamera, ist das die andere Bildseite. Für Gegenstände besser „on the right side of the frame“."})
+    for s in _saetze(text):   # v1.29.0: Arm in Arm mit "one Market Friend" -> im naechsten Clip eine andere Person
+        m = KONTAKT_UNBENANNT.search(s)
+        if m:
+            im_ende = any(KONTAKT_UNBENANNT.search(z) for z in re.findall(r"(?:Final state|Opening state \(continues from the previous clip\)):[^.]*", prompt or ""))
+            w.append({"regel": "partner", "stufe": "rot" if im_ende else "gelb", "fund": m.group(0)[:60], "korrigierbar": False,
+                      "text": "Berührung mit einer Person ohne Namen („one Market Friend“, „a guest“) – H3 rendert jeden Clip allein und erfindet "
+                              "im nächsten Clip eine andere Person (Einer geht noch: Arm in Arm, Clip 7 mit jemand anderem). "
+                              "Der Person einen Namen und ein festes Aussehen geben (Seite 2 „Nebenfiguren“, z. B. „Jonas = man in a navy parka …“) "
+                              "und überall diesen Namen verwenden – oder die Berührung im selben Clip wieder lösen."})
+            break
+    if FIGUR_ORTSFEST.search(text) and DING_FEST not in (prompt or ""):   # v1.29.0: "at its corner" ohne Bildseite
+        for s in _saetze(text):
+            m = LAGE_UNGENAU.search(s)
+            if m and FIGUR_ORTSFEST.search(s) and not re.search(r"\b(?:left|right)\b", s[max(0, m.start() - 80):m.end() + 40], re.I):
+                w.append({"regel": "lage_ungenau", "stufe": "gelb", "fund": m.group(0).strip()[:60], "korrigierbar": False,
+                          "text": "Ungenaue Lage („at its corner“, „nearby“) – welche Ecke, welche Seite? H3 stellt die Figur dann in jedem Clip woanders hin "
+                                  "(Einer geht noch: Weihnachtsmann mal links, mal rechts der Bude). Genau und immer gleich: „at the stall's right front corner“ – "
+                                  "am sichersten als fester Gegenstand auf Seite 2."})
+                break
+    doppelt = ding_doppelt(prompt)
+    if doppelt:
+        w.append({"regel": "ding_doppelt", "stufe": "gelb", "fund": doppelt, "korrigierbar": False,
+                  "text": f"„{doppelt}“ wird im selben Shot zweimal vorgestellt (z. B. im Startzustand und noch einmal mit voller Beschreibung) – "
+                          "H3 setzt ihn dann doppelt ins Bild (Einer geht noch, Clip 5: zwei Weihnachtsmänner). Einmal beschreiben, danach nur „the …“ – "
+                          "oder als festen Gegenstand auf Seite 2 anlegen, dann kürzt der Assistent automatisch."})
     for fl in fluss(prompt):   # v1.27.0: Ausschnitt- und Bewegungs-Sprung zwischen Clips
         w.append(fl)
     m = re.search(r"Opening state \(continues from the previous clip\):\s*([^.]*)\.", prompt or "")

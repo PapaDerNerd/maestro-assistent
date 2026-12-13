@@ -20,7 +20,9 @@ from ollama_client import OllamaFehler
 from pathlib import Path
 from planung import SONG_ANALYSE, claude_uebernehmen, erneut_pruefen, konzept_neu, plan_erstellen, prompts_schreiben, song_analysieren
 from render import rendern, testlauf_starten, testlauf_status, testlauf_vorbereiten
-from zustand import AKTUELL, im_hintergrund, oeffentliches_projekt, ollama, ollama_bild
+from zustand import AKTUELL, CONFIG, im_hintergrund, mcp, oeffentliches_projekt, ollama, ollama_bild
+import bildgen
+import galerie as galerie_ordner
 
 
 NICHT = object()   # "Route gehoert nicht zu diesem Modul"
@@ -44,7 +46,32 @@ def nebenfiguren_liste() -> list[dict]:
     return aus
 
 
+def gegenstaende_liste() -> list[dict]:
+    """v1.29.0: feste Gegenstaende fuer Seite 2 (mit Clips, in denen sie vorkommen)."""
+    alle = steckbrief.gegenstaende(AKTUELL)
+    clips = AKTUELL.get("prompts") or []
+    aus = []
+    for g in AKTUELL.get("gegenstaende") or []:
+        if not isinstance(g, dict):
+            continue
+        voll = next((x for x in alle if x["name"] == g.get("name")), None)
+        in_clips = [i + 1 for i, p in enumerate(clips) if voll and steckbrief._ding_kommt_vor(voll, (p or {}).get("video_prompt", ""), alle)]
+        aus.append({"name": g.get("name", ""), "aussehen": g.get("aussehen", ""), "lage": g.get("lage", ""),
+                    "haltung": g.get("haltung", ""), "bild": g.get("bild", ""), "clips": in_clips,
+                    "bild_da": bool(g.get("bild")) and Path(str(g.get("bild"))).is_file(),
+                    "haltung_standard": steckbrief.HALTUNG_STANDARD.get(steckbrief.ding_hauptwort(g) if voll else "", "")})
+    return aus
+
+
+def _projekt_rendert() -> bool:
+    return AKTUELL.get("status") == "rendert" or (AKTUELL.get("nachdreh") or {}).get("status") == "rendert"
+
+
 def get(h, url):
+    if url.path == "/api/gegenstaende":
+        return h._json({"liste": gegenstaende_liste(), "abgelehnt": bool(AKTUELL.get("gegenstaende_abgelehnt"))})
+    if url.path == "/api/bild_erzeugen":
+        return h._json(dict(bildgen.ZUSTAND))
     if url.path == "/api/nebenfiguren":
         return h._json({"liste": nebenfiguren_liste()})
     if url.path == "/api/protokoll":
@@ -95,6 +122,77 @@ def post(h, url, body):
                             "url": info["url"], "name": info["name"]})
         except ValueError as e:
             return h._json({"fehler": str(e)}, 400)
+    if url.path == "/api/gegenstaende":   # v1.29.0
+        if body.get("vorschlag"):
+            return h._json({"liste": steckbrief.gegenstaende_vorschlagen(AKTUELL.get("prompts") or [])})
+        liste = body.get("liste")
+        if not isinstance(liste, list) or len(liste) > 8:
+            return h._json({"fehler": "Höchstens 8 feste Gegenstände."}, 400)
+        neu = []
+        for g in liste:
+            g = g if isinstance(g, dict) else {}
+            eintrag = {k: planer.eine_zeile(g.get(k)) for k in ("name", "aussehen", "lage", "haltung", "bild")}
+            if not eintrag["name"] and not eintrag["aussehen"]:
+                continue
+            if not eintrag["name"] or not eintrag["aussehen"]:
+                return h._json({"fehler": "Jeder Gegenstand braucht einen Namen und ein Aussehen."}, 400)
+            if len(eintrag["aussehen"]) > steckbrief.MAX_LAENGE:
+                return h._json({"fehler": f"Bitte kürzer (höchstens {steckbrief.MAX_LAENGE} Zeichen)."}, 400)
+            if steckbrief.ist_deutsch(eintrag["aussehen"] + " " + eintrag["lage"] + " " + eintrag["haltung"]):
+                return h._json({"fehler": "Aussehen, Lage und Haltung bitte auf Englisch (sie kommen so in jeden Prompt)."}, 400)
+            if not re.match(r"(?i)the\b", eintrag["name"]):
+                eintrag["name"] = "the " + eintrag["name"]
+            neu.append(eintrag)
+        if [g.get("bild") for g in AKTUELL.get("gegenstaende") or []] != [g["bild"] for g in neu]:
+            AKTUELL.pop("_kontext", None)   # v1.29.1: Bild geaendert -> neue Referenzen
+        AKTUELL["gegenstaende"] = neu
+        AKTUELL["gegenstaende_abgelehnt"] = not neu   # leer gespeichert = keinen Vorschlag mehr aufdraengen
+        planer.projekt_speichern(AKTUELL)
+        protokoll.eintragen(AKTUELL, "info", "Feste Gegenstände: " + (", ".join(g["name"] for g in neu) or "keine"))
+        return h._json({"ok": True, "liste": gegenstaende_liste()})
+    if url.path == "/api/bild_erzeugen":   # v1.29.0: Referenzbild bzw. Ortsbild mit Gegenstand ueber Maestro
+        if body.get("bestaetigt") is not True:
+            return h._json({"fehler": "Bitte erst bestätigen."}, 400)
+        if _projekt_rendert():
+            return h._json({"fehler": "Maestro rendert gerade – Bilder bitte erst danach erzeugen."}, 409)
+        art = body.get("art")
+        if art not in ("gegenstand", "ortsbild"):
+            return h._json({"fehler": "Unbekannte Art."}, 400)
+        g = next((x for x in steckbrief.gegenstaende(AKTUELL) if x["name"] == body.get("name")), None)
+        if not g:
+            return h._json({"fehler": "Gegenstand nicht gefunden – bitte erst speichern."}, 400)
+        quelle = ""
+        if art == "ortsbild":
+            quelle = str(body.get("quelle") or "")
+            if not any(str(b.get("pfad")) == quelle and b.get("rolle") == "scene" for b in AKTUELL.get("bilder") or []) \
+                    or not Path(quelle).is_file():
+                return h._json({"fehler": "Ortsbild nicht gefunden."}, 400)
+        prompt = planer.eine_zeile(body.get("prompt")) or (bildgen.ortsbild_prompt(g, next((planer.eine_zeile(b.get("steckbrief")) for b in AKTUELL.get("bilder") or []
+                                                if str(b.get("pfad")) == quelle), "")) if art == "ortsbild" else steckbrief.gegenstand_bild_prompt(g))
+        ordner = bildgen.ziel_ordner(AKTUELL, CONFIG["medien_ordner"])
+        kurz = g["name"].removeprefix("the ")   # v1.29.1: Zusatz vorn, sonst schneidet sicherer_name (60 Zeichen) ihn ab
+        name = f"{kurz} - {Path(quelle).stem}" if art == "ortsbild" else kurz
+        if not bildgen.starten(mcp(), art, prompt, quelle, ordner / f"{name}.png", galerie_ordner.ordner(CONFIG), name=g["name"]):
+            return h._json({"fehler": "Es wird schon ein Bild erzeugt."}, 409)
+        protokoll.eintragen(AKTUELL, "info", f"Bild erzeugen ({art}) für {g['name']}: {prompt}")
+        return h._json({"ok": True, "prompt": prompt})
+    if url.path == "/api/bild_uebernehmen":   # v1.29.0: erzeugtes Bild als Gegenstand- bzw. Ortsbild eintragen
+        z = bildgen.ZUSTAND
+        if z.get("status") != "fertig" or not Path(z.get("datei") or "").is_file():
+            return h._json({"fehler": "Kein fertiges Bild."}, 400)
+        if z.get("art") == "gegenstand":
+            for g in AKTUELL.get("gegenstaende") or []:
+                if g.get("name") == z.get("name"):
+                    g["bild"] = z["datei"]
+        else:
+            for b in AKTUELL.get("bilder") or []:
+                if str(b.get("pfad")) == z.get("quelle") and b.get("rolle") == "scene":
+                    b["pfad"] = z["datei"]
+        AKTUELL.pop("_kontext", None)   # v1.29.1: neue Referenz -> Maestro-Kontext beim naechsten Pruefen neu holen
+        planer.projekt_speichern(AKTUELL)
+        protokoll.eintragen(AKTUELL, "info", f"Erzeugtes Bild übernommen: {z['datei']}")
+        z["status"] = "uebernommen"
+        return h._json({"ok": True, "liste": gegenstaende_liste(), "bilder": AKTUELL.get("bilder") or []})
     if url.path == "/api/nebenfiguren":
         # Aussehen einer Nebenfigur festlegen (leer = zurueck zum automatischen Vorschlag); gilt ab dem naechsten
         # "Aenderungen pruefen lassen" bzw. Nachdreh
@@ -155,8 +253,8 @@ def post(h, url, body):
         label = planer.eine_zeile(body.get("label") or pfad.stem)
         if not pfad.is_file():
             return h._json({"fehler": f"Bild nicht gefunden: {pfad}"}, 400)
-        if rolle not in ("scene", "character"):
-            return h._json({"fehler": "Rolle muss scene oder character sein"}, 400)
+        if rolle not in ("scene", "character", "object"):
+            return h._json({"fehler": "Rolle muss scene, character oder object sein"}, 400)
         if not AKTUELL.get("prompts"):
             return h._json({"fehler": "Kein Projekt mit Plan geöffnet."}, 409)
         bilder = AKTUELL.setdefault("bilder", [])

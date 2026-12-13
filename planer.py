@@ -39,7 +39,7 @@ def sicherer_name(text: str) -> str:
 
 
 ROLLEN_EN = {"character": "character", "scene": "location/scene reference (not a person)",
-             "style": "style/look reference (not a person)"}
+             "style": "style/look reference (not a person)", "object": "object/prop reference (exists once, not a person)"}
 
 
 def figuren_text(projekt: dict) -> str:
@@ -60,6 +60,9 @@ def figuren_text(projekt: dict) -> str:
     import steckbrief as sb
     if sb.ohne_mikro(projekt):
         teile.append("NO MICROPHONES anywhere in this video (no handheld mics, no stands, never a prop)")
+    for g in sb.gegenstaende(projekt):   # v1.29.0: feste Gegenstaende – im Text nur der kurze Name
+        teile.append(f"{g['name']} (FIXED OBJECT, described automatically – in the action write only \"{g['name']}\"; "
+                     f"it stays {g['lage'] or 'at the same place'} in every clip and never moves)")
     return ", ".join(teile)
 
 
@@ -215,6 +218,12 @@ H3_REGELN = """How MiniMax H3 prompts work (official Maestro guide, condensed):
   * Statues/figures get a full fixed look (face, beard, colours, hands) and a fixed frame side ("on the left side
     of the frame"), word for word the same in every clip.
   * Time of day and light stay the same in every clip ("it is night in every shot and the sky stays dark").
+  * Fixed objects (statues, figures) are introduced ONCE per shot: either a short name ("the Santa statue") or the
+    full description, never both in the same shot. Their place is exact and identical in every clip ("at the
+    stall's right front corner"), never "at its corner" or "nearby"; their pose never changes.
+  * Physical contact (arm around, arm in arm, hug, dance, holding hands) only with a NAMED person who has a fixed
+    look ("Jonas, the man in the navy parka") – never with "one friend"/"a guest": each clip is rendered alone and
+    H3 invents a different person in the next clip. Keep using that name in every following clip.
   * FLOW: the clips form one continuous take unless a cut is wanted. Shot 1 of the next clip starts in the SAME
     framing and camera direction in which the previous clip ended (ended on a close-up -> start as a close-up, then
     pull back if needed). If a movement is unfinished at the end of a clip ("Final state: Michael walking left"),

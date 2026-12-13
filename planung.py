@@ -45,7 +45,25 @@ def kontext_holen(projekt: dict, _neuversuch: bool = False) -> dict:
             # "character" hiessen bei mehreren Figuren alle Subjects "character" -> Fehler
             # "Reference identity 'character' matches multiple visible subjects" (v1.7.8).
             eintrag.update(role=bild["label"], image_intent="identity", character_name=bild["label"])
+        elif bild.get("rolle") == "object":   # v1.29.0: Gegenstand/Requisit (Maestro: object reference)
+            eintrag.update(role=bild["label"], image_intent="object")
         refs.append(eintrag)
+    pfade = {str(b.get("pfad")) for b in projekt["bilder"]}
+    for i, g in enumerate(steckbrief.gegenstaende(projekt), start=1):   # v1.29.0: Bild eines festen Gegenstands
+        if not g.get("bild") or g["bild"] in pfade:
+            continue
+        if not Path(g["bild"]).is_file():
+            melden(f"Bild für „{g['name']}“ nicht gefunden: {g['bild']}")
+            continue
+        ref = planer.hochladen(m, Path(g["bild"]), melden)
+        refs.append({"id": f"obj-{i}-{planer.sicherer_name(g['name']).lower()}", "type": "image", "role": g["name"],
+                     "image_intent": "object", "label": g["name"], "asset": ref})
+        pfade.add(g["bild"])
+    bilder_refs = [r for r in refs if r["type"] == "image"]
+    if len(bilder_refs) > 9:   # Maestro/H3: hoechstens 9 Bildreferenzen – ueberzaehlige Gegenstandsbilder weglassen
+        weg = [r for r in bilder_refs if r.get("image_intent") == "object"][:len(bilder_refs) - 9]
+        refs = [r for r in refs if r not in weg]
+        melden("Zu viele Bilder für H3 (höchstens 9) – ohne Bild: " + ", ".join(r["label"] for r in weg))
     projekt["stimmen_audio"] = {}
     if kurzfilm:
         # Stimmproben: Audio-Referenz mit Rolle "voice"; das Label = Figurenname, darueber verknuepft Maestro Stimme und Gesicht
@@ -164,13 +182,21 @@ def vorbereiten(projekt: dict, kontext: dict, fenster: list, prompts: list) -> N
         if neu:
             melden("Nebenfiguren bekommen ein festes Aussehen: " + ", ".join(neu)
                    + " (änderbar auf Seite 2 unter „Nebenfiguren“).")
+    if not projekt.get("gegenstaende") and not projekt.get("gegenstaende_abgelehnt"):   # v1.29.0: Statuen fest
+        vorschlag = steckbrief.gegenstaende_vorschlagen(prompts)
+        if vorschlag:
+            projekt["gegenstaende"] = vorschlag
+            melden("Feste Gegenstände erkannt: " + ", ".join(g["name"] for g in vorschlag)
+                   + " – Aussehen, Lage und Haltung stehen jetzt wortgleich in jedem Clip (änderbar auf Seite 2 unter „Feste Gegenstände“).")
+    dinge = steckbrief.gegenstaende(projekt)
     briefe, orte = steckbrief.steckbriefe(projekt), steckbrief.orte(projekt)
     neben = steckbrief.nebenfiguren(projekt)
-    if briefe or orte or neben or steckbrief.ohne_mikro(projekt):
+    if briefe or orte or neben or dinge or steckbrief.ohne_mikro(projekt):
         for p in prompts:   # Aussehen, Ort und Mikro-Regel wortgleich in jeden Clip
             p["video_prompt"] = steckbrief.alles_einfuegen(p.get("video_prompt", ""), projekt)
         teile = (["Figuren: " + ", ".join(briefe)] if briefe else []) + (["Ort: " + ", ".join(orte)] if orte else []) \
             + (["Nebenfiguren: " + ", ".join(neben)] if neben else []) \
+            + (["Gegenstände: " + ", ".join(g["name"] for g in dinge)] if dinge else []) \
             + (["kein Mikro"] if steckbrief.ohne_mikro(projekt) else [])
         melden("Steckbriefe eingefügt – " + "; ".join(teile))
     n = steckbrief.uebergaben_alle(prompts, projekt)   # v1.23.0: Haltung des vorigen Clips am Anfang

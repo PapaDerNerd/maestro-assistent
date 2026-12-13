@@ -307,12 +307,35 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "Tisch ohne Form (rund, eckig, lang …) – H3 wechselt die Form dann zwischen den Clips (runder Stehtisch ↔ langer Tisch). Form fest nennen, in jedem Clip gleich.": "Table without a shape (round, square, long …) – H3 then changes the shape between clips (round standing table ↔ long table). Name a fixed shape, the same in every clip.",
 "Die Ortsbeschreibung nennt mehrere Tische, die Handlung aber einen bestimmten – H3 wechselt dann zwischen verschiedenen Tischen. Im Ort-Steckbrief die Einzahl verwenden („one round high standing table“).": "The location description names several tables but the action uses one specific table – H3 then switches between different tables. Use the singular in the location profile (“one round high standing table”).",
 "Figur/Statue ohne Gesicht und Farben – H3 erfindet sie in jedem Clip neu (mal helles, mal dunkles Gesicht). Gesicht, Bart, Farben und Hände festlegen und in jedem Clip wortgleich lassen.": "Figure/statue without face and colours – H3 reinvents it in every clip (light face, then dark face). Fix face, beard, colours and hands and keep them word for word in every clip.",
-"Ortsfeste Figur/Statue ohne Bildseite – bewegt sich die Kamera, rutscht sie im Bild herum (Einer geht noch: links an der Bude, dann zwischen den Gästen). Zusätzlich „on the left side of the frame“ o. Ä. nennen.": "Fixed figure/statue without a frame side – when the camera moves it slides around in the frame (Einer geht noch: left at the stall, then among the guests). Also name “on the left side of the frame” or similar."
+"Ortsfeste Figur/Statue ohne Bildseite – bewegt sich die Kamera, rutscht sie im Bild herum (Einer geht noch: links an der Bude, dann zwischen den Gästen). Zusätzlich „on the left side of the frame“ o. Ä. nennen.": "Fixed figure/statue without a frame side – when the camera moves it slides around in the frame (Einer geht noch: left at the stall, then among the guests). Also name “on the left side of the frame” or similar.",
+"Das Bild hat zu lange gedauert (30 Minuten).": "The image took too long (30 minutes).",
+"Maestro wählt das Bildmodell …": "Maestro is choosing the image model …",
+"Maestro prüft den Auftrag …": "Maestro is checking the job …",
+"Maestro hat das Bild nicht gestartet.": "Maestro did not start the image.",
+"Bild wird erzeugt …": "Generating image …",
+"Bild fertig, aber die Datei wurde im Maestro-Ausgabeordner nicht gefunden.": "Image finished, but the file was not found in Maestro's output folder.",
+"Berührung mit einer Person ohne Namen („one Market Friend“, „a guest“) – H3 rendert jeden Clip allein und erfindet im nächsten Clip eine andere Person (Einer geht noch: Arm in Arm, Clip 7 mit jemand anderem). Der Person einen Namen und ein festes Aussehen geben (Seite 2 „Nebenfiguren“, z. B. „Jonas = man in a navy parka …“) und überall diesen Namen verwenden – oder die Berührung im selben Clip wieder lösen.": "Contact with a person without a name (“one Market Friend”, “a guest”) – H3 renders each clip alone and invents a different person in the next clip (Einer geht noch: arm in arm, clip 7 with someone else). Give the person a name and a fixed look (page 2 “Supporting characters”, e.g. “Jonas = man in a navy parka …”) and use that name everywhere – or end the contact within the same clip.",
+"Ungenaue Lage („at its corner“, „nearby“) – welche Ecke, welche Seite? H3 stellt die Figur dann in jedem Clip woanders hin (Einer geht noch: Weihnachtsmann mal links, mal rechts der Bude). Genau und immer gleich: „at the stall's right front corner“ – am sichersten als fester Gegenstand auf Seite 2.": "Vague position (“at its corner”, “nearby”) – which corner, which side? H3 then places the figure somewhere else in every clip (Einer geht noch: Santa sometimes left, sometimes right of the stall). Exact and always the same: “at the stall's right front corner” – safest as a fixed object on page 2.",
+"Höchstens 8 feste Gegenstände.": "At most 8 fixed objects.",
+"Bitte erst bestätigen.": "Please confirm first.",
+"Maestro rendert gerade – Bilder bitte erst danach erzeugen.": "Maestro is rendering – please generate images afterwards.",
+"Gegenstand nicht gefunden – bitte erst speichern.": "Object not found – please save first.",
+"Es wird schon ein Bild erzeugt.": "An image is already being generated.",
+"Kein fertiges Bild.": "No finished image.",
+"Rolle muss scene, character oder object sein": "Role must be scene, character or object",
+"Jeder Gegenstand braucht einen Namen und ein Aussehen.": "Every object needs a name and a look.",
+"Aussehen, Lage und Haltung bitte auf Englisch (sie kommen so in jeden Prompt).": "Please write look, position and pose in English (they go into every prompt as written).",
+"Ortsbild nicht gefunden.": "Location image not found.",
+"Starte …": "Starting …"
 });
 window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Dieses Projekt wurde mit der Einstellung 'Seamless' angelegt \\(Maestro\\-Standard\\)\\. Das Modell H3 Fused kann das nicht, Maestro schaltet es beim ersten Render still ab, lehnt aber das Nachdrehen ab\\. Bei diesem Projekt geht Nachdrehen deshalb leider nicht\\. Neue Projekte ab Version 0\\.9\\.1 werden ohne Seamless angelegt, dort klappt es\\.  \\(Maestro:\\s*(.*)",
 "This project was created with the setting 'Seamless' (Maestro default). The H3 Fused model cannot do that, Maestro silently switches it off at the first render but rejects the reshoot. That is why reshooting unfortunately does not work for this project. New projects from version 0.9.1 are created without Seamless, it works there.  (Maestro: $1"
+],
+[
+"„(.+?)“ wird im selben Shot zweimal vorgestellt \\(z\\. B\\. im Startzustand und noch einmal mit voller Beschreibung\\) – H3 setzt ihn dann doppelt ins Bild \\(Einer geht noch, Clip 5: zwei Weihnachtsmänner\\)\\. Einmal beschreiben, danach nur „the …“ – oder als festen Gegenstand auf Seite 2 anlegen, dann kürzt der Assistent automatisch\\.",
+"“$1” is introduced twice in the same shot (e.g. in the opening state and again with the full description) – H3 then puts it into the picture twice (Einer geht noch, clip 5: two Santas). Describe it once, then only “the …” – or add it as a fixed object on page 2, then the assistant shortens it automatically."
 ],
 [
 "Bildausschnitt springt von „(.+?)“ \\(Ende voriger Clip\\) auf „(.+?)“ – wirkt wie ein Schnitt\\. Fließend: mit demselben Ausschnitt beginnen und dann ziehen \\(„starts as a close\\-up, then pulls back …“\\)\\. Gewollter Schnitt \\(z\\. B\\. neuer Liedabschnitt\\): Shot 1 mit „Cut:“ beginnen\\.",
@@ -379,12 +402,24 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "This ffmpeg ($1) cannot draw text (drawtext missing). Please enter a different ffmpeg in Settings."
 ],
 [
+"(.*?) – Aussehen, Lage und Haltung stehen jetzt wortgleich in jedem Clip \\(änderbar auf Seite 2 unter „Feste Gegenstände“\\)\\.",
+"$1 – look, position and pose are now identical in every clip (editable on page 2 under “Fixed objects”)."
+],
+[
 "In der Antwort fehlen die Clips (.+?) \\(erwartet: (.+?) Clips\\)\\. Bitte die KI bitten: „Bitte alle Clips vollständig liefern\\.“",
 "The answer is missing clips $1 (expected: $2 clips). Please ask the AI: “Please deliver all clips completely.”"
 ],
 [
 "„(.+?)“ kann keine Bilder sehen\\. Bitte in den Einstellungen ein Bildmodell eintragen, z\\. B\\. qwen3\\-vl:8b\\-instruct\\.",
 "“$1” cannot see images. Please enter an image model in Settings, e.g. qwen3-vl:8b-instruct."
+],
+[
+"Maestro kann gerade keine Bilder bearbeiten \\(ist ein Bildmodell wie FLUX\\.2 Klein in Maestro installiert\\?\\): (.*)",
+"Maestro cannot edit images right now (is an image model such as FLUX.2 Klein installed in Maestro?): $1"
+],
+[
+"Maestro kann gerade keine Bilder erzeugen \\(ist ein Bildmodell wie FLUX\\.2 Klein in Maestro installiert\\?\\): (.*)",
+"Maestro cannot generate images right now (is an image model such as FLUX.2 Klein installed in Maestro?): $1"
 ],
 [
 "Steckbrief ist lang \\((.+?) Zeichen\\) – besser unter (.+?), sonst bleibt im Prompt weniger Platz für die Handlung\\.",
@@ -561,6 +596,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Clip (.+?): (.+?) – das erste gute Bild wird so lange gehalten\\.",
 "Clip $1: $2 – the first good frame is held until then."
+],
+[
+"Zu viele Bilder für H3 \\(höchstens 9\\) – ohne Bild:\\s*(.*)",
+"Too many images for H3 (at most 9) – without image: $1"
 ],
 [
 "Nebenfiguren konnten nicht beschrieben werden \\((.+?)\\)\\.",
@@ -867,6 +906,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "CUDA libraries found: $1"
 ],
 [
+"Feste Gegenstände erkannt:\\s*(.*)",
+"Fixed objects detected: $1"
+],
+[
 "Steckbrief aus Bild \\((.+?), (.+?)\\): (.*)",
 "Character sheet from image ($1, $2): $3"
 ],
@@ -883,8 +926,16 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Downloading $1 via Ollama …"
 ],
 [
+"Bild für „(.+?)“ nicht gefunden: (.*)",
+"Image for “$1” not found: $2"
+],
+[
 "Stimmprobe nicht gefunden: (.*)",
 "Voice sample not found: $1"
+],
+[
+"Erzeugtes Bild übernommen: (.*)",
+"Generated image applied: $1"
 ],
 [
 "Unzulässiger Pfad im ZIP: (.*)",
@@ -941,6 +992,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Nachdreh Clip (.+?) übernommen",
 "Reshoot clip $1 used"
+],
+[
+"Bild erzeugen \\((.+?)\\) für (.+?): (.*)",
+"Generate image ($1) for $2: $3"
 ],
 [
 "Nachdreh Clip (.+?) gestartet",
@@ -1003,6 +1058,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Unexpected error: $1"
 ],
 [
+"Feste Gegenstände:\\s*(.*)",
+"Fixed objects: $1"
+],
+[
 "Füge (.+?) Clips zusammen",
 "Joining $1 clips"
 ],
@@ -1021,6 +1080,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "(.+?): Download beendet\\.",
 "$1: download finished."
+],
+[
+"Bild wird erzeugt … (.*)",
+"Generating image … $1"
 ],
 [
 "Kein Standbild aus (.*)",
@@ -1067,6 +1130,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Missing in the ZIP: $1"
 ],
 [
+"Gegenstände:\\s*(.*)",
+"Objects: $1"
+],
+[
 "(.*?) · noch ca\\. (.*)",
 "$1 · approx. $2 left"
 ],
@@ -1101,6 +1168,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Ollama: (.*)",
 "Ollama: $1"
+],
+[
+"Fertig: (.*)",
+"Done: $1"
 ],
 [
 "(.+?) Min (.+?) s",

@@ -506,6 +506,27 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
     <table id="nebenTab"></table>
     <p class="fehler" id="nebenFehler"></p>
   </div>
+  <div class="karte" id="dingKarte" style="display:none">
+    <h2>🗿 Feste Gegenstände – Aussehen, Lage, Haltung</h2>
+    <p class="hinweis">Statuen, Figuren und andere Dinge, die überall gleich aussehen und an derselben Stelle stehen sollen. Aussehen, Lage und Haltung kommen wortgleich in jeden Clip, in dem der Gegenstand vorkommt; im Handlungstext steht dann nur noch der kurze Name (so wird er pro Shot nur einmal beschrieben und nicht verdoppelt). Text auf Englisch. Mit Bild bekommt Maestro den Gegenstand zusätzlich als Objekt-Referenz. Nach einer Änderung „Änderungen prüfen lassen“.</p>
+    <table id="dingTab"></table>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="knopf zweit klein" id="dingNeu">＋ Gegenstand</button>
+      <button class="knopf zweit klein" id="dingVorschlag" title="Statuen/Figuren aus den Prompts heraussuchen">🔎 Aus den Prompts vorschlagen</button>
+      <button class="knopf klein" id="dingSpeichern">💾 Speichern</button>
+    </div>
+    <div id="bildBox" style="display:none;margin-top:10px;padding:10px;border:1px dashed var(--rand);border-radius:8px">
+      <div><b id="bildTitel"></b></div>
+      <div class="hinweis">Prompt (Englisch, für Maestro – änderbar):</div>
+      <textarea id="bildPrompt" style="min-height:70px"></textarea>
+      <div class="hinweis" id="bildHinweis"></div>
+      <button class="knopf klein" id="bildStart">OK, Bild erzeugen</button> <button class="knopf zweit klein" id="bildZu">Abbrechen</button>
+      <div class="hinweis" id="bildStand"></div>
+      <img id="bildErgebnis" style="display:none;max-width:360px;margin-top:6px;border-radius:6px">
+      <div><button class="knopf klein" id="bildNehmen" style="display:none">Übernehmen</button></div>
+    </div>
+    <p class="fehler" id="dingFehler"></p>
+  </div>
   <div class="karte" id="testKarte">
     <h2>🧪 Testlauf (Probeclip)</h2>
     <p class="hinweis">Rendert <b>einen</b> Clip – zum schnellen Prüfen von Gesichtern, Stimmen, Hochformat und Dialog, bevor der ganze Film läuft. Der Hauptplan bleibt unverändert. Für <b>A/B-Vergleiche</b> denselben Clip mit festem Seed und je einer geänderten Einstellung rendern.</p>
@@ -1181,7 +1202,7 @@ async function dateienLaden(){
   AUDIOS = d.audio; MEDIEN_ORDNER = d.ordner;
   BILDER = d.bilder; bilderZeigen(); wsBilderListe();
 }
-const ROLLEN = {character:'Figur', scene:'Ort/Szene', style:'Stil'};
+const ROLLEN = {character:'Figur', scene:'Ort/Szene', object:'Gegenstand', style:'Stil'};   // v1.29.0: Gegenstand = Maestro-Objektreferenz
 function nummern(){
   const z = {}, aus = {};
   Object.entries(GEWAEHLT).forEach(([p,g]) => { z[g.rolle] = (z[g.rolle]||0) + 1; aus[p] = `${ROLLEN[g.rolle]} ${z[g.rolle]}`; });
@@ -1577,7 +1598,7 @@ function briefingDaten(){
   return { art: projektArt(), format:$('format').value, briefing:$('briefing').value,
     name: $('name').value || (film ? '' : name($('song').value || '').replace(/\.[^.]+$/,'')),
     liedtext: film ? '' : $('liedtext').value, style: film ? '' : $('style').value, szenen: film ? $('szenen').value : '',
-    figuren: bilder.filter(b => b.rolle === 'character'), orte: bilder.filter(b => b.rolle !== 'character') };
+    figuren: bilder.filter(b => b.rolle === 'character'), orte: bilder.filter(b => !['character','object'].includes(b.rolle)) };
 }
 function briefingEinsetzen(r){
   const alt = $('briefing').value.trim();
@@ -1642,15 +1663,21 @@ $('planKnopf').onclick = async () => {
 let verfolgTimer = null;
 function verfolgen(){
   clearInterval(verfolgTimer);
+  let fehlversuche = 0;
   verfolgTimer = setInterval(async () => {
-    const a = await api('/api/aufgabe');
+    let a;
+    try { a = await api('/api/aufgabe'); fehlversuche = 0; }
+    catch(e) {   // v1.29.0: Anzeige blieb nach einem Aussetzer auf „⏳ …“ stehen, der Start-Knopf reagierte nicht
+      if (++fehlversuche >= 3) $('renderInfo').innerHTML = '⚠️ <span>' + t('Keine Verbindung zum Assistenten – bitte die Seite neu laden (F5).') + '</span>';
+      return;
+    }
     $('log').textContent = a.log.join('\n') || '–'; $('log').scrollTop = 1e9;
     $('fehler').textContent = a.fehler; $('fehler2').textContent = a.fehler;
     if (a.art === 'rendern' || a.art === 'pruefen') $('renderInfo').innerHTML = a.fehler ? '❌ <span>' + esc(a.fehler) + '</span>' : (a.laeuft ? '⏳ <span>' + esc(((a.log || []).slice(-1)[0] || '').replace(/^\d\d:\d\d:\d\d /, '')) + '</span>' : '');
     ['planKnopf','pruefKnopf','konzeptOk','konzeptNeu'].forEach(k => $(k).disabled = a.laeuft);
     if (!a.laeuft) {
       clearInterval(verfolgTimer);
-      planZeigen(a.projekt);
+      planZeigen(a.projekt); renderKnopfPruefen();
       if (a.fertig && a.projekt && a.projekt.status === 'konzept_wartet') { konzeptZeigen(a.projekt); }
       else if (a.fertig && a.projekt && a.projekt.status === 'claude_wartet') { claudeZeigen(a.projekt); }
       else if (a.fertig && ['plan','pruefen','prompts'].includes(a.art)) { $('konzeptKarte').style.display='none'; zuSeite('freigabe'); }
@@ -1678,7 +1705,7 @@ function planZeigen(p){
         const liste = el.closest('td').querySelector('.warnliste'); liste.innerHTML = warnHtml(w); el._w = w; markieren(el, w);
         warnBinden(el); } catch(e) {}
     }, 700); } });
-  testClipsFuellen(p); nebenLaden(); reiheFuellen(p);
+  testClipsFuellen(p); nebenLaden(); reiheFuellen(p); window.PLAN_DA = true; window.PLAN_BILDER = p.bilder || []; dingLaden();
   document.querySelectorAll('#clipTab textarea[data-feld="video_prompt"]').forEach((ta, i) => {
     const w = (p.clips_anzeige[i] || {}).warnungen || [];
     ta._w = w; markieren(ta, w); warnBinden(ta);
@@ -2644,6 +2671,88 @@ function nebenZeigen(liste){
     } catch(e) { b.disabled = false; $('nebenFehler').textContent = e.message; }
   });
 }
+// --- Feste Gegenstaende (v1.29.0)
+let DINGE = [];
+async function dingLaden(){
+  try { const r = await api('/api/gegenstaende'); DINGE = r.liste || []; dingZeigen(); } catch(e) {}
+}
+function dingZeigen(){
+  $('dingKarte').style.display = (window.PLAN_DA || DINGE.length) ? 'block' : 'none';
+  const orte = (window.PLAN_BILDER || []).filter(b => b.rolle === 'scene');
+  $('dingTab').innerHTML = DINGE.length ? '<tr><th>Name / Bild</th><th>Aussehen (Englisch)</th><th>Lage und Haltung (Englisch)</th><th></th></tr>' +
+    DINGE.map((g, i) => `<tr data-i="${i}"><td style="min-width:150px"><input data-ding="name" value="${esc(g.name)}" placeholder="the Santa statue">
+        <span class="hinweis">${g.clips && g.clips.length ? t('Clips') + ' ' + esc(g.clips.join(', ')) : t('in keinem Prompt')}</span>
+        ${g.bild_da ? `<br><img src="/api/vorschau?pfad=${encodeURIComponent(g.bild)}" style="width:70px;height:70px;object-fit:cover;border-radius:5px;margin-top:4px" title="${esc(g.bild)}">` : ''}</td>
+      <td><textarea data-ding="aussehen" style="min-height:70px" placeholder="a single life-size carved wooden Santa Claus statue on a round wooden base, …">${esc(g.aussehen)}</textarea></td>
+      <td><input data-ding="lage" value="${esc(g.lage)}" placeholder="at the stall's right front corner">
+        <input data-ding="haltung" value="${esc(g.haltung)}" placeholder="${esc(g.haltung_standard || 'facing the camera, …')}" style="margin-top:4px"></td>
+      <td style="white-space:nowrap"><button class="knopf zweit klein" data-dingakt="bild" title="Referenzbild über Maestro erzeugen">📷 Bild erzeugen</button><br>
+        ${orte.map(o => `<button class="knopf zweit klein" data-dingakt="ort" data-quelle="${esc(o.pfad)}" title="Gegenstand an seiner Stelle ins Ortsbild einsetzen (Maestro)">🏞 Ins Ortsbild „${esc(o.label)}“</button><br>`).join('')}
+        ${g.bild ? '<button class="knopf zweit klein" data-dingakt="ohnebild">Bild entfernen</button><br>' : ''}
+        <button class="knopf zweit klein" data-dingakt="weg">✕</button></td></tr>`).join('')
+    : `<tr><td class="hinweis">${t('Noch keine festen Gegenstände.')}</td></tr>`;
+  document.querySelectorAll('#dingTab [data-ding]').forEach(el => el.oninput = () => { DINGE[+el.closest('tr').dataset.i][el.dataset.ding] = el.value; });
+  document.querySelectorAll('#dingTab [data-dingakt]').forEach(b => b.onclick = () => {
+    const i = +b.closest('tr').dataset.i, g = DINGE[i];
+    if (b.dataset.dingakt === 'weg') { DINGE.splice(i, 1); dingZeigen(); return; }
+    if (b.dataset.dingakt === 'ohnebild') { g.bild = ''; dingZeigen(); return; }
+    bildFragen(g, b.dataset.dingakt === 'ort' ? 'ortsbild' : 'gegenstand', b.dataset.quelle || '');
+  });
+}
+$('dingNeu').onclick = () => { DINGE.push({name:'', aussehen:'', lage:'', haltung:'', bild:'', clips:[]}); dingZeigen(); };
+$('dingVorschlag').onclick = async () => {
+  $('dingFehler').textContent = '';
+  try { const r = await api('/api/gegenstaende', {vorschlag: true});
+    const neu = (r.liste || []).filter(v => !DINGE.some(g => g.name === v.name));
+    DINGE = DINGE.concat(neu); dingZeigen();
+    $('dingFehler').textContent = neu.length ? t('Vorschlag eingesetzt – bitte prüfen und speichern.') : t('Keine weiteren Statuen/Figuren in den Prompts gefunden.');
+  } catch(e) { $('dingFehler').textContent = e.message; }
+};
+$('dingSpeichern').onclick = async () => {
+  $('dingFehler').textContent = '';
+  try { const r = await api('/api/gegenstaende', {liste: DINGE}); DINGE = r.liste; dingZeigen();
+    $('dingFehler').textContent = t('Gespeichert – jetzt „Änderungen prüfen lassen“.'); $('okHaken').checked = false; renderKnopfPruefen();
+  } catch(e) { $('dingFehler').textContent = e.message; }
+};
+let BILD_ANFRAGE = null, bildTimer = null;
+function ortText(pfad){ const b = (window.PLAN_BILDER || []).find(x => x.pfad === pfad); return b && b.steckbrief ? b.steckbrief.trim().replace(/[.]+\s+/g, '; ').replace(/[. ]+$/, '') : ''; }
+function bildFragen(g, art, quelle){
+  if (!g.name || !g.aussehen) { $('dingFehler').textContent = t('Bitte erst Name und Aussehen eintragen und speichern.'); return; }
+  BILD_ANFRAGE = {name: g.name, art, quelle};
+  $('bildTitel').textContent = art === 'ortsbild' ? t('Gegenstand ins Ortsbild einsetzen') + ': ' + g.name : t('Referenzbild erzeugen') + ': ' + g.name;
+  const haltung = g.haltung || g.haltung_standard || '';
+  $('bildPrompt').value = art === 'ortsbild'
+    ? `The exact same photo as the reference image, unchanged${ortText(quelle) ? ': ' + ortText(quelle) : ''}. Only one addition: a ${g.aussehen.replace(/^(a |an |the |one )?(single )?/i, '')}${haltung ? ', ' + haltung : ''}, which ${/^(stands?|is|sits?|hangs?|lies)\b/.test(g.lage || '') ? g.lage : 'stands ' + (g.lage || 'in a fitting, clearly visible place')}. Same camera angle, same framing, same lighting and time of day, no people added, no text.`
+    : `Product-style reference photo of a ${g.aussehen.replace(/^(a |an |the |one )?(single )?/i, '')}${haltung ? ', ' + haltung : ''}. Full view from the front, centered, the whole object visible from top to bottom, plain light grey studio background, soft even light, sharp detail, no people, no text, no watermark.`;
+  $('bildHinweis').textContent = (art === 'ortsbild' ? t('Maestro bearbeitet eine Kopie des Ortsbilds (image.edit), das Original bleibt erhalten. Danach kannst du die Kopie als Ortsbild übernehmen.')
+    : t('Maestro erzeugt ein neues Bild (image.generate). Danach kannst du es als Bild des Gegenstands übernehmen.')) + ' ' + t('Dauer: meist 1–3 Minuten. Nicht während eines Renders.');
+  $('bildErgebnis').style.display = 'none'; $('bildNehmen').style.display = 'none'; $('bildStand').textContent = '';
+  $('bildStart').disabled = false; $('bildBox').style.display = '';
+}
+$('bildZu').onclick = () => { $('bildBox').style.display = 'none'; clearInterval(bildTimer); };
+$('bildStart').onclick = async () => {
+  $('dingFehler').textContent = '';
+  try {
+    await api('/api/gegenstaende', {liste: DINGE});   // Name/Aussehen muessen gespeichert sein
+    $('bildStart').disabled = true;
+    await api('/api/bild_erzeugen', {...BILD_ANFRAGE, prompt: $('bildPrompt').value, bestaetigt: true});
+    clearInterval(bildTimer);
+    bildTimer = setInterval(async () => {
+      const z = await api('/api/bild_erzeugen');
+      $('bildStand').textContent = z.fehler ? '❌ ' + z.fehler : (z.meldung || z.status);
+      if (!z.laeuft) {
+        clearInterval(bildTimer); $('bildStart').disabled = false;
+        if (z.status === 'fertig') { $('bildErgebnis').src = '/api/vorschau?pfad=' + encodeURIComponent(z.datei); $('bildErgebnis').style.display = ''; $('bildNehmen').style.display = ''; }
+      }
+    }, 2000);
+  } catch(e) { $('bildStart').disabled = false; $('bildStand').textContent = '❌ ' + e.message; }
+};
+$('bildNehmen').onclick = async () => {
+  try { const r = await api('/api/bild_uebernehmen', {}); DINGE = r.liste; window.PLAN_BILDER = r.bilder; dingZeigen();
+    $('bildBox').style.display = 'none'; $('okHaken').checked = false; renderKnopfPruefen();
+    $('dingFehler').textContent = t('Bild übernommen – jetzt „Änderungen prüfen lassen“, dann bekommt Maestro es als Referenz.');
+  } catch(e) { $('bildStand').textContent = '❌ ' + e.message; }
+};
 // --- Hardware-Empfehlung (v1.25.0)
 const HW_NAMEN = {ollama_modell:'Planungsmodell (Ollama)', whisper_modell:'Whisper-Modell', vram_gb:'Grafikspeicher (GB)', ram_gb:'Arbeitsspeicher (GB)', self_refiner_standard:'Self Refiner für neue Projekte'};
 let HW = null;
@@ -3040,7 +3149,7 @@ const EASY_SCHRITTE = [
     weiter: async () => { $('konzeptOk').click(); } },
   { titel:'Prüfen', frage:'Stimmen die Shots?',
     text:'Der Prompt-Check hat alles durchgesehen; Gelb ist ein Hinweis, Rot sollte behoben werden. Prompts kannst du direkt ändern und dann „Änderungen prüfen lassen“. Bei Gästen oder Gruppen lohnt sich der Self Refiner. Ein Testclip (unten) zeigt vorab, ob Gesichter und Ort passen.',
-    teile:['kShotliste','nebenKarte','testKarte'], weiterText:'Weiter zum Go →',
+    teile:['kShotliste','nebenKarte','dingKarte','testKarte'], weiterText:'Weiter zum Go →',
     leer: () => STAND.status === 'wartet_auf_ok' ? '' : 'Noch kein fertiger Plan. Erst das Konzept übernehmen (Schritt 5).',
     pruefen: () => STAND.status !== 'wartet_auf_ok' ? 'Der Plan ist noch nicht fertig geprüft.' : '' },
   { titel:'Go', frage:'Alles bereit – so rendern?',

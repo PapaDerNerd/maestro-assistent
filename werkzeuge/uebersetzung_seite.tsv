@@ -490,3 +490,32 @@ Kopieren ging nicht automatisch. Bitte im Browser die Zwischenablage erlauben un
 Vorschlag eingesetzt – mit 💾 speichern, dann „Änderungen prüfen lassen“.	Suggestion inserted – save with 💾, then “Check changes”.
 Vorschlag von Claude (kostenlos per Kopieren)	Suggestion from Claude (free via copy and paste)
 Vorschlag von Gemini (kostenlos per Kopieren)	Suggestion from Gemini (free via copy and paste)
+Abbrechen	Cancel
+OK, Bild erzeugen	OK, generate image
+Prompt (Englisch, für Maestro – änderbar):	Prompt (English, for Maestro – editable):
+Statuen, Figuren und andere Dinge, die überall gleich aussehen und an derselben Stelle stehen sollen. Aussehen, Lage und Haltung kommen wortgleich in jeden Clip, in dem der Gegenstand vorkommt; im Handlungstext steht dann nur noch der kurze Name (so wird er pro Shot nur einmal beschrieben und nicht verdoppelt). Text auf Englisch. Mit Bild bekommt Maestro den Gegenstand zusätzlich als Objekt-Referenz. Nach einer Änderung „Änderungen prüfen lassen“.	Statues, figures and other things that should look the same everywhere and stay in the same place. Look, position and pose go word for word into every clip that mentions the object; the action text then only uses the short name (so it is described once per shot and not duplicated). Text in English. With an image, Maestro also gets the object as an object reference. After a change, “Check changes”.
+Statuen/Figuren aus den Prompts heraussuchen	Find statues/figures in the prompts
+Übernehmen	Apply
+＋ Gegenstand	＋ Object
+🔎 Aus den Prompts vorschlagen	🔎 Suggest from the prompts
+🗿 Feste Gegenstände – Aussehen, Lage, Haltung	🗿 Fixed objects – look, position, pose
+Gegenstand	Object
+Ort/Szene	Location/scene
+Clips	=
+in keinem Prompt	in no prompt
+Noch keine festen Gegenstände.	No fixed objects yet.
+Vorschlag eingesetzt – bitte prüfen und speichern.	Suggestion inserted – please check and save.
+Keine weiteren Statuen/Figuren in den Prompts gefunden.	No further statues/figures found in the prompts.
+Gespeichert – jetzt „Änderungen prüfen lassen“.	Saved – now “Check changes”.
+Bitte erst Name und Aussehen eintragen und speichern.	Please enter name and look first and save.
+Gegenstand ins Ortsbild einsetzen	Insert object into the location image
+Referenzbild erzeugen	Generate reference image
+Maestro bearbeitet eine Kopie des Ortsbilds (image.edit), das Original bleibt erhalten. Danach kannst du die Kopie als Ortsbild übernehmen.	Maestro edits a copy of the location image (image.edit); the original is kept. Afterwards you can use the copy as the location image.
+Maestro erzeugt ein neues Bild (image.generate). Danach kannst du es als Bild des Gegenstands übernehmen.	Maestro generates a new image (image.generate). Afterwards you can use it as the object's image.
+Dauer: meist 1–3 Minuten. Nicht während eines Renders.	Duration: usually 1–3 minutes. Not during a render.
+Bild übernommen – jetzt „Änderungen prüfen lassen“, dann bekommt Maestro es als Referenz.	Image applied – now “Check changes”, then Maestro gets it as a reference.
+Keine Verbindung zum Assistenten – bitte die Seite neu laden (F5).	No connection to the assistant – please reload the page (F5).
+📷 Bild erzeugen	📷 Generate image
+Bild entfernen	Remove image
+Referenzbild über Maestro erzeugen	Generate a reference image with Maestro
+Gegenstand an seiner Stelle ins Ortsbild einsetzen (Maestro)	Insert the object at its place into the location image (Maestro)

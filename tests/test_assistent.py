@@ -1559,6 +1559,98 @@ class GalerieSchnittTest(Basis):
         self.assertEqual(meta["director_artifact_kind"], "joined")
 
 
+class GegenstaendeTest(unittest.TestCase):
+    """v1.29.0: feste Gegenstaende (Statue), Einmal-Nennung, Partner ohne Namen, ungenaue Lage."""
+    VOLL = ("a single life-size carved wooden Santa Claus statue on a round wooden base, with a rosy painted face, "
+            "a full white carved beard, a red painted coat with white trim, black painted boots and empty hands")
+
+    def _prompts(self):
+        return [{"video_prompt": f"[Shot 1] The stall stands on the left side of the frame and {self.VOLL} stands on the "
+                                 "cobblestones at the stall's right front corner. Michael walks in. Final state: Michael in the "
+                                 "center; the Santa statue at the stall's right front corner."},
+                {"video_prompt": "[Shot 1] Opening state (continues from the previous clip): Michael in the center; the Santa "
+                                 f"statue at the stall's right front corner. The stall with {self.VOLL.replace('a single', 'the single')} "
+                                 "at its corner. Michael puts his left arm around the shoulders of one Market Friend. "
+                                 "Final state: Michael, his left arm around one Market Friend."}]
+
+    def test_vorschlag_und_fester_satz(self):
+        import steckbrief as sb
+        v = sb.gegenstaende_vorschlagen(self._prompts())
+        self.assertEqual(len(v), 1)
+        self.assertEqual(v[0]["name"], "the Santa statue")
+        self.assertIn("right front corner", v[0]["lage"])
+        self.assertIn("arms resting straight down", v[0]["haltung"])
+        projekt = {"bilder": [], "gegenstaende": v}
+        neu = sb.alles_einfuegen(self._prompts()[1]["video_prompt"], projekt)
+        self.assertIn(sb.MARKE_DINGE, neu)
+        rest = sb._alten_satz_weg(neu)
+        self.assertNotIn("rosy painted face", rest, "volle Beschreibung nur im festen Satz")
+        self.assertNotIn("at its corner", rest, "vage Lage hinter dem Namen entfernt")
+        self.assertEqual(neu.count("rosy painted face"), 1)
+        self.assertEqual(sb.alles_einfuegen(neu, projekt), neu, "idempotent")
+
+    def test_pruefungen(self):
+        import pruefung, steckbrief as sb
+        p = self._prompts()[1]["video_prompt"]
+        regeln = {w["regel"]: w for w in pruefung.vorbeugung(p, ["Michael"])}
+        self.assertIn("partner", regeln)
+        self.assertEqual(regeln["partner"]["stufe"], "rot", "Partner ohne Namen im Endzustand -> rot")
+        self.assertIn("lage_ungenau", regeln)
+        self.assertIn("ding_doppelt", regeln)
+        fest = sb.alles_einfuegen(p, {"bilder": [], "gegenstaende": sb.gegenstaende_vorschlagen(self._prompts())})
+        regeln = {w["regel"] for w in pruefung.vorbeugung(fest, ["Michael"])}
+        self.assertNotIn("lage_ungenau", regeln)
+        self.assertNotIn("ding_doppelt", regeln)
+        mit_name = p.replace("one Market Friend", "Jonas")
+        self.assertNotIn("partner", {w["regel"] for w in pruefung.vorbeugung(mit_name, ["Michael", "Jonas"])})
+
+    def test_bild_prompts(self):
+        import steckbrief as sb, bildgen
+        g = sb.gegenstaende_vorschlagen(self._prompts())[0]
+        self.assertIn("plain light grey studio background", sb.gegenstand_bild_prompt(g))
+        o = bildgen.ortsbild_prompt(g)
+        self.assertIn("right front corner", o)
+        self.assertIn("Only one addition", o)
+        self.assertFalse(sb.ist_deutsch(o))
+
+
+class GegenstaendeApiTest(Basis):
+    def test_speichern_bild_erzeugen_uebernehmen(self):
+        import planer as pl
+        alt = pl.hochladen
+        pl.hochladen = lambda mcp, pfad, melden=None: "asset:x"
+        try:
+            self.projekt(bilder=[{"label": "Markt", "rolle": "scene", "pfad": str(self.tmp / "markt.png")}])
+            (self.tmp / "markt.png").write_bytes(b"png")
+            r = self.senden("/api/gegenstaende", {"liste": [{"name": "Santa statue", "aussehen": "a single carved wooden Santa Claus statue on a round base",
+                                                             "lage": "at the stall's right front corner"}]})
+            self.assertEqual(r["liste"][0]["name"], "the Santa statue")
+            self.senden("/api/gegenstaende", {"liste": [{"name": "x", "aussehen": "eine Holzfigur mit Bart und rotem Mantel"}]}, erwarte=400)
+            self.senden("/api/bild_erzeugen", {"art": "gegenstand", "name": "the Santa statue"}, erwarte=400)   # ohne Bestaetigung
+            fertig = self.tmp / "ausgabe" / "santa_out.png"
+            fertig.write_bytes(b"bild")
+            self.maestro.antworten.update({"get_creation_context": {"context_id": "C"}, "prepare_authored_generation": {"prepared_id": "P"},
+                                           "submit_authored_generation": {"job_id": "J"},
+                                           "get_job": {"status": "completed", "output_files": ["santa_out.png"]}})
+            self.senden("/api/bild_erzeugen", {"art": "gegenstand", "name": "the Santa statue", "bestaetigt": True})
+            for _ in range(40):
+                z = self.holen("/api/bild_erzeugen")
+                if not z["laeuft"]:
+                    break
+                time.sleep(0.5)
+            self.assertEqual(z["status"], "fertig", z)
+            self.assertTrue(Path(z["datei"]).is_file())
+            kontext = [a for n, a in self.maestro.aufrufe if n == "get_creation_context"][-1]
+            self.assertEqual(kontext["body"]["workflow"], "image.generate")
+            r = self.senden("/api/bild_uebernehmen", {})
+            self.assertEqual(r["liste"][0]["bild"], z["datei"])
+            wert("AKTUELL")["status"] = "rendert"
+            self.senden("/api/bild_erzeugen", {"art": "ortsbild", "name": "the Santa statue", "quelle": str(self.tmp / "markt.png"),
+                                               "bestaetigt": True}, erwarte=409)
+        finally:
+            pl.hochladen = alt
+
+
 class ExportTest(Basis):
     """Export v1.13.0: Format, Lautheit, Vorschaubild, Hochskalieren ueber Maestro (simuliert)."""
 

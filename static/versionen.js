@@ -1,4 +1,34 @@
 window.VERSIONEN = [
+  { version: "1.29.1", datum: "13.12.2026", punkte: [
+    "🏞 Ins Ortsbild: Der Prompt beschreibt jetzt das ganze Zielbild (Ort-Steckbrief + Gegenstand) – „Edit this photo: add …“ hatte bei Maestros Bildmodell eine ganz neue Tagesszene ergeben",
+    "Erzeugte Bilder heißen „Santa statue - Ortsname“ (vorher wurde der Zusatz bei langen Ortsnamen abgeschnitten)",
+    "Nach einem neuen Orts- oder Gegenstandsbild holt „Änderungen prüfen lassen“ den Maestro-Kontext neu, damit das neue Bild sicher als Referenz ankommt",
+    "Eine einzelne Nebenfigur („Jonas = one of the Market Friends: a man …“) wird nicht mehr wie eine Gruppe in den unscharfen Hintergrund gesetzt"
+  ], punkte_en: [
+    "🏞 Into the location image: the prompt now describes the whole target image (location description + object) – “Edit this photo: add …” had produced a completely new daytime scene with Maestro's image model",
+    "Generated images are named “Santa statue - location name” (previously the suffix was cut off for long location names)",
+    "After a new location or object image, “Check changes” fetches a fresh Maestro context so the new image reliably arrives as a reference",
+    "A single supporting character (“Jonas = one of the Market Friends: a man …”) is no longer pushed into the blurred background like a group"
+  ]},
+  { version: "1.29.0", datum: "13.12.2026", punkte: [
+    "Feste Gegenstände (Seite 2): Statuen und Figuren bekommen Aussehen, genaue Lage und feste Haltung („facing the camera, both carved arms resting straight down at its sides“) – wortgleich in jedem Clip, in dem sie vorkommen. Beim Prüfen schlägt der Assistent sie aus den Prompts vor (Einer geht noch: Weihnachtsmann wechselte Seite und Armhaltung)",
+    "Ein fester Gegenstand wird pro Shot nur noch einmal beschrieben: Im Handlungstext steht nur der kurze Name („the Santa statue“), ungenaue Lagen dahinter („at its corner“) fallen weg (Clip 5 hatte zwei Weihnachtsmänner)",
+    "Neue Prompt-Prüfung „Partner ohne Namen“: Arm in Arm, Umarmung oder Tanz mit „one Market Friend“/„a guest“ – im nächsten Clip erfindet H3 eine andere Person. Rot, wenn die Berührung in den nächsten Clip übergeht",
+    "Neue Prompt-Prüfungen „Ungenaue Lage“ („at its corner“, „nearby“ bei Statuen/Figuren) und „Gegenstand doppelt vorgestellt“",
+    "Neue Bildrolle „Gegenstand“: Das Bild geht als Objekt-Referenz an Maestro (H3 behält Form, Farben und Details) – in der Besetzung oder als Bild eines festen Gegenstands",
+    "📷 Bild erzeugen: Referenzbild eines Gegenstands über Maestro (image.generate); 🏞 Ins Ortsbild: Gegenstand an seiner Stelle in eine Kopie des Ortsbilds einsetzen (image.edit) und als Ortsbild übernehmen. Erst nach „OK, Bild erzeugen“, nie während eines Renders",
+    "Planung (Ollama und Claude): Regeln für feste Gegenstände (einmal vorstellen, genaue Lage) und Berührungen nur mit benannten Personen",
+    "Anzeige beim Rendern: Bricht die Verbindung kurz ab, steht dort ein Hinweis auf F5 statt einer hängenden „⏳“-Meldung; nach dem Neuprüfen wird der Start-Knopf sofort neu bewertet"
+  ], punkte_en: [
+    "Fixed objects (page 2): statues and figures get a look, an exact position and a fixed pose (“facing the camera, both carved arms resting straight down at its sides”) – identical in every clip that mentions them. When checking, the assistant suggests them from the prompts (Einer geht noch: the Santa changed side and arm pose)",
+    "A fixed object is now described only once per shot: the action text only uses the short name (“the Santa statue”), vague positions after it (“at its corner”) are removed (clip 5 had two Santas)",
+    "New prompt check “partner without a name”: arm in arm, hug or dance with “one Market Friend”/“a guest” – H3 invents a different person in the next clip. Red if the contact carries over into the next clip",
+    "New prompt checks “vague position” (“at its corner”, “nearby” for statues/figures) and “object introduced twice”",
+    "New image role “Object”: the image goes to Maestro as an object reference (H3 keeps shape, colours and details) – in the cast or as the image of a fixed object",
+    "📷 Generate image: reference image of an object via Maestro (image.generate); 🏞 Into the location image: insert the object at its place into a copy of the location image (image.edit) and use it as the location image. Only after “OK, generate image”, never during a render",
+    "Planning (Ollama and Claude): rules for fixed objects (introduce once, exact position) and contact only with named people",
+    "Render display: if the connection drops briefly, a hint to press F5 appears instead of a stuck “⏳” message; after re-checking, the start button is re-evaluated immediately"
+  ]},
   { version: "1.28.1", datum: "12.12.2026", punkte: [
     "Neu geprüfter Plan bleibt „wartet auf Freigabe“: Vorher setzte die Abfrage des alten, fertigen Renders das Projekt nach einem Neustart wieder auf „fertig“, sodass ein neuer Komplett-Render nicht gestartet werden konnte",
     "Prompt-Prüfung „Outfit“: Kleidung einer Statue/Figur („red painted coat“) gilt nicht mehr als Kleidung der Hauptfigur"

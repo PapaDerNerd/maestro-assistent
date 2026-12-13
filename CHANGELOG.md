@@ -2,6 +2,24 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.29.1 (13.12.2026)
+
+- 🏞 Ins Ortsbild: Der Prompt beschreibt jetzt das ganze Zielbild (Ort-Steckbrief + Gegenstand) – „Edit this photo: add …“ hatte bei Maestros Bildmodell eine ganz neue Tagesszene ergeben
+- Erzeugte Bilder heißen „Santa statue - Ortsname“ (vorher wurde der Zusatz bei langen Ortsnamen abgeschnitten)
+- Nach einem neuen Orts- oder Gegenstandsbild holt „Änderungen prüfen lassen“ den Maestro-Kontext neu, damit das neue Bild sicher als Referenz ankommt
+- Eine einzelne Nebenfigur („Jonas = one of the Market Friends: a man …“) wird nicht mehr wie eine Gruppe in den unscharfen Hintergrund gesetzt
+
+## 1.29.0 (13.12.2026)
+
+- Feste Gegenstände (Seite 2): Statuen und Figuren bekommen Aussehen, genaue Lage und feste Haltung („facing the camera, both carved arms resting straight down at its sides“) – wortgleich in jedem Clip, in dem sie vorkommen. Beim Prüfen schlägt der Assistent sie aus den Prompts vor (Einer geht noch: Weihnachtsmann wechselte Seite und Armhaltung)
+- Ein fester Gegenstand wird pro Shot nur noch einmal beschrieben: Im Handlungstext steht nur der kurze Name („the Santa statue“), ungenaue Lagen dahinter („at its corner“) fallen weg (Clip 5 hatte zwei Weihnachtsmänner)
+- Neue Prompt-Prüfung „Partner ohne Namen“: Arm in Arm, Umarmung oder Tanz mit „one Market Friend“/„a guest“ – im nächsten Clip erfindet H3 eine andere Person. Rot, wenn die Berührung in den nächsten Clip übergeht
+- Neue Prompt-Prüfungen „Ungenaue Lage“ („at its corner“, „nearby“ bei Statuen/Figuren) und „Gegenstand doppelt vorgestellt“
+- Neue Bildrolle „Gegenstand“: Das Bild geht als Objekt-Referenz an Maestro (H3 behält Form, Farben und Details) – in der Besetzung oder als Bild eines festen Gegenstands
+- 📷 Bild erzeugen: Referenzbild eines Gegenstands über Maestro (image.generate); 🏞 Ins Ortsbild: Gegenstand an seiner Stelle in eine Kopie des Ortsbilds einsetzen (image.edit) und als Ortsbild übernehmen. Erst nach „OK, Bild erzeugen“, nie während eines Renders
+- Planung (Ollama und Claude): Regeln für feste Gegenstände (einmal vorstellen, genaue Lage) und Berührungen nur mit benannten Personen
+- Anzeige beim Rendern: Bricht die Verbindung kurz ab, steht dort ein Hinweis auf F5 statt einer hängenden „⏳“-Meldung; nach dem Neuprüfen wird der Start-Knopf sofort neu bewertet
+
 ## 1.28.1 (12.12.2026)
 
 - Neu geprüfter Plan bleibt „wartet auf Freigabe“: Vorher setzte die Abfrage des alten, fertigen Renders das Projekt nach einem Neustart wieder auf „fertig“, sodass ein neuer Komplett-Render nicht gestartet werden konnte
