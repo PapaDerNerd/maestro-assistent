@@ -2,6 +2,26 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.30.2 (13.12.2026)
+
+- Feste Gegenstände für jedes Lied: Der Vorschlag nimmt jetzt jeden Gegenstand, den die Prompts mit „a single …“ beschreiben (Auto, Sofa, Laterne, Brunnen …), wenn er in mindestens zwei Clips vorkommt oder eine genaue Lage hat – nicht mehr nur Statuen und Bäume. Requisiten in der Hand (Becher, Mikro, Handy) und Kleidung bleiben außen vor, sie wandern mit
+- Ein Vorschlag, der schon unter anderem Namen angelegt ist („the fir tree“ = „the small fir tree“), kommt nicht doppelt dazu
+- Warnung „steht mal links, mal rechts“ prüft auch alle festen Gegenstände
+
+## 1.30.1 (13.12.2026)
+
+- Vorschlag fester Gegenstände: nimmt die häufigste Beschreibung statt der längsten und schneidet bei Bäumen, Brunnen und Karussells angehängte Orts- und Aufzählungsteile ab („… with golden baubles on its counter and the Santa statue“ → „… with golden baubles“)
+
+## 1.30.0 (13.12.2026)
+
+- 🗺 Fester Ortsplan (Seite 2): große feste Elemente des Ortes mit ihrem Platz im Bild („the carousel to the left of the stall, in the left background“) – wortgleich in jedem Clip, jedes Element genau einmal (Einer geht noch: Karussell in 10 Clips auf der falschen Seite, mal ein, mal zwei Bäume)
+- Ortsplan-Vorschlag aus dem Ortsbild: lokal mit einem Ollama-Bildmodell (z. B. qwen3-vl:8b-instruct) oder über Claude/Gemini zum Kopieren
+- Beim Prüfen werden widersprechende Seiten im Handlungstext an den Ortsplan angeglichen („carousel in the right background“ → „left“); neue Prüfung „Widerspruch zum Ortsplan“ (rot)
+- Ohne Ortsplan: Warnung, wenn ein Element mal links, mal rechts steht; nach einem Wechsel des Ortsbilds Hinweis, den Ortsplan zu prüfen
+- Feste Gegenstände: Vorschlag jetzt auch für Bäume, Brunnen und Karussells („the small fir tree … at the right end of the counter“); neue Vorschläge kommen zu bestehenden dazu, entfernte bleiben weg
+- Nebenfiguren mit Requisiten: Vorschläge (Ollama/Claude/Gemini) geben Gruppen passende Dinge in die Hand („each holding a plain brown ceramic mug of mulled wine“); neue Prüfung „Requisit wie das der Hauptfigur“
+- Planung (Ollama/Claude): Regeln für Ortsplan-Seiten und Nebenfiguren, die tun, was die Szene nahelegt
+
 ## 1.29.1 (13.12.2026)
 
 - 🏞 Ins Ortsbild: Der Prompt beschreibt jetzt das ganze Zielbild (Ort-Steckbrief + Gegenstand) – „Edit this photo: add …“ hatte bei Maestros Bildmodell eine ganz neue Tagesszene ergeben

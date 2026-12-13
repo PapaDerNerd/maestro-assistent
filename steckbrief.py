@@ -68,7 +68,8 @@ def ohne_mikro(projekt: dict) -> bool:
 
 
 def pruef_extras(projekt: dict) -> dict:
-    return {"mikro_wahl": mikro(projekt), "kein_mikro": ohne_mikro(projekt), "nebenfiguren": nebenfiguren(projekt)}
+    return {"mikro_wahl": mikro(projekt), "kein_mikro": ohne_mikro(projekt), "nebenfiguren": nebenfiguren(projekt),
+            "ortsplan": ortsplan(projekt)}
 
 
 def orte(projekt: dict) -> dict[str, str]:
@@ -163,12 +164,17 @@ def alles_einfuegen(prompt: str, projekt: dict) -> str:
     dinge = gegenstaende(projekt)
     if dinge:   # v1.29.0: volle Beschreibung im Text -> kurzer Name (genau einmal beschrieben, im festen Satz)
         prompt = dinge_kuerzen(_dinge_weg(prompt or ""), dinge)
+    if ortsplan(projekt):   # v1.30.0: Seitenangaben im Handlungstext an den Ortsplan angleichen
+        prompt = seiten_angleichen(prompt or "", ortsplan(projekt))[0]
     neu = einfuegen(prompt, steckbriefe(projekt))
     rest = _alten_satz_weg(neu)
     ort_satz = szenen_satz(rest, orte(projekt), ohne_mikro(projekt))
     einzeln = einzelstuecke(rest)
     if ort_satz and einzeln:   # v1.24.0: doppelte Kerzenleuchter u. Ae. vermeiden
         ort_satz = ort_satz.rstrip()[:-1] + "; exactly one " + " and one ".join(einzeln) + " in the whole scene. "
+    plan = ortsplan(projekt)
+    if ort_satz and plan:   # v1.30.0: fester Ortsplan – wo jedes feste Element steht
+        ort_satz = ort_satz.rstrip()[:-1] + "; " + plan_text(plan) + ". "
     satz = ort_satz + neben_satz(rest, nebenfiguren(projekt), list(steckbriefe(projekt))) + dinge_satz(rest + " " + _start_text(prompt), dinge)
     if not satz:
         return neu
@@ -279,7 +285,9 @@ def nebenfigur_anweisung(name: str, text: str, hauptfiguren: list[str] | None = 
               "four women, aged 25 to 50'), then VARIED individual outfits that fit the place, season and mood: give "
               "the people different garments, colours and styles (e.g. 'a navy parka, a camel wool coat, a red puffer "
               "jacket, a grey hoodie under a denim jacket, a green knit sweater; jeans, chinos, a long skirt; beanies "
-              "and scarves on some'), not one uniform look for everybody. For a single person or an animal: start with "
+              "and scarves on some'), not one uniform look for everybody. If the place suggests it, add what they hold "
+              "(e.g. 'each holding a plain brown ceramic mug of mulled wine' at a Christmas market, drinks at a bar), "
+              "clearly different from any prop of the main character. For a single person or an animal: start with "
               "'A single', then species/age, clothing or colours and size. Keep what the text says. No actions, no "
               "camera, no names of other characters." + zahl + verbot + " Max 60 words.")
     return system, f"{name}:\n{text}"
@@ -383,9 +391,11 @@ def _kommt_vor(name: str, text: str) -> bool:
 
 def einfuegen(prompt: str, briefe: dict[str, str]) -> str:
     """Steckbriefe der Figuren, die im Prompt vorkommen, direkt hinter [Shot 1] einsetzen (idempotent)."""
-    if not prompt or not briefe:
+    if not prompt:
         return prompt
     ohne = _alten_satz_weg(prompt)
+    if not briefe:   # v1.30.0: auch ohne Figuren die alten festen Saetze entfernen (sonst doppelt)
+        return ohne
     i = prompt.find("Opening state (continues from the previous clip):")   # v1.23.0: Figuren aus der Uebergabe zaehlen mit
     start_text = prompt[i:prompt.find(". ", i) + 1] if i >= 0 else ""
     figuren = [(n, t) for n, t in briefe.items() if _kommt_vor(n, ohne + " " + start_text)]
@@ -870,7 +880,10 @@ def _kern(text: str) -> str:
 
 def ding_hauptwort(g: dict) -> str:
     m = list(DING_WORT.finditer(g.get("name", ""))) or list(DING_WORT.finditer(g.get("aussehen", "")))
-    return m[-1].group(1).lower() if m else ""
+    if m:
+        return m[-1].group(1).lower()
+    worte = re.findall(r"[A-Za-z][\w'-]*", g.get("name", ""))   # v1.30.2: beliebiger Gegenstand -> letztes Wort des Namens
+    return worte[-1].lower() if worte and worte[-1].lower() != "the" else ""
 
 
 def _ding_kommt_vor(g: dict, text: str, alle: list[dict]) -> bool:
@@ -911,36 +924,69 @@ def dinge_satz(prompt: str, liste: list[dict]) -> str:
     return (MARKE_DINGE + " " + "; ".join(teile) + ". ") if teile else ""
 
 
-VORSCHLAG = re.compile(r"\b(?:a|the) single ((?:(?!\bsingle\b|\bstands?\b)[^.;]){0,160}?\b(?:statue|figure|sculpture|snowman|mannequin|scarecrow)\b"
-                       r"[^.;]{0,260}?)(?=\s+(?:stands?|is|sits?|at (?:its|the)|on the (?:cobblestones|floor|ground))\b|;|\.\s|$)", re.I)
-LAGE_SATZ = re.compile(r"\s+((?:stands? )?(?:on the [\w ]{3,30}? )?(?:at|in front of|beside|next to|on|to the (?:left|right) of) "
-                       r"the [\w' -]{3,60})", re.I)
+# v1.30.2: jeder Gegenstand, den die Prompts mit "a single …" beschreiben – nicht mehr nur Statuen/Baeume
+VORSCHLAG = re.compile(r"\b(?:a|the) single ((?:(?!\bsingle\b)[^.;]){3,420}?)(?=\s+(?:stands?|is|are|was|were|sits?|hangs?|lies|leans?|"
+                       r"glows?|flickers?|shines?|sparkles?|turns?|rotates?|burns?|"
+                       r"at (?:its|the)|on the (?:cobblestones|floor|ground))\b|;|\.\s|$)", re.I)
+LAGE_SATZ = re.compile(r"\s+((?:stands? |hangs? |sits? |lies |leans? )?(?:on the [\w ]{3,30}? )?(?:at|in front of|beside|next to|on|"
+                       r"against|to the (?:left|right) of) (?:the|its) [\w' -]{3,60})", re.I)
+FIGURWORTE = {"statue", "figure", "sculpture", "snowman", "mannequin", "scarecrow"}
+# wandern mit der Person mit (Hand, Kleidung) oder sind Personen/Teile -> kein fester Gegenstand
+NICHT_FEST = {"mug", "cup", "glass", "bottle", "phone", "smartphone", "microphone", "mic", "drink", "beer", "pint", "can",
+              "cigarette", "ring", "necklace", "earring", "cap", "scarf", "jacket", "coat", "hoodie", "bag", "letter",
+              "photo", "card", "flower", "rose", "candle", "tear", "shot", "take", "word", "line", "beat", "moment", "step",
+              "man", "woman", "boy", "girl", "person", "guest", "friend", "dancer", "child", "dog", "cat", "bird", "table",
+              "light", "spotlight", "ray", "beam", "snowflake", "flake", "spark", "note", "kiss", "hand", "arm", "eye", "smile"}
+ADJ_WEG = {"single", "small", "large", "big", "tall", "old", "new", "decorated", "red", "white", "black", "blue", "green",
+           "golden", "gold", "silver", "brown", "grey", "gray", "wooden", "metal", "glass", "life-size", "carved", "painted",
+           "shiny", "bright", "dark", "warm", "lit", "glowing", "pink", "yellow", "orange", "purple", "vintage"}
+
+
+def _kopf(besch: str) -> tuple[str, str]:
+    """('small decorated fir tree with golden baubles' ) -> (Kopfwort 'tree', Kurzname 'fir tree')."""
+    vorn = re.split(r"\s+(?:with|on|in|at|of|from|that|which|whose|under|behind|beside|near|and|is|are|was|were|stands?|"
+                    r"glows?|flickers?|shines?|sits?|hangs?)\b|,", besch, maxsplit=1)[0]
+    worte = [w for w in re.findall(r"[A-Za-z][\w'-]*", vorn)]
+    if not worte:
+        return "", ""
+    kopf = worte[-1].lower()
+    eigen = [w for w in worte[:-1] if w[0].isupper()]
+    if eigen:                        # "Santa Claus statue" -> "Santa statue"
+        return kopf, f"{eigen[0]} {kopf}"
+    davor = [w for w in worte[:-1] if w.lower() not in ADJ_WEG]
+    return kopf, (f"{davor[-1]} {kopf}" if davor else kopf)
 
 
 def gegenstaende_vorschlagen(prompts: list[dict]) -> list[dict]:
-    """Statuen/Figuren aus den Prompts: laengste Beschreibung, erste genaue Lage, Standard-Haltung. Nur Vorschlag."""
+    """Feste Gegenstaende aus den Prompts ('a single …', in mind. 2 Clips oder mit genauer Lage): haeufigste
+    Beschreibung, erste genaue Lage, Standard-Haltung bei Figuren. Nur Vorschlag."""
     funde: dict[str, dict] = {}
-    for p in prompts:
+    for nr, p in enumerate(prompts, start=1):
         text = _alten_satz_weg(p.get("video_prompt", "") if isinstance(p, dict) else str(p))
         for m in VORSCHLAG.finditer(text):
             besch = m.group(1).strip(" ,")
-            wort = DING_WORT.findall(besch)[0].lower() if DING_WORT.findall(besch) else ""
-            if not wort:
+            kopf, kurz = _kopf(besch)
+            if not kopf or kopf in NICHT_FEST or kopf.rstrip("s") in NICHT_FEST or len(kopf) < 3:
                 continue
-            f = funde.setdefault(wort, {"aussehen": "", "lage": "", "anzahl": 0})
-            f["anzahl"] += 1
-            if len(besch) > len(f["aussehen"]):
-                f["aussehen"] = besch
+            if re.search(rf"\b(?:holds?|holding|raises?|lifts?|carries|carrying|grabs?|in (?:his|her|their) (?:right |left )?hands?)\b"
+                         rf"[^.;]{{0,60}}\b{re.escape(kopf)}\b", text, re.I):
+                continue   # Requisit in der Hand wandert mit
+            if kopf not in FIGURWORTE:   # v1.30.1: "… baubles on its counter and the Santa statue" abschneiden
+                besch = re.split(r"\s+(?:and|on its|on the|at its|at the|in front of|beside|next to)\s+(?=(?:the|a|its)\b)", besch)[0]
+            f = funde.setdefault(kurz.lower(), {"kurz": kurz, "kopf": kopf, "lage": "", "zaehler": {}, "clips": set()})
+            f["clips"].add(nr)
+            f["zaehler"][besch] = f["zaehler"].get(besch, 0) + 1
             l = LAGE_SATZ.match(text[m.end():])
-            if l and not f["lage"] and re.search(r"\b(left|right|front|back|corner|end|centre|center)\b", l.group(1), re.I):
-                f["lage"] = l.group(1).strip()
+            if l and not f["lage"] and re.search(r"\b(left|right|front|back|corner|end|centre|center|wall)\b", l.group(1), re.I):
+                f["lage"] = re.sub(r"\bits\b", "the", l.group(1).strip())   # "its counter" ist im festen Satz mehrdeutig
     aus = []
-    for wort, f in funde.items():
-        eigen = re.findall(r"\b[A-Z][a-z]+\b", f["aussehen"])   # "Santa Claus" -> "the Santa statue"
-        name = "the " + (eigen[0] + " " if eigen else "") + wort
-        aus.append({"name": name, "aussehen": "a single " + f["aussehen"], "lage": f["lage"],
-                    "haltung": HALTUNG_STANDARD.get(wort, ""), "bild": "", "vorschlag": True})
-    return aus
+    for f in funde.values():
+        if len(f["clips"]) < 2 and not f["lage"]:
+            continue
+        aussehen = max(f["zaehler"], key=lambda b: (f["zaehler"][b], len(b)))   # haeufigste, bei Gleichstand laengere
+        aus.append({"name": "the " + f["kurz"], "aussehen": "a single " + aussehen, "lage": f["lage"],
+                    "haltung": HALTUNG_STANDARD.get(f["kopf"], ""), "bild": "", "vorschlag": True})
+    return aus[:8]
 
 
 def gegenstand_bild_prompt(g: dict) -> str:
@@ -950,3 +996,177 @@ def gegenstand_bild_prompt(g: dict) -> str:
             + (f", {haltung}" if haltung else "")
             + ". Full view from the front, centered, the whole object visible from top to bottom, plain light grey "
               "studio background, soft even light, sharp detail, no people, no text, no watermark.")
+
+
+# --- Fester Ortsplan (v1.30.0) --------------------------------------------------------------------------------
+# Problem (Einer geht noch, 13.12.2026, 2. Render): Das Karussell stand in 10 von 23 Clips auf der falschen Seite, mal
+# ein, mal zwei Tannenbaeume. Das Ortsbild zeigt Karussell links, Bude Mitte, grossen Baum rechts – die Prompts sagten
+# teils "carousel in the right background", meist gar nichts. Loesung: ein fester Plan, wo jedes feste Element im
+# Bild steht, wortgleich in jedem Clip; widersprechende Seitenangaben im Handlungstext werden angeglichen.
+
+PLAN_SATZ = "fixed layout seen from the front"
+GENERISCH = {"tree", "table", "lights", "house", "houses", "lantern", "bench", "booth", "stand"}
+
+
+def ortsplan(projekt: dict) -> list[dict]:
+    """[{ding, lage}] – nur Eintraege mit beidem, Englisch."""
+    aus = []
+    for e in projekt.get("ortsplan") or []:
+        if isinstance(e, dict):
+            d, l = planer.eine_zeile(e.get("ding")).strip(), planer.eine_zeile(e.get("lage")).strip().rstrip(".")
+            if d and l and not ist_deutsch(d + " " + l):
+                aus.append({"ding": d if re.match(r"(?i)the\b", d) else "the " + d, "lage": l})
+    return aus
+
+
+def plan_schluessel(ding: str) -> str:
+    """'the tall Christmas tree' -> 'christmas tree'; 'the old-fashioned carousel' -> 'carousel'."""
+    worte = re.sub(r"(?i)^the\s+", "", ding).lower().split()
+    if not worte:
+        return ""
+    if worte[-1] in GENERISCH and len(worte) > 1:
+        return " ".join(worte[-2:])
+    return worte[-1]
+
+
+def plan_text(plan: list[dict]) -> str:
+    if not plan:
+        return ""
+    return (PLAN_SATZ + ": " + ", ".join(f"{e['ding']} {e['lage']}" for e in plan)
+            + "; each of these exists exactly once and keeps its place in every shot, also when the camera moves or turns")
+
+
+def _seite(lage: str) -> str:
+    m = re.search(r"\b(left|right)\b", lage or "", re.I)
+    if m:
+        return m.group(1).lower()
+    return "center" if re.search(r"\b(center|centre|middle)\b", lage or "", re.I) else ""
+
+
+SEITE_IM_TEXT = re.compile(r"\b(?:(?:on|to|at|in) the (left|right)(?! (?:hand|end|arm|corner|front|of (?:the )?(?:counter|table|stall|"
+                           r"his|her)))|(left|right)(?:-hand)? (?:background|foreground|side|edge|half))\b", re.I)
+
+
+# Seite gehoert zu einem anderen Ding, wenn dazwischen ein weiteres Hauptwort/eine Figur steht
+ANDERES_DING = re.compile(r"\b(?:stall|table|tree|statue|carousel|counter|camera|lantern|mug|[A-Z][a-z]+)\b")
+
+
+def seiten_konflikte(prompt: str, plan: list[dict]) -> list[tuple[str, str, str]]:
+    """[(Teilsatz, Element, richtige Seite)] – Handlungstext nennt fuer ein Plan-Element die andere Seite."""
+    aus = []
+    text = _alten_satz_weg(prompt or "")
+    for teil in re.split(r"[.;]|,(?=\s+(?:the|and|while|as)\b)", text):
+        for e in plan:
+            soll = _seite(e["lage"])
+            schl = plan_schluessel(e["ding"])
+            if soll not in ("left", "right") or not schl or not re.search(rf"\b{re.escape(schl)}\b", teil, re.I):
+                continue
+            # die Seite muss zum Element gehoeren: hoechstens 60 Zeichen nach dem Element, ohne anderes Hauptwort dazwischen
+            m = re.search(rf"\b{re.escape(schl)}\b(?!'s)(.{{0,60}})", teil, re.I)
+            s = SEITE_IM_TEXT.search(m.group(1)) if m else None
+            if s and (s.group(1) or s.group(2)).lower() != soll and not ANDERES_DING.search(m.group(1)[:s.start()]):
+                aus.append((teil.strip(), e["ding"], soll))
+    return aus
+
+
+def seiten_angleichen(prompt: str, plan: list[dict]) -> tuple[str, int]:
+    """Widersprechende Seite im Handlungstext auf die Seite aus dem Ortsplan setzen. Rueckgabe (Prompt, Anzahl)."""
+    n = 0
+    for _ in range(12):   # nach jeder Aenderung neu suchen (zwei Konflikte im selben Teilsatz)
+        k = seiten_konflikte(prompt, plan)
+        if not k:
+            break
+        teil, ding, soll = k[0]
+        schl = plan_schluessel(ding)
+        m = re.search(rf"\b{re.escape(schl)}\b(?!'s)(.{{0,60}})", teil, re.I)
+        falsch = "right" if soll == "left" else "left"
+        stueck = m.group(0)
+        neu_stueck = re.sub(rf"\b{falsch}\b", soll, stueck, count=1, flags=re.I)
+        neu_teil = teil.replace(stueck, neu_stueck, 1)
+        if neu_teil == teil or teil not in prompt:
+            break
+        prompt = prompt.replace(teil, neu_teil, 1)
+        n += 1
+    return prompt, n
+
+
+def seiten_uneinheitlich(prompts: list, schluessel: list[str]) -> dict[str, dict[str, list[int]]]:
+    """Ohne Ortsplan: {element: {'left': [Clips], 'right': [Clips]}} fuer Elemente, die mal links, mal rechts stehen."""
+    aus = {}
+    for schl in schluessel:
+        seiten: dict[str, list[int]] = {}
+        for i, p in enumerate(prompts, start=1):
+            text = _alten_satz_weg(p.get("video_prompt", "") if isinstance(p, dict) else str(p))
+            for m in re.finditer(rf"\b{re.escape(schl)}\b(?!'s)(.{{0,60}})", text, re.I):
+                s = SEITE_IM_TEXT.search(m.group(1))
+                if s and not ANDERES_DING.search(m.group(1)[:s.start()]):
+                    seiten.setdefault((s.group(1) or s.group(2)).lower(), []).append(i)
+        if len(seiten) > 1:
+            aus[schl] = {k: sorted(set(v)) for k, v in seiten.items()}
+    return aus
+
+
+ORTSPLAN_REGELN = (
+    "List the large FIXED elements of this location as seen in the image (buildings or stalls, rides, trees, fountains, "
+    "statues, stages, bars – no people, no small props), each with its exact place in the frame as seen from the front: "
+    "'in the left background', 'in the center', 'in the right foreground', 'at the stall's right front corner'. "
+    "Use short English names with 'the' ('the carousel', 'the tall Christmas tree'). Max 8 elements, from left to right."
+)
+
+
+def ortsplan_aus_bild(ollama_bild, pfad: str, name: str = "") -> dict:
+    """Bildmodell (Ollama) liest den Ortsplan aus dem Ortsbild. Rueckgabe {plan:[{ding,lage}], modell}."""
+    from ollama_client import OllamaFehler
+    p, b64 = _bild_laden(pfad)
+    info = ollama_bild.modell_info()
+    if not info["installiert"]:
+        raise OllamaFehler(f"Das Bildmodell „{ollama_bild.modell}“ ist in Ollama nicht installiert. Bitte in der "
+                           f"Eingabeaufforderung: ollama pull {ollama_bild.modell} – oder in den Einstellungen "
+                           f"ein anderes Bildmodell eintragen.")
+    if info["sehen"] is False:
+        raise OllamaFehler(f"„{ollama_bild.modell}“ kann keine Bilder sehen. Bitte in den Einstellungen ein "
+                           f"Bildmodell eintragen, z. B. qwen3-vl:8b-instruct.")
+    try:
+        d = ollama_bild.bild_json_chat(ORTSPLAN_REGELN, f"Location: {name}\nList the fixed layout of the image.", [b64],
+                                       {"type": "object", "properties": {"plan": {"type": "array", "items": {
+                                           "type": "object", "properties": {"ding": {"type": "string"}, "lage": {"type": "string"}},
+                                           "required": ["ding", "lage"]}}}, "required": ["plan"]})
+    finally:
+        try:
+            ollama_bild.entladen()
+        except Exception:
+            pass
+    plan = ortsplan({"ortsplan": d.get("plan") or []})[:8]
+    if not plan:
+        raise OllamaFehler("Das Bildmodell hat keinen Ortsplan geliefert – bitte noch einmal versuchen.")
+    return {"plan": plan, "modell": ollama_bild.modell, "bild": p.name}
+
+
+def ortsplan_auftrag(ziel_name: str, pfad: str, name: str = "") -> str:
+    """Kopier-Auftrag fuer Claude/Gemini (Englisch; das Bild haengt der Nutzer an)."""
+    return (f"Hello {ziel_name}! Attached is the reference image “{Path(pfad or '').name}” of a location (“{name}”) for an AI "
+            "music video (video model MiniMax H3). Every clip is rendered on its own, so the video model needs a fixed "
+            "plan of where each element stands.\n\n=== TASK ===\n" + ORTSPLAN_REGELN
+            + '\n\n=== RESPONSE FORMAT (JSON only) ===\n```json\n{"plan": [{"ding": "the carousel", "lage": "in the left background"}]}\n```')
+
+
+# --- Requisiten der Nebenfiguren (v1.30.0) -----------------------------------------------------------------
+# Gaeste tranken nichts mit (Einer geht noch). Requisiten stehen im Aussehen der Nebenfigur ("each holding a plain brown
+# ceramic mug of mulled wine"); sie duerfen dem Einzelstueck der Hauptfigur ("a single red ceramic mug with a white star
+# pattern") nicht aehneln, sonst vertauscht H3 sie.
+REQUISIT = re.compile(r"\b(mugs?|cups?|glass(?:es)?|bottles?|microphones?|guitars?|phones?|smartphones?|lanterns?|candles?|umbrellas?)\b", re.I)
+FARBEN = r"red|white|black|blue|green|yellow|gold(?:en)?|silver|brown|grey|gray|pink|purple|orange|star|striped|dotted"
+
+
+def requisit_verwechslung(prompt: str, neben: dict[str, str]) -> str:
+    """Hauptrequisit 'a single red … mug' und Gruppen-Requisit 'red mugs' mit gleicher Farbe/Muster -> Fundstelle."""
+    haupt = re.search(r"\b(?:a|the) single ((?:[\w-]+ ){0,6}?)(" + REQUISIT.pattern[3:-3] + r")\b", prompt or "", re.I)
+    if not haupt:
+        return ""
+    wort = haupt.group(2).lower().rstrip("s")
+    merkmale = set(re.findall(FARBEN, haupt.group(1).lower()))
+    for text in neben.values():
+        for m in re.finditer(rf"((?:[\w-]+ ){{0,5}}){wort}(?:e?s)?\b", text or "", re.I):
+            if merkmale & set(re.findall(FARBEN, m.group(1).lower())) or not re.findall(FARBEN, m.group(1).lower()):
+                return m.group(0).strip()[:60]
+    return ""

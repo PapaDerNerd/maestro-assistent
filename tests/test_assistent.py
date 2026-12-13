@@ -1651,6 +1651,56 @@ class GegenstaendeApiTest(Basis):
             pl.hochladen = alt
 
 
+class OrtsplanTest(unittest.TestCase):
+    """v1.30.0: fester Ortsplan, Seiten angleichen, Requisiten-Verwechslung."""
+    PLAN = [{"ding": "the carousel", "lage": "to the left of the stall, in the left background"},
+            {"ding": "the tall Christmas tree", "lage": "in the right background"}]
+
+    def test_angleichen_und_satz(self):
+        import steckbrief as sb
+        p = ("[Shot 1] Michael at the table. The camera pulls back: the carousel glows in the right background and the "
+             "tall Christmas tree shines on the left. Final state: Michael, the stall's right front corner on the right side.")
+        k = sb.seiten_konflikte(p, self.PLAN)
+        self.assertEqual({d for _, d, _ in k}, {"the carousel", "the tall Christmas tree"})
+        neu, n = sb.seiten_angleichen(p, self.PLAN)
+        self.assertEqual(n, 2)
+        self.assertIn("carousel glows in the left background", neu)
+        self.assertIn("Christmas tree shines on the right", neu)
+        self.assertIn("stall's right front corner on the right side", neu, "fremde Seitenangabe unveraendert")
+        projekt = {"bilder": [{"label": "Markt", "rolle": "scene", "pfad": "x.png", "steckbrief": "snowy night market"}], "ortsplan": self.PLAN}
+        fertig = sb.alles_einfuegen(p, projekt)
+        self.assertIn(sb.PLAN_SATZ, fertig)
+        self.assertIn("exists exactly once", fertig)
+        self.assertEqual(sb.alles_einfuegen(fertig, projekt), fertig, "idempotent")
+        self.assertEqual(sb.seiten_konflikte(fertig, self.PLAN), [])
+
+    def test_uneinheitlich_und_pruefung(self):
+        import steckbrief as sb, pruefung
+        prompts = [{"video_prompt": "[Shot 1] The carousel turns in the left background."},
+                   {"video_prompt": "[Shot 1] The carousel sparkles on the right."}]
+        self.assertEqual(sb.seiten_uneinheitlich(prompts, ["carousel"]), {"carousel": {"left": [1], "right": [2]}})
+        w = {x["regel"] for x in pruefung.pruefen(prompts[1]["video_prompt"], 5, "16:9", [], {}, ortsplan=self.PLAN)}
+        self.assertIn("seite_plan", w)
+
+    def test_beliebige_gegenstaende(self):
+        import steckbrief as sb
+        t = [{"video_prompt": "[Shot 1] A single red vintage convertible with chrome bumpers stands at the left edge of the frame. "
+                              "Michael holds a single silver microphone. Final state: Michael."},
+             {"video_prompt": "[Shot 1] The single red vintage convertible with chrome bumpers is parked on the left. A single "
+                              "leather sofa stands against the back wall. A single green bottle in his right hand."}]
+        namen = {v["name"]: v for v in sb.gegenstaende_vorschlagen(t)}
+        self.assertIn("the convertible", namen)
+        self.assertEqual(namen["the convertible"]["lage"], "stands at the left edge of the frame")
+        self.assertIn("the leather sofa", namen)
+        self.assertFalse(any("microphone" in n or "bottle" in n for n in namen), "Requisiten in der Hand wandern mit")
+
+    def test_requisit(self):
+        import steckbrief as sb
+        pr = "Michael holds a single red ceramic mug with a white star pattern."
+        self.assertEqual(sb.requisit_verwechslung(pr, {"g": "each holding a plain brown ceramic mug"}), "")
+        self.assertTrue(sb.requisit_verwechslung(pr, {"g": "each holding a red mug"}))
+
+
 class ExportTest(Basis):
     """Export v1.13.0: Format, Lautheit, Vorschaubild, Hochskalieren ueber Maestro (simuliert)."""
 

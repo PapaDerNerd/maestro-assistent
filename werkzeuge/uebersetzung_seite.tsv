@@ -519,3 +519,20 @@ Keine Verbindung zum Assistenten – bitte die Seite neu laden (F5).	No connecti
 Bild entfernen	Remove image
 Referenzbild über Maestro erzeugen	Generate a reference image with Maestro
 Gegenstand an seiner Stelle ins Ortsbild einsetzen (Maestro)	Insert the object at its place into the location image (Maestro)
+Antwort (JSON-Block) hier einfügen	Paste the reply (JSON block) here
+Große feste Elemente des Ortes (Buden, Karussell, Bäume, Bühne) mit ihrem Platz im Bild, so wie im Ortsbild von vorn gesehen. Der Plan kommt wortgleich in jeden Clip; widersprechende Seiten im Text („carousel on the right“) gleicht der Assistent beim Prüfen an. Text auf Englisch. Danach „Änderungen prüfen lassen“.	Large fixed elements of the location (stalls, carousel, trees, stage) with their place in the frame, as seen from the front in the location image. The plan goes word for word into every clip; contradicting sides in the text (“carousel on the right”) are adjusted when checking. Text in English. Then “Check changes”.
+Lokales Bildmodell (Ollama) liest den Plan aus dem Ortsbild	Local image model (Ollama) reads the plan from the location image
+✨ Aus dem Bild (Ollama)	✨ From the image (Ollama)
+＋ Element	＋ Element
+📋 Auftrag kopieren und öffnen	📋 Copy task and open
+🗺 Fester Ortsplan – wo steht was?	🗺 Fixed layout plan – what stands where?
+Das Ortsbild wurde gewechselt – stimmt der Plan noch?	The location image was changed – is the plan still right?
+Seiten widersprechen dem Plan in Clip	Sides contradict the plan in clip
+wird beim Prüfen angeglichen.	will be adjusted when checking.
+Noch kein Ortsplan.	No layout plan yet.
+Das Bildmodell sieht sich das Ortsbild an …	The image model is looking at the location image …
+Vorschlag eingesetzt – bitte mit dem Bild vergleichen und speichern.	Suggestion inserted – please compare with the image and save.
+Auftrag kopieren, bei	Copy the task, paste it at
+einfügen und das Ortsbild anhängen:	and attach the location image:
+Element (Englisch)	Element (English)
+Platz im Bild (Englisch)	Place in the frame (English)

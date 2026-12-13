@@ -506,6 +506,27 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
     <table id="nebenTab"></table>
     <p class="fehler" id="nebenFehler"></p>
   </div>
+  <div class="karte" id="planKarte" style="display:none">
+    <h2>🗺 Fester Ortsplan – wo steht was?</h2>
+    <p class="hinweis">Große feste Elemente des Ortes (Buden, Karussell, Bäume, Bühne) mit ihrem Platz im Bild, so wie im Ortsbild von vorn gesehen. Der Plan kommt wortgleich in jeden Clip; widersprechende Seiten im Text („carousel on the right“) gleicht der Assistent beim Prüfen an. Text auf Englisch. Danach „Änderungen prüfen lassen“.</p>
+    <div class="hinweis" id="planWarn" style="color:var(--warn)"></div>
+    <table id="planTab"></table>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="knopf zweit klein" id="planNeuZeile">＋ Element</button>
+      <button class="knopf zweit klein" data-planvon="ollama" title="Lokales Bildmodell (Ollama) liest den Plan aus dem Ortsbild">✨ Aus dem Bild (Ollama)</button>
+      <button class="knopf zweit klein" data-planvon="claude">✨ Claude</button>
+      <button class="knopf zweit klein" data-planvon="gemini">✨ Gemini</button>
+      <button class="knopf klein" id="planSpeichern">💾 Speichern</button>
+    </div>
+    <div id="planBruecke" style="display:none;margin-top:8px">
+      <div class="hinweis" id="planBrueckeInfo"></div>
+      <textarea id="planAuftrag" readonly style="min-height:80px"></textarea>
+      <button class="knopf zweit klein" id="planKopieren">📋 Auftrag kopieren und öffnen</button>
+      <textarea id="planAntwort" placeholder="Antwort (JSON-Block) hier einfügen" style="min-height:60px;margin-top:6px"></textarea>
+      <button class="knopf zweit klein" id="planAntwortNehmen">Antwort übernehmen</button>
+    </div>
+    <p class="fehler" id="planFehler"></p>
+  </div>
   <div class="karte" id="dingKarte" style="display:none">
     <h2>🗿 Feste Gegenstände – Aussehen, Lage, Haltung</h2>
     <p class="hinweis">Statuen, Figuren und andere Dinge, die überall gleich aussehen und an derselben Stelle stehen sollen. Aussehen, Lage und Haltung kommen wortgleich in jeden Clip, in dem der Gegenstand vorkommt; im Handlungstext steht dann nur noch der kurze Name (so wird er pro Shot nur einmal beschrieben und nicht verdoppelt). Text auf Englisch. Mit Bild bekommt Maestro den Gegenstand zusätzlich als Objekt-Referenz. Nach einer Änderung „Änderungen prüfen lassen“.</p>
@@ -1705,7 +1726,7 @@ function planZeigen(p){
         const liste = el.closest('td').querySelector('.warnliste'); liste.innerHTML = warnHtml(w); el._w = w; markieren(el, w);
         warnBinden(el); } catch(e) {}
     }, 700); } });
-  testClipsFuellen(p); nebenLaden(); reiheFuellen(p); window.PLAN_DA = true; window.PLAN_BILDER = p.bilder || []; dingLaden();
+  testClipsFuellen(p); nebenLaden(); reiheFuellen(p); window.PLAN_DA = true; window.PLAN_BILDER = p.bilder || []; dingLaden(); planLaden();
   document.querySelectorAll('#clipTab textarea[data-feld="video_prompt"]').forEach((ta, i) => {
     const w = (p.clips_anzeige[i] || {}).warnungen || [];
     ta._w = w; markieren(ta, w); warnBinden(ta);
@@ -2671,6 +2692,53 @@ function nebenZeigen(liste){
     } catch(e) { b.disabled = false; $('nebenFehler').textContent = e.message; }
   });
 }
+// --- Fester Ortsplan (v1.30.0)
+let ORTSPLAN = [], PLAN_URL = '';
+async function planLaden(){
+  try { const r = await api('/api/ortsplan'); ORTSPLAN = r.plan || []; planZeigenTab(r); } catch(e) {}
+}
+function planZeigenTab(r){
+  $('planKarte').style.display = (window.PLAN_DA || ORTSPLAN.length) ? 'block' : 'none';
+  r = r || {};
+  $('planWarn').textContent = (r.veraltet ? t('Das Ortsbild wurde gewechselt – stimmt der Plan noch?') + ' ' : '')
+    + (r.konflikte && r.konflikte.length ? t('Seiten widersprechen dem Plan in Clip') + ' ' + r.konflikte.join(', ') + ' – ' + t('wird beim Prüfen angeglichen.') : '');
+  $('planTab').innerHTML = ORTSPLAN.length ? '<tr><th>Element (Englisch)</th><th>Platz im Bild (Englisch)</th><th></th></tr>' + ORTSPLAN.map((e, i) =>
+    `<tr data-i="${i}"><td><input data-plan="ding" value="${esc(e.ding)}" placeholder="the carousel"></td>
+     <td><input data-plan="lage" value="${esc(e.lage)}" placeholder="in the left background"></td>
+     <td><button class="knopf zweit klein" data-planweg="1">✕</button></td></tr>`).join('')
+    : `<tr><td class="hinweis">${t('Noch kein Ortsplan.')}</td></tr>`;
+  document.querySelectorAll('#planTab [data-plan]').forEach(el => el.oninput = () => { ORTSPLAN[+el.closest('tr').dataset.i][el.dataset.plan] = el.value; });
+  document.querySelectorAll('#planTab [data-planweg]').forEach(b => b.onclick = () => { ORTSPLAN.splice(+b.closest('tr').dataset.i, 1); planZeigenTab(); });
+}
+$('planNeuZeile').onclick = () => { ORTSPLAN.push({ding:'', lage:''}); planZeigenTab(); };
+$('planSpeichern').onclick = async () => {
+  $('planFehler').textContent = '';
+  try { const r = await api('/api/ortsplan', {plan: ORTSPLAN}); ORTSPLAN = r.plan; await planLaden();
+    $('planFehler').textContent = t('Gespeichert – jetzt „Änderungen prüfen lassen“.'); $('okHaken').checked = false; renderKnopfPruefen();
+  } catch(e) { $('planFehler').textContent = e.message; }
+};
+document.querySelectorAll('[data-planvon]').forEach(b => b.onclick = async () => {
+  $('planFehler').textContent = ''; $('planBruecke').style.display = 'none';
+  const ziel = b.dataset.planvon;
+  try {
+    if (ziel === 'ollama') {
+      $('planFehler').textContent = t('Das Bildmodell sieht sich das Ortsbild an …');
+      const r = await api('/api/ortsplan', {vorschlag: true, ziel});
+      ORTSPLAN = r.plan; planZeigenTab(); $('planFehler').textContent = t('Vorschlag eingesetzt – bitte mit dem Bild vergleichen und speichern.');
+      return;
+    }
+    const r = await api('/api/ortsplan', {vorschlag: true, ziel});
+    PLAN_URL = r.url; $('planAuftrag').value = r.auftrag;
+    $('planBrueckeInfo').textContent = t('Auftrag kopieren, bei') + ' ' + r.name + ' ' + t('einfügen und das Ortsbild anhängen:') + ' ' + r.bild;
+    $('planBruecke').style.display = '';
+  } catch(e) { $('planFehler').textContent = e.message; }
+});
+$('planKopieren').onclick = async () => { try { await navigator.clipboard.writeText($('planAuftrag').value); } catch(e) {} if (PLAN_URL) window.open(PLAN_URL, '_blank'); };
+$('planAntwortNehmen').onclick = async () => {
+  try { const r = await api('/api/ortsplan', {antwort: $('planAntwort').value}); ORTSPLAN = r.plan; planZeigenTab();
+    $('planBruecke').style.display = 'none'; $('planFehler').textContent = t('Vorschlag eingesetzt – bitte mit dem Bild vergleichen und speichern.');
+  } catch(e) { $('planFehler').textContent = e.message; }
+};
 // --- Feste Gegenstaende (v1.29.0)
 let DINGE = [];
 async function dingLaden(){
@@ -2749,7 +2817,7 @@ $('bildStart').onclick = async () => {
 };
 $('bildNehmen').onclick = async () => {
   try { const r = await api('/api/bild_uebernehmen', {}); DINGE = r.liste; window.PLAN_BILDER = r.bilder; dingZeigen();
-    $('bildBox').style.display = 'none'; $('okHaken').checked = false; renderKnopfPruefen();
+    $('bildBox').style.display = 'none'; $('okHaken').checked = false; renderKnopfPruefen(); planLaden();
     $('dingFehler').textContent = t('Bild übernommen – jetzt „Änderungen prüfen lassen“, dann bekommt Maestro es als Referenz.');
   } catch(e) { $('bildStand').textContent = '❌ ' + e.message; }
 };
@@ -3149,7 +3217,7 @@ const EASY_SCHRITTE = [
     weiter: async () => { $('konzeptOk').click(); } },
   { titel:'Prüfen', frage:'Stimmen die Shots?',
     text:'Der Prompt-Check hat alles durchgesehen; Gelb ist ein Hinweis, Rot sollte behoben werden. Prompts kannst du direkt ändern und dann „Änderungen prüfen lassen“. Bei Gästen oder Gruppen lohnt sich der Self Refiner. Ein Testclip (unten) zeigt vorab, ob Gesichter und Ort passen.',
-    teile:['kShotliste','nebenKarte','dingKarte','testKarte'], weiterText:'Weiter zum Go →',
+    teile:['kShotliste','nebenKarte','planKarte','dingKarte','testKarte'], weiterText:'Weiter zum Go →',
     leer: () => STAND.status === 'wartet_auf_ok' ? '' : 'Noch kein fertiger Plan. Erst das Konzept übernehmen (Schritt 5).',
     pruefen: () => STAND.status !== 'wartet_auf_ok' ? 'Der Plan ist noch nicht fertig geprüft.' : '' },
   { titel:'Go', frage:'Alles bereit – so rendern?',

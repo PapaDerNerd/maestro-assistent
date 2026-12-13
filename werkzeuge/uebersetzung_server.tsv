@@ -555,3 +555,17 @@ Aussehen, Lage und Haltung bitte auf Englisch (sie kommen so in jeden Prompt).	P
 Ortsbild nicht gefunden.	Location image not found.
 Starte …	Starting …
 Fertig: {}	Done: {}
+⚠ Das Ortsbild wurde gewechselt, der Ortsplan stammt vom alten Bild – bitte auf Seite 2 prüfen („Ortsplan aus dem Bild vorschlagen“).	⚠ The location image was changed, the layout plan is from the old image – please check it on page 2 (“suggest layout from the image”).
+⚠ „{}“ steht mal links (Clip {}), mal rechts (Clip {}) – auf Seite 2 einen Ortsplan anlegen.	⚠ “{}” is sometimes on the left (clip {}), sometimes on the right (clip {}) – create a layout plan on page 2.
+Ortsplan: Seitenangaben angeglichen in Clip 	Layout plan: sides adjusted in clip 
+Widerspruch zum Ortsplan: „{}“ steht laut Plan {} – H3 sieht das Ortsbild und den Text und stellt es mal hierhin, mal dorthin (Einer geht noch: Karussell in 10 Clips auf der falschen Seite). Beim Prüfen gleicht der Assistent die Seite an.	Contradicts the layout plan: according to the plan “{}” is {} – H3 sees both the location image and the text and puts it here one time, there the next (Einer geht noch: carousel on the wrong side in 10 clips). The assistant adjusts the side when checking.
+Nebenfiguren halten ein ähnliches Requisit wie die Hauptfigur („{}“) – H3 vertauscht sie dann leicht. Deutlich anders beschreiben (andere Farbe/Form, z. B. „plain brown ceramic mugs“).	Supporting characters hold a prop similar to the main character's (“{}”) – H3 then easily swaps them. Describe it clearly differently (other colour/shape, e.g. “plain brown ceramic mugs”).
+Höchstens 10 Elemente im Ortsplan.	At most 10 elements in the layout plan.
+Jedes Element braucht einen Namen und eine Lage.	Every element needs a name and a position.
+Ortsplan bitte auf Englisch (er kommt so in jeden Prompt).	Please write the layout plan in English (it goes into every prompt as written).
+Die Antwort enthält keinen Ortsplan – bitte den JSON-Block einfügen.	The reply contains no layout plan – please paste the JSON block.
+Maestro rendert gerade – das Bildmodell braucht den Grafikspeicher, bitte danach.	Maestro is rendering – the image model needs the graphics memory, please do it afterwards.
+Das Bildmodell hat keinen Ortsplan geliefert – bitte noch einmal versuchen.	The image model returned no layout plan – please try again.
+links	left
+rechts	right
+Hello {}! Attached is the reference image “{}” of a location (“{}”) for an AI music video (video model MiniMax H3). Every clip is rendered on its own, so the video model needs a fixed plan of where each element stands.\n\n=== TASK ===\n	Hello {}! Attached is the reference image “{}” of a location (“{}”) for an AI music video (video model MiniMax H3). Every clip is rendered on its own, so the video model needs a fixed plan of where each element stands.\n\n=== TASK ===\n

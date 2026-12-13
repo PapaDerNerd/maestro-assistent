@@ -60,6 +60,9 @@ def figuren_text(projekt: dict) -> str:
     import steckbrief as sb
     if sb.ohne_mikro(projekt):
         teile.append("NO MICROPHONES anywhere in this video (no handheld mics, no stands, never a prop)")
+    plan = sb.ortsplan(projekt)
+    if plan:   # v1.30.0: fester Ortsplan
+        teile.append("FIXED LAYOUT of the location (never write another side): " + "; ".join(f"{e['ding']} {e['lage']}" for e in plan))
     for g in sb.gegenstaende(projekt):   # v1.29.0: feste Gegenstaende – im Text nur der kurze Name
         teile.append(f"{g['name']} (FIXED OBJECT, described automatically – in the action write only \"{g['name']}\"; "
                      f"it stays {g['lage'] or 'at the same place'} in every clip and never moves)")
@@ -221,6 +224,10 @@ H3_REGELN = """How MiniMax H3 prompts work (official Maestro guide, condensed):
   * Fixed objects (statues, figures) are introduced ONCE per shot: either a short name ("the Santa statue") or the
     full description, never both in the same shot. Their place is exact and identical in every clip ("at the
     stall's right front corner"), never "at its corner" or "nearby"; their pose never changes.
+  * Large fixed elements of the location (stalls, rides, trees, stages) keep the side they have in the location image
+    in every clip; never write the opposite side ("carousel on the right" when the image shows it on the left).
+  * Supporting characters do what the scene implies (at a bar or market they hold and sip drinks), with props that
+    look clearly different from the main character's single props.
   * Physical contact (arm around, arm in arm, hug, dance, holding hands) only with a NAMED person who has a fixed
     look ("Jonas, the man in the navy parka") – never with "one friend"/"a guest": each clip is rendered alone and
     H3 invents a different person in the next clip. Keep using that name in every following clip.

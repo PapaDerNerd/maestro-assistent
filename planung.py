@@ -182,13 +182,35 @@ def vorbereiten(projekt: dict, kontext: dict, fenster: list, prompts: list) -> N
         if neu:
             melden("Nebenfiguren bekommen ein festes Aussehen: " + ", ".join(neu)
                    + " (änderbar auf Seite 2 unter „Nebenfiguren“).")
-    if not projekt.get("gegenstaende") and not projekt.get("gegenstaende_abgelehnt"):   # v1.29.0: Statuen fest
-        vorschlag = steckbrief.gegenstaende_vorschlagen(prompts)
+    if not projekt.get("gegenstaende_abgelehnt"):   # v1.29.0: Statuen fest; v1.30.0: auch Baeume/Brunnen, neue dazu
+        bekannt = {g.get("name") for g in projekt.get("gegenstaende") or []} | set(projekt.get("gegenstaende_entfernt") or [])
+        def schon_da(g):   # v1.30.2: "the fir tree" ist schon als "the small fir tree" angelegt
+            kurz = g["name"].lower().removeprefix("the ")
+            return g["name"] in bekannt or any(kurz in str(n or "").lower() for n in bekannt)
+        vorschlag = [g for g in steckbrief.gegenstaende_vorschlagen(prompts) if not schon_da(g)]
         if vorschlag:
-            projekt["gegenstaende"] = vorschlag
+            projekt["gegenstaende"] = list(projekt.get("gegenstaende") or []) + vorschlag
             melden("Feste Gegenstände erkannt: " + ", ".join(g["name"] for g in vorschlag)
                    + " – Aussehen, Lage und Haltung stehen jetzt wortgleich in jedem Clip (änderbar auf Seite 2 unter „Feste Gegenstände“).")
     dinge = steckbrief.gegenstaende(projekt)
+    plan = steckbrief.ortsplan(projekt)   # v1.30.0: fester Ortsplan
+    ortsbild = next((str(b.get("pfad")) for b in projekt.get("bilder") or [] if b.get("rolle") == "scene"), "")
+    if plan:
+        geaendert = [i + 1 for i, p in enumerate(prompts) if steckbrief.seiten_konflikte(p.get("video_prompt", ""), plan)]
+        if geaendert:
+            melden("Ortsplan: Seitenangaben angeglichen in Clip " + ", ".join(map(str, geaendert))
+                   + " (z. B. " + "; ".join(f"{d} → {'links' if s == 'left' else 'rechts'}" for _, d, s in
+                                           steckbrief.seiten_konflikte(prompts[geaendert[0] - 1].get("video_prompt", ""), plan)[:2]) + ").")
+        if projekt.get("ortsplan_bild") and ortsbild and projekt["ortsplan_bild"] != ortsbild:
+            melden("⚠ Das Ortsbild wurde gewechselt, der Ortsplan stammt vom alten Bild – bitte auf Seite 2 prüfen "
+                   "(„Ortsplan aus dem Bild vorschlagen“).")
+    elif ortsbild:
+        schluessel = sorted({steckbrief.plan_schluessel(w) for w in re.findall(
+            r"\b(?:carousel|stall|booth|stage|bar counter|fountain|christmas tree|ferris wheel|bandstand|tent)\b",
+            " ".join(steckbrief.orte(projekt).values()), re.I)} | {steckbrief.ding_hauptwort(g) for g in dinge} - {""})
+        for schl, seiten in steckbrief.seiten_uneinheitlich(prompts, schluessel).items():
+            melden(f"⚠ „{schl}“ steht mal links (Clip {', '.join(map(str, seiten.get('left', [])))}), mal rechts "
+                   f"(Clip {', '.join(map(str, seiten.get('right', [])))}) – auf Seite 2 einen Ortsplan anlegen.")
     briefe, orte = steckbrief.steckbriefe(projekt), steckbrief.orte(projekt)
     neben = steckbrief.nebenfiguren(projekt)
     if briefe or orte or neben or dinge or steckbrief.ohne_mikro(projekt):

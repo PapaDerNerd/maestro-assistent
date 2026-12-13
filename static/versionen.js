@@ -1,4 +1,35 @@
 window.VERSIONEN = [
+  { version: "1.30.2", datum: "13.12.2026", punkte: [
+    "Feste Gegenstände für jedes Lied: Der Vorschlag nimmt jetzt jeden Gegenstand, den die Prompts mit „a single …“ beschreiben (Auto, Sofa, Laterne, Brunnen …), wenn er in mindestens zwei Clips vorkommt oder eine genaue Lage hat – nicht mehr nur Statuen und Bäume. Requisiten in der Hand (Becher, Mikro, Handy) und Kleidung bleiben außen vor, sie wandern mit",
+    "Ein Vorschlag, der schon unter anderem Namen angelegt ist („the fir tree“ = „the small fir tree“), kommt nicht doppelt dazu",
+    "Warnung „steht mal links, mal rechts“ prüft auch alle festen Gegenstände"
+  ], punkte_en: [
+    "Fixed objects for every song: the suggestion now takes every object the prompts describe with “a single …” (car, sofa, lantern, fountain …) if it appears in at least two clips or has an exact position – not only statues and trees. Props held in the hand (mug, mic, phone) and clothing are left out, they move with the person",
+    "A suggestion already set up under another name (“the fir tree” = “the small fir tree”) is not added twice",
+    "The warning “sometimes left, sometimes right” also checks all fixed objects"
+  ]},
+  { version: "1.30.1", datum: "13.12.2026", punkte: [
+    "Vorschlag fester Gegenstände: nimmt die häufigste Beschreibung statt der längsten und schneidet bei Bäumen, Brunnen und Karussells angehängte Orts- und Aufzählungsteile ab („… with golden baubles on its counter and the Santa statue“ → „… with golden baubles“)"
+  ], punkte_en: [
+    "Fixed-object suggestion: uses the most frequent description instead of the longest and cuts attached place and list parts for trees, fountains and carousels (“… with golden baubles on its counter and the Santa statue” → “… with golden baubles”)"
+  ]},
+  { version: "1.30.0", datum: "13.12.2026", punkte: [
+    "🗺 Fester Ortsplan (Seite 2): große feste Elemente des Ortes mit ihrem Platz im Bild („the carousel to the left of the stall, in the left background“) – wortgleich in jedem Clip, jedes Element genau einmal (Einer geht noch: Karussell in 10 Clips auf der falschen Seite, mal ein, mal zwei Bäume)",
+    "Ortsplan-Vorschlag aus dem Ortsbild: lokal mit einem Ollama-Bildmodell (z. B. qwen3-vl:8b-instruct) oder über Claude/Gemini zum Kopieren",
+    "Beim Prüfen werden widersprechende Seiten im Handlungstext an den Ortsplan angeglichen („carousel in the right background“ → „left“); neue Prüfung „Widerspruch zum Ortsplan“ (rot)",
+    "Ohne Ortsplan: Warnung, wenn ein Element mal links, mal rechts steht; nach einem Wechsel des Ortsbilds Hinweis, den Ortsplan zu prüfen",
+    "Feste Gegenstände: Vorschlag jetzt auch für Bäume, Brunnen und Karussells („the small fir tree … at the right end of the counter“); neue Vorschläge kommen zu bestehenden dazu, entfernte bleiben weg",
+    "Nebenfiguren mit Requisiten: Vorschläge (Ollama/Claude/Gemini) geben Gruppen passende Dinge in die Hand („each holding a plain brown ceramic mug of mulled wine“); neue Prüfung „Requisit wie das der Hauptfigur“",
+    "Planung (Ollama/Claude): Regeln für Ortsplan-Seiten und Nebenfiguren, die tun, was die Szene nahelegt"
+  ], punkte_en: [
+    "🗺 Fixed layout plan (page 2): large fixed elements of the location with their place in the frame (“the carousel to the left of the stall, in the left background”) – identical in every clip, each element exactly once (Einer geht noch: carousel on the wrong side in 10 clips, sometimes one, sometimes two trees)",
+    "Layout suggestion from the location image: locally with an Ollama image model (e.g. qwen3-vl:8b-instruct) or via Claude/Gemini to copy",
+    "When checking, contradicting sides in the action text are aligned with the layout plan (“carousel in the right background” → “left”); new check “contradicts the layout plan” (red)",
+    "Without a layout plan: warning when an element is sometimes left, sometimes right; after the location image changes, a hint to check the layout plan",
+    "Fixed objects: suggestions now also for trees, fountains and carousels (“the small fir tree … at the right end of the counter”); new suggestions are added to existing ones, removed ones stay removed",
+    "Supporting characters with props: suggestions (Ollama/Claude/Gemini) give groups fitting things to hold (“each holding a plain brown ceramic mug of mulled wine”); new check “prop like the main character's”",
+    "Planning (Ollama/Claude): rules for layout sides and supporting characters doing what the scene implies"
+  ]},
   { version: "1.29.1", datum: "13.12.2026", punkte: [
     "🏞 Ins Ortsbild: Der Prompt beschreibt jetzt das ganze Zielbild (Ort-Steckbrief + Gegenstand) – „Edit this photo: add …“ hatte bei Maestros Bildmodell eine ganz neue Tagesszene ergeben",
     "Erzeugte Bilder heißen „Santa statue - Ortsname“ (vorher wurde der Zusatz bei langen Ortsnamen abgeschnitten)",

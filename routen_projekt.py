@@ -70,6 +70,12 @@ def _projekt_rendert() -> bool:
 def get(h, url):
     if url.path == "/api/gegenstaende":
         return h._json({"liste": gegenstaende_liste(), "abgelehnt": bool(AKTUELL.get("gegenstaende_abgelehnt"))})
+    if url.path == "/api/ortsplan":   # v1.30.0
+        ortsbild = next((b for b in AKTUELL.get("bilder") or [] if b.get("rolle") == "scene"), {})
+        return h._json({"plan": AKTUELL.get("ortsplan") or [], "bild": ortsbild.get("pfad", ""), "ort": ortsbild.get("label", ""),
+                        "veraltet": bool(AKTUELL.get("ortsplan") and AKTUELL.get("ortsplan_bild") not in ("", None, ortsbild.get("pfad"))),
+                        "konflikte": [i + 1 for i, p in enumerate(AKTUELL.get("prompts") or [])
+                                      if steckbrief.seiten_konflikte(p.get("video_prompt", ""), steckbrief.ortsplan(AKTUELL))]})
     if url.path == "/api/bild_erzeugen":
         return h._json(dict(bildgen.ZUSTAND))
     if url.path == "/api/nebenfiguren":
@@ -122,6 +128,45 @@ def post(h, url, body):
                             "url": info["url"], "name": info["name"]})
         except ValueError as e:
             return h._json({"fehler": str(e)}, 400)
+    if url.path == "/api/ortsplan":   # v1.30.0: fester Ortsplan – speichern, aus dem Bild vorschlagen, Antwort lesen
+        ortsbild = next((b for b in AKTUELL.get("bilder") or [] if b.get("rolle") == "scene"), {})
+        pfad = str(ortsbild.get("pfad") or "")
+        if body.get("vorschlag"):
+            ziel = body.get("ziel") or "ollama"
+            if not Path(pfad).is_file():
+                return h._json({"fehler": "Ortsbild nicht gefunden."}, 404)
+            if ziel == "ollama":
+                if _projekt_rendert():
+                    return h._json({"fehler": "Maestro rendert gerade – das Bildmodell braucht den Grafikspeicher, bitte danach."}, 409)
+                try:
+                    erg = steckbrief.ortsplan_aus_bild(ollama_bild(), pfad, ortsbild.get("label", ""))
+                except Exception as e:
+                    return h._json({"fehler": str(e)[:500]}, 400)
+                return h._json(erg)
+            info = claude_bruecke.ZIELE.get(ziel, claude_bruecke.ZIELE["claude"])
+            return h._json({"auftrag": steckbrief.ortsplan_auftrag(info["name"], pfad, ortsbild.get("label", "")), **info, "bild": pfad})
+        if body.get("antwort"):
+            try:
+                plan = steckbrief.ortsplan({"ortsplan": claude_bruecke.json_lesen(body["antwort"]).get("plan") or []})
+            except ValueError:
+                plan = []
+            if not plan:
+                return h._json({"fehler": "Die Antwort enthält keinen Ortsplan – bitte den JSON-Block einfügen."}, 400)
+            return h._json({"plan": plan[:8]})
+        liste = body.get("plan")
+        if not isinstance(liste, list) or len(liste) > 10:
+            return h._json({"fehler": "Höchstens 10 Elemente im Ortsplan."}, 400)
+        roh = [{"ding": planer.eine_zeile((e or {}).get("ding")), "lage": planer.eine_zeile((e or {}).get("lage"))}
+               for e in liste if isinstance(e, dict) and (planer.eine_zeile(e.get("ding")) or planer.eine_zeile(e.get("lage")))]
+        if any(not e["ding"] or not e["lage"] for e in roh):
+            return h._json({"fehler": "Jedes Element braucht einen Namen und eine Lage."}, 400)
+        if any(steckbrief.ist_deutsch(e["ding"] + " " + e["lage"]) for e in roh):
+            return h._json({"fehler": "Ortsplan bitte auf Englisch (er kommt so in jeden Prompt)."}, 400)
+        AKTUELL["ortsplan"] = steckbrief.ortsplan({"ortsplan": roh})
+        AKTUELL["ortsplan_bild"] = pfad
+        planer.projekt_speichern(AKTUELL)
+        protokoll.eintragen(AKTUELL, "info", "Ortsplan: " + (steckbrief.plan_text(AKTUELL["ortsplan"]) or "keiner"))
+        return h._json({"ok": True, "plan": AKTUELL["ortsplan"]})
     if url.path == "/api/gegenstaende":   # v1.29.0
         if body.get("vorschlag"):
             return h._json({"liste": steckbrief.gegenstaende_vorschlagen(AKTUELL.get("prompts") or [])})
@@ -145,6 +190,8 @@ def post(h, url, body):
             neu.append(eintrag)
         if [g.get("bild") for g in AKTUELL.get("gegenstaende") or []] != [g["bild"] for g in neu]:
             AKTUELL.pop("_kontext", None)   # v1.29.1: Bild geaendert -> neue Referenzen
+        weg = {g.get("name") for g in AKTUELL.get("gegenstaende") or []} - {g["name"] for g in neu}
+        AKTUELL["gegenstaende_entfernt"] = sorted(set(AKTUELL.get("gegenstaende_entfernt") or []) | weg)   # v1.30.0
         AKTUELL["gegenstaende"] = neu
         AKTUELL["gegenstaende_abgelehnt"] = not neu   # leer gespeichert = keinen Vorschlag mehr aufdraengen
         planer.projekt_speichern(AKTUELL)

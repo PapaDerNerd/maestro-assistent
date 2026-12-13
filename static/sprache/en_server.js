@@ -326,7 +326,16 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "Jeder Gegenstand braucht einen Namen und ein Aussehen.": "Every object needs a name and a look.",
 "Aussehen, Lage und Haltung bitte auf Englisch (sie kommen so in jeden Prompt).": "Please write look, position and pose in English (they go into every prompt as written).",
 "Ortsbild nicht gefunden.": "Location image not found.",
-"Starte …": "Starting …"
+"Starte …": "Starting …",
+"⚠ Das Ortsbild wurde gewechselt, der Ortsplan stammt vom alten Bild – bitte auf Seite 2 prüfen („Ortsplan aus dem Bild vorschlagen“).": "⚠ The location image was changed, the layout plan is from the old image – please check it on page 2 (“suggest layout from the image”).",
+"Höchstens 10 Elemente im Ortsplan.": "At most 10 elements in the layout plan.",
+"Jedes Element braucht einen Namen und eine Lage.": "Every element needs a name and a position.",
+"Ortsplan bitte auf Englisch (er kommt so in jeden Prompt).": "Please write the layout plan in English (it goes into every prompt as written).",
+"Die Antwort enthält keinen Ortsplan – bitte den JSON-Block einfügen.": "The reply contains no layout plan – please paste the JSON block.",
+"Maestro rendert gerade – das Bildmodell braucht den Grafikspeicher, bitte danach.": "Maestro is rendering – the image model needs the graphics memory, please do it afterwards.",
+"Das Bildmodell hat keinen Ortsplan geliefert – bitte noch einmal versuchen.": "The image model returned no layout plan – please try again.",
+"links": "left",
+"rechts": "right"
 });
 window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
@@ -346,12 +355,24 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Maestro is working right now ($1). While Maestro renders, the graphics card is busy and Ollama would have to compute on the processor (very slow). Please wait until Maestro is done, or cancel the job in Maestro. Then “Create plan” again."
 ],
 [
+"Widerspruch zum Ortsplan: „(.+?)“ steht laut Plan (.+?) – H3 sieht das Ortsbild und den Text und stellt es mal hierhin, mal dorthin \\(Einer geht noch: Karussell in 10 Clips auf der falschen Seite\\)\\. Beim Prüfen gleicht der Assistent die Seite an\\.",
+"Contradicts the layout plan: according to the plan “$1” is $2 – H3 sees both the location image and the text and puts it here one time, there the next (Einer geht noch: carousel on the wrong side in 10 clips). The assistant adjusts the side when checking."
+],
+[
+"Hello (.+?)! Attached is the reference image “(.+?)” of a location \\(“(.+?)”\\) for an AI music video \\(video model MiniMax H3\\)\\. Every clip is rendered on its own, so the video model needs a fixed plan of where each element stands\\.\\\n\\\n=== TASK ===\\s*(.*)",
+"Hello $1! Attached is the reference image “$2” of a location (“$3”) for an AI music video (video model MiniMax H3). Every clip is rendered on its own, so the video model needs a fixed plan of where each element stands.\n\n=== TASK === $4"
+],
+[
 "„(.+?)“ ohne festes Aussehen – H3 gibt solchen Personen gern das Outfit der Hauptfigur \\(Doppelgänger\\)\\. Besser die Gruppe beim Namen nennen \\(z\\. B\\. „Party Friends“\\) und unter „Nebenfiguren“ ihr Aussehen festlegen\\.",
 "“$1” without a fixed look – H3 likes to give such people the main character’s outfit (doubles). Better name the group (e.g. “Party Friends”) and set its look under “Supporting characters”."
 ],
 [
 "Achtung: Maestro hält noch „(.+?)“ im Grafikspeicher \\((.+?) von (.+?) GB belegt\\)\\. Ollama hat dann zu wenig Platz\\. Tipp: in Maestro links unten im Bereich „System“ auf „Unload“ klicken, dann geht das Planen viel schneller\\.",
 "Attention: Maestro still holds “$1” in video memory ($2 of $3 GB used). Ollama then has too little room. Tip: click “Unload” in Maestro at the bottom left in the “System” area, then planning is much faster."
+],
+[
+"Nebenfiguren halten ein ähnliches Requisit wie die Hauptfigur \\(„(.+?)“\\) – H3 vertauscht sie dann leicht\\. Deutlich anders beschreiben \\(andere Farbe/Form, z\\. B\\. „plain brown ceramic mugs“\\)\\.",
+"Supporting characters hold a prop similar to the main character's (“$1”) – H3 then easily swaps them. Describe it clearly differently (other colour/shape, e.g. “plain brown ceramic mugs”)."
 ],
 [
 "(.+?) hat einen Steckbrief, der Prompt beschreibt aber zusätzlich Kleidung/Haare \\(„(.+?)“\\)\\. Widerspricht das dem Steckbrief, rendert H3 evtl\\. ein anderes Outfit – die Stelle besser streichen\\.",
@@ -444,6 +465,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Haltungs\\-Übergabe: (.+?) Clips beginnen mit dem Endzustand des vorigen Clips \\(gleicher Ort\\)\\.",
 "Posture handover: $1 clips start with the final state of the previous clip (same location)."
+],
+[
+"⚠ „(.+?)“ steht mal links \\(Clip (.+?)\\), mal rechts \\(Clip (.+?)\\) – auf Seite 2 einen Ortsplan anlegen\\.",
+"⚠ “$1” is sometimes on the left (clip $2), sometimes on the right (clip $3) – create a layout plan on page 2."
 ],
 [
 "❌ Clip (.+?) dauert ungewöhnlich lange – die Reihe hört hier auf\\. Bitte in Maestro nachsehen\\.",
@@ -688,6 +713,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "… (.+?) läuft seit (.+?) Min\\. \\(Ollama antwortet noch\\)",
 "… $1 running for $2 min. (Ollama is still answering)"
+],
+[
+"Ortsplan: Seitenangaben angeglichen in Clip\\s*(.*)",
+"Layout plan: sides adjusted in clip $1"
 ],
 [
 "Nebenfiguren bekommen ein festes Aussehen:\\s*(.*)",

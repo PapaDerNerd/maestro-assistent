@@ -91,9 +91,21 @@ def namen_reparieren(prompt: str, figuren: list[str] | None) -> tuple[str, list[
 
 def pruefen(prompt: str, dauer: float = 10.0, format_: str = "", figuren: list[str] | None = None,
             steckbriefe: dict[str, str] | None = None, mikro_wahl: dict[str, str] | None = None,
-            kein_mikro: bool = False, nebenfiguren: dict[str, str] | None = None) -> list[dict]:
+            kein_mikro: bool = False, nebenfiguren: dict[str, str] | None = None,
+            ortsplan: list[dict] | None = None) -> list[dict]:
     import steckbrief as sb
     warnungen: list[dict] = []
+    for teil, ding, soll in sb.seiten_konflikte(prompt, ortsplan or [])[:1]:   # v1.30.0
+        warnungen.append({"regel": "seite_plan", "stufe": "rot", "fund": teil[:60], "stellen": [teil[:60]], "korrigierbar": False,
+                          "text": f"Widerspruch zum Ortsplan: „{ding}“ steht laut Plan {'links' if soll == 'left' else 'rechts'} – "
+                                  "H3 sieht das Ortsbild und den Text und stellt es mal hierhin, mal dorthin (Einer geht noch: "
+                                  "Karussell in 10 Clips auf der falschen Seite). Beim Prüfen gleicht der Assistent die Seite an."})
+    verwechslung = sb.requisit_verwechslung(prompt, nebenfiguren or {})
+    if verwechslung:
+        warnungen.append({"regel": "requisit_gleich", "stufe": "gelb", "fund": verwechslung, "stellen": [verwechslung],
+                          "korrigierbar": False,
+                          "text": f"Nebenfiguren halten ein ähnliches Requisit wie die Hauptfigur („{verwechslung}“) – H3 vertauscht "
+                                  "sie dann leicht. Deutlich anders beschreiben (andere Farbe/Form, z. B. „plain brown ceramic mugs“)."})
     prompt_roh = prompt
     gruppe = sb.gruppe_ohne_aussehen(prompt, nebenfiguren or {})
     if gruppe:
