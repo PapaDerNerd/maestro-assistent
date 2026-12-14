@@ -335,7 +335,9 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "Maestro rendert gerade – das Bildmodell braucht den Grafikspeicher, bitte danach.": "Maestro is rendering – the image model needs the graphics memory, please do it afterwards.",
 "Das Bildmodell hat keinen Ortsplan geliefert – bitte noch einmal versuchen.": "The image model returned no layout plan – please try again.",
 "links": "left",
-"rechts": "right"
+"rechts": "right",
+"Update bitte über Einstellungen → Update einspielen bestätigen.": "Please confirm the update via Settings → Install update.",
+"Anfrage abgelehnt (nur über die Seite des Assistenten erlaubt).": "Request refused (only allowed from the assistant's own page)."
 });
 window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
@@ -611,6 +613,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Maestro is analysing the song ($1) – beat and length ..."
 ],
 [
+"ca\\. (.+?) Std\\. (.+?) Min\\. \\((.+?) Frames, Basis: (.+?) fruehere Renders(.+?)\\)",
+"approx. $1 h $2 min ($3 frames, basis: $4 earlier renders$5)"
+],
+[
 "Original fehlt, nehme die Nachdreh\\-Fassung für Clip\\s*(.*)",
 "Original missing, taking the reshoot version for clip $1"
 ],
@@ -757,6 +763,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "FlashVSR 2× → 1080p für das Video aus A – (.*)",
 "FlashVSR 2× → 1080p for the video from A – $1"
+],
+[
+"(.+?) ist beschädigt – lese die Sicherung (.+?)\\.bak",
+"$1 is damaged – reading the backup $2.bak"
 ],
 [
 "Maestro hat das Hochskalieren abgelehnt: (.*)",

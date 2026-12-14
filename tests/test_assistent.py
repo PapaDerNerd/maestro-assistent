@@ -19,6 +19,11 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+
+
+def _token() -> str:
+    import zustand
+    return zustand.TOKEN
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -183,7 +188,7 @@ class Basis(unittest.TestCase):
 
     def senden(self, pfad, body=None, erwarte=200):
         req = urllib.request.Request(f"http://127.0.0.1:{self.port}{pfad}", data=json.dumps(body or {}).encode(),
-                                     headers={"Content-Type": "application/json"}, method="POST")
+                                     headers={"Content-Type": "application/json", "X-MA-Token": _token()}, method="POST")
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 code, daten = r.status, r.read()
@@ -271,7 +276,8 @@ class OberflaecheTest(Basis):
     def test_post_ohne_json_kennung(self):
         """Windows bricht die Verbindung ab, wenn der Server den Anfrage-Inhalt nicht liest (WinError 10053)."""
         req = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/prompt_check",
-                                     data=json.dumps({"prompt": "[Shot 1] Test."}).encode(), method="POST")
+                                     data=json.dumps({"prompt": "[Shot 1] Test."}).encode(), method="POST",
+                                     headers={"X-MA-Token": _token()})
         with urllib.request.urlopen(req, timeout=30) as r:
             self.assertEqual(r.status, 200)
             self.assertIsInstance(json.loads(r.read()), list)
@@ -291,7 +297,8 @@ class OberflaecheTest(Basis):
             self.senden(pfad, {}, erwarte=None)
             self.warte_aufgabe()
             # absichtlich OHNE JSON-Kennung (wie manche Programme senden) – der Server muss trotzdem sauber antworten
-            req = urllib.request.Request(f"http://127.0.0.1:{self.port}{pfad}", data=b"{}", method="POST")
+            req = urllib.request.Request(f"http://127.0.0.1:{self.port}{pfad}", data=b"{}", method="POST",
+                                         headers={"X-MA-Token": _token()})
             try:
                 urllib.request.urlopen(req, timeout=30).close()
             except urllib.error.HTTPError as e:
@@ -1930,12 +1937,76 @@ class UpdateTest(Basis):
             aktualisieren.pruefen(self._zip({"app.py": "x", "static/versionen.js": "x", "../boese.py": "x"}))
         with self.assertRaises(aktualisieren.UpdateFehler):
             aktualisieren.pruefen(self._zip({"readme.txt": "x"}))
-        req = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/update", data=b"kaputt",
-                                     headers={"Content-Type": "application/zip"}, method="POST")
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/update?bestaetigt=1", data=b"kaputt",
+                                     headers={"Content-Type": "application/zip", "X-MA-Token": _token()}, method="POST")
         with self.assertRaises(urllib.error.HTTPError) as fehler:
             urllib.request.urlopen(req, timeout=30)
         self.assertEqual(fehler.exception.code, 400)
         fehler.exception.close()
+
+
+class SchutzTest(Basis):
+    """v1.31.0: Fremde Webseiten duerfen den lokalen Assistenten nicht steuern."""
+    def _post(self, pfad, kopf, daten=b"{}"):
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{pfad}", data=daten, method="POST", headers=kopf)
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.status, json.loads(r.read() or b"{}")
+        except urllib.error.HTTPError as e:
+            code, roh = e.code, e.read()
+            e.close()
+            return code, json.loads(roh or b"{}")
+
+    def test_ohne_token_abgelehnt(self):
+        code, d = self._post("/api/prompt_check", {"Content-Type": "text/plain"}, b'{"prompt": "[Shot 1] x"}')
+        self.assertEqual((code, d.get("grund")), (403, "token"))
+        code, d = self._post("/api/update?bestaetigt=1", {"Content-Type": "text/plain"}, b"PK...")
+        self.assertEqual(code, 403, "Update ohne Token")
+
+    def test_fremde_herkunft_und_host(self):
+        code, d = self._post("/api/prompt_check", {"X-MA-Token": _token(), "Origin": "https://boese.example"})
+        self.assertEqual((code, d.get("grund")), (403, "origin"))
+        code, d = self._post("/api/prompt_check", {"X-MA-Token": _token(), "Host": "boese.example:8765"})
+        self.assertEqual((code, d.get("grund")), (403, "host"))
+        code, d = self._post("/api/prompt_check", {"X-MA-Token": _token(), "Origin": f"http://127.0.0.1:{self.port}"},
+                             b'{"prompt": "[Shot 1] x"}')
+        self.assertEqual(code, 200)
+
+    def test_seite_enthaelt_token_und_update_braucht_bestaetigung(self):
+        seite = self.holen("/").decode("utf-8")
+        self.assertIn(f'<meta name="ma-token" content="{_token()}">', seite)
+        code, d = self._post("/api/update", {"X-MA-Token": _token(), "Content-Type": "application/zip"}, b"PK")
+        self.assertEqual(code, 400)
+        self.assertIn("bestätigen", d.get("fehler", ""))
+
+
+class SpeichernUndOberflaecheTest(unittest.TestCase):
+    """v1.31.0: sicheres Speichern, CSS ohne Selbstverweise, Renderzeit in Stunden."""
+    def test_atomar_mit_sicherung(self):
+        import tempfile, planer
+        with tempfile.TemporaryDirectory() as d:
+            pfad = Path(d) / "projekt.json"
+            planer._json_speichern(pfad, {"v": 1})
+            planer._json_speichern(pfad, {"v": 2})
+            self.assertEqual(planer._json_laden(pfad, None), {"v": 2})
+            self.assertEqual(json.loads((Path(d) / "projekt.json.bak").read_text()), {"v": 1})
+            self.assertEqual([x.name for x in Path(d).glob("*.tmp")], [])
+            pfad.write_text('{"v": 3', encoding="utf-8")   # halb geschrieben (Absturz)
+            self.assertEqual(planer._json_laden(pfad, None), {"v": 1}, "Rueckfall auf die Sicherung")
+
+    def test_css_ohne_selbstverweis(self):
+        html = (Path(__file__).resolve().parent.parent / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"--([a-z0-9-]+):var\(--\1\)", html), [])
+
+    def test_renderzeit_stunden(self):
+        import planer
+        alt = planer._json_laden
+        planer._json_laden = lambda pfad, standard: [{"sek_pro_frame": 2.0}] if pfad == planer.STATS_DATEI else alt(pfad, standard)
+        try:
+            self.assertTrue(planer.renderzeit_schaetzen([{"duration_frames": 11940}]).startswith("ca. 6 Std. 38 Min."))
+            self.assertTrue(planer.renderzeit_schaetzen([{"duration_frames": 600}]).startswith("ca. 20 Minuten"))
+        finally:
+            planer._json_laden = alt
 
 
 if __name__ == "__main__":

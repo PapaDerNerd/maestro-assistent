@@ -267,8 +267,7 @@ def starten(bestaetigt_ids: list[str]) -> None:
                    "vram_max": round(BENCH.get("vram_max", 0), 1), "spitze": BENCH.get("spitze") or {}, "modell_geladen": BENCH.get("modell_geladen")}
         alle = planer._json_laden(DATEI, [])
         alle.append(eintrag)
-        DATEI.parent.mkdir(parents=True, exist_ok=True)
-        DATEI.write_text(json.dumps(alle[-20:], ensure_ascii=False, indent=1), encoding="utf-8")
+        planer._json_speichern(DATEI, alle[-20:], indent=1)   # v1.31.0: sicher speichern
         BENCH["bericht"] = bericht(eintrag)
         melden("Benchmark fertig. Der Bericht steht unter Einstellungen → Benchmark.")
     except Exception:
@@ -336,7 +335,7 @@ def stats_bereinigen() -> int:
     entfernt = len(stats) - len(rest)
     if entfernt:
         planer._json_speichern(planer.STATS_DATEI, rest)
-    DATEI.write_text(json.dumps(alle, ensure_ascii=False, indent=1), encoding="utf-8")
+    planer._json_speichern(DATEI, alle, indent=1)
     return entfernt
 
 

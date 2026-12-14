@@ -45,8 +45,8 @@ def merken(art: str, video_sek: float, sek: float, **extra) -> None:
     liste.append({"datum": datetime.now().isoformat(timespec="seconds"), "video_sek": round(video_sek, 2),
                   "sek": round(sek, 1), "faktor": round(sek / video_sek, 2), **extra})
     d[art] = liste[-20:]
-    DATEI.parent.mkdir(parents=True, exist_ok=True)
-    DATEI.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    import planer
+    planer._json_speichern(DATEI, d, indent=1)   # v1.31.0: sicher speichern
 
 
 def faktoren(art: str) -> list[float]:

@@ -72,7 +72,7 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "Maestro-Standard": "Maestro default",
 "Auflösung": "Resolution",
 "✨ Self Refiner (Maestro 4.3, nur H3 Fused) – verfeinert jeden Clip; experimentell, kostet zusätzliche Renderzeit": "✨ Self Refiner (Maestro 4.3, H3 Fused only) – refines every clip; experimental, costs extra render time",
-"Grafikspeicher": "Video memory",
+"Grafikspeicher": "Graphics memory",
 "Auflösungen dieses Formats – Farbe nach Maestros Empfehlung für deine Grafikkarte. Klick wählt die Auflösung.": "Resolutions for this format – colour follows Maestro’s recommendation for your graphics card. Click selects the resolution.",
 "<span>← kleiner: schneller, sicherer</span><span>größer: schärfer, braucht mehr Speicher →</span>": "<span>← smaller: faster, safer</span><span>larger: sharper, needs more memory →</span>",
 "Charaktere & Referenzbilder": "Characters & reference images",
@@ -536,5 +536,16 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "Auftrag kopieren, bei": "Copy the task, paste it at",
 "einfügen und das Ortsbild anhängen:": "and attach the location image:",
 "Element (Englisch)": "Element (English)",
-"Platz im Bild (Englisch)": "Place in the frame (English)"
+"Platz im Bild (Englisch)": "Place in the frame (English)",
+"Technische Details für Maestro": "Technical details for Maestro",
+"Weniger Bewegung (keine Animationen und Übergänge)": "Less motion (no animations or transitions)",
+"Turbo-Modell (schneller, etwas weniger Detail)": "Turbo model (faster, slightly less detail)",
+"Self Refiner an (bessere Gesichter, länger)": "Self Refiner on (better faces, takes longer)",
+"pro Clip": "per clip",
+"Videolänge": "Video length",
+"Min.": "min",
+"Renderzeit": "Render time",
+"Modell": "Model",
+"Besonderheiten": "Special settings",
+"keine – Standard-Einstellungen": "none – standard settings"
 });

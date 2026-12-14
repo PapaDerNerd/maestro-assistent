@@ -132,6 +132,8 @@ def post(h, url, body):
         if laenge > aktualisieren.MAX_GROESSE:
             return h._json({"fehler": "Die Datei ist zu groß für ein Update."}, 400)
         roh = h.rfile.read(laenge)
+        if "bestaetigt=1" not in (url.query or ""):   # v1.31.0: nur nach der Rueckfrage in der Oberflaeche
+            return h._json({"fehler": "Update bitte über Einstellungen → Update einspielen bestätigen."}, 400)
         if AUFGABE.get("laeuft"):
             return h._json({"fehler": "Gerade läuft eine Aufgabe – Update bitte danach einspielen."}, 409)
         import zustand as _z   # v1.27.2: Neustart waehrend des Renderns kostet die Maestro-Sitzung (Auftrag verwaist)
@@ -172,7 +174,7 @@ def post(h, url, body):
                     CONFIG[k] = body[k] if body[k] in ("standard", "schwarz", "hell") else "standard"
                 else:
                     CONFIG[k] = str(body[k]).strip()
-        CONFIG_DATEI.write_text(json.dumps(CONFIG, ensure_ascii=False, indent=2), encoding="utf-8")
+        planer._json_speichern(CONFIG_DATEI, CONFIG)   # v1.31.0: sicher speichern
         return h._json({"ok": True})
     if url.path == "/api/verbinden":
         return h._json(verbinden())

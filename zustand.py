@@ -12,7 +12,12 @@ import traceback
 from mcp_client import MCPClient, MaestroFehler
 from ollama_client import Ollama, OllamaFehler
 from pathlib import Path
-VERSION = "1.30.2"
+VERSION = "1.31.0"
+
+# v1.31.0: zufaelliges Token pro Start – nur Seiten, die der Assistent selbst ausliefert, kennen es (Schutz vor
+# Anfragen fremder Webseiten an 127.0.0.1)
+import secrets as _secrets
+TOKEN = _secrets.token_urlsafe(24)
 BASIS = Path(__file__).resolve().parent
 STATIC = BASIS / "static"
 CONFIG_DATEI = BASIS / "config.json"
@@ -60,10 +65,12 @@ STANDARD_CONFIG = {
 
 def config_laden() -> dict:
     cfg = dict(STANDARD_CONFIG)
-    try:
-        cfg.update(json.loads(CONFIG_DATEI.read_text(encoding="utf-8")))
-    except (OSError, json.JSONDecodeError):
-        pass
+    for datei in (CONFIG_DATEI, CONFIG_DATEI.with_name(CONFIG_DATEI.name + ".bak")):   # v1.31.0: Sicherung als Rueckfall
+        try:
+            cfg.update(json.loads(datei.read_text(encoding="utf-8")))
+            break
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            continue
     return cfg
 
 

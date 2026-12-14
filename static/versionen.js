@@ -1,4 +1,21 @@
 window.VERSIONEN = [
+  { version: "1.31.0", datum: "14.12.2026", punkte: [
+    "Sicherheit: Der Assistent nimmt Aktionen nur noch von seiner eigenen Seite an – zufälliges Token pro Start, Prüfung von Host und Herkunft. Vorher hätte eine fremde Webseite im selben Browser Aktionen auslösen oder sogar ein Update einspielen können",
+    "Update nur noch nach der Rückfrage in Einstellungen → Update einspielen",
+    "Standard-Farbschema: zehn Farben verwiesen auf sich selbst und waren dadurch ungültig (Eingabefelder, Hinweisfarben, Leiste) – jetzt mit echten Werten",
+    "Freigabe-Seite: oben eine verständliche Zusammenfassung (Auflösung, Clips, Videolänge, Renderzeit, Grafikspeicher, Modell, Besonderheiten); die Maestro-Technik ist darunter aufklappbar",
+    "Renderzeit über eine Stunde als „ca. 6 Std. 38 Min.“ statt „398 Minuten“",
+    "Bedienung: sichtbarer Tastatur-Fokus, Bild-Knöpfe auch per Tastatur und auf Touch-Geräten, größere Klickflächen, Statusmeldungen für Screenreader, Einstellung „Weniger Bewegung“",
+    "Sicheres Speichern: Projekt, Einstellungen, Zeiten und Benchmark werden erst in eine temporäre Datei geschrieben und dann ersetzt; die vorige Fassung bleibt als .bak und wird bei einer beschädigten Datei automatisch gelesen"
+  ], punkte_en: [
+    "Security: the assistant only accepts actions from its own page – random token per start, host and origin checks. Before, a foreign web page in the same browser could have triggered actions or even installed an update",
+    "Updates only after the confirmation in Settings → Install update",
+    "Standard colour scheme: ten colours referred to themselves and were therefore invalid (input fields, hint colours, bar) – now with real values",
+    "Approval page: an understandable summary at the top (resolution, clips, video length, render time, graphics memory, model, special settings); the Maestro technical details can be expanded below",
+    "Render time over an hour shown as “approx. 6 h 38 min” instead of “398 minutes”",
+    "Usability: visible keyboard focus, image buttons also by keyboard and on touch devices, larger click areas, status messages for screen readers, setting “Less motion”",
+    "Safe saving: project, settings, timings and benchmark are first written to a temporary file and then replaced; the previous version is kept as .bak and read automatically if a file is damaged"
+  ]},
   { version: "1.30.2", datum: "13.12.2026", punkte: [
     "Feste Gegenstände für jedes Lied: Der Vorschlag nimmt jetzt jeden Gegenstand, den die Prompts mit „a single …“ beschreiben (Auto, Sofa, Laterne, Brunnen …), wenn er in mindestens zwei Clips vorkommt oder eine genaue Lage hat – nicht mehr nur Statuen und Bäume. Requisiten in der Hand (Becher, Mikro, Handy) und Kleidung bleiben außen vor, sie wandern mit",
     "Ein Vorschlag, der schon unter anderem Namen angelegt ist („the fir tree“ = „the small fir tree“), kommt nicht doppelt dazu",

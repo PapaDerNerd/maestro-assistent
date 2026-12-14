@@ -7,12 +7,12 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
 <link rel="apple-touch-icon" href="/static/icon-192.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script data-farbschema>/* v1.22: Farbschema sofort setzen (kein Aufblitzen) */try{var t=localStorage.getItem('farbschema');if(t&&t!=='standard')document.documentElement.dataset.thema=t;}catch(e){}</script>
+<script data-farbschema>/* v1.22: Farbschema sofort setzen (kein Aufblitzen) */try{var t=localStorage.getItem('farbschema');if(t&&t!=='standard')document.documentElement.dataset.thema=t;if(localStorage.getItem('wenig_bewegung')==='1')document.documentElement.classList.add('wenig-bewegung');}catch(e){}</script>
 <style>
 :root{--bg:#0a0f16;--panel:#111a25;--rand:#1f3346;--text:#d8e6f2;--leise:#7f97ad;--akzent:#2fd6ff;--ok:#36d07a;--warn:#f2c14e;--rot:#ff5c5c;
-  --verlauf:#10202e;--feld:var(--feld);--tief:var(--tief);--zweit:var(--zweit);--rand2:var(--rand2);--grau:var(--grau);--auf-akzent:#001018;
-  --ok-bg:var(--ok-bg);--warn-bg:var(--warn-bg);--rot-bg:var(--rot-bg);--jetzt-bg:var(--jetzt-bg);--w-gelb:#ffc94a;--w-rot:#ff6b6b;--lila:#a78bfa;
-  --leiste:var(--leiste);--besucht:#8fd8ff;--zl-text:#b9cbdb;--mbalken:#1a2836;
+  --verlauf:#10202e;--feld:#0b1520;--tief:#08111a;--zweit:#152331;--rand2:#2a4157;--grau:#1b2a39;--auf-akzent:#001018;
+  --ok-bg:#0f2a1c;--warn-bg:#2e2610;--rot-bg:#341616;--jetzt-bg:#0e2a3a;--w-gelb:#ffc94a;--w-rot:#ff6b6b;--lila:#a78bfa;
+  --leiste:#0c1621;--besucht:#8fd8ff;--zl-text:#b9cbdb;--mbalken:#1a2836;
   --auf-ok:#04140a;--knopf-bg:var(--akzent);--knopf-text:var(--auf-akzent);--knopf-rand:transparent;--knopf-hover-bg:var(--akzent);--knopf-hover-text:var(--auf-akzent)}
 /* v1.22: Farbschema „Schwarz & Orange“ */
 html[data-thema="schwarz"]{--bg:#000;--panel:#0e0e0e;--rand:#2b2b2b;--text:#e8e8e8;--leise:#9a9a9a;--akzent:#ff8a1f;--ok:#3ddc84;--warn:#ffc04d;--rot:#ff5c5c;
@@ -257,6 +257,19 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
 .planer-wahl{display:inline-flex;gap:8px;align-items:center}
 #easyInhalt .planer-wahl{display:flex;flex-wrap:wrap;margin:14px 0;padding:12px 16px;border:1px solid var(--rand, #2a3442);border-radius:10px}
 #easyInhalt .planer-wahl label{font-size:14px}
+
+/* v1.31.0: Tastatur-Fokus sichtbar, groessere Klickflaechen, weniger Bewegung auf Wunsch */
+:focus-visible{outline:2px solid var(--akzent);outline-offset:2px;border-radius:4px}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--akzent);outline-offset:2px}
+.bild:focus-within .bildknoepfe{opacity:1}
+@media (hover:none){.bild .bildknoepfe{opacity:1}}
+.bild .bildknoepfe button{min-width:32px;min-height:32px}
+html.wenig-bewegung *,html.wenig-bewegung *::before,html.wenig-bewegung *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+.kurzfassung table.kurz{width:auto;min-width:340px;margin:4px 0 12px}
+.kurzfassung table.kurz th{text-align:left;font-weight:600;color:var(--leise);padding:4px 16px 4px 0;white-space:nowrap}
+.kurzfassung table.kurz td{padding:4px 0}
+#technikBox summary{cursor:pointer;color:var(--leise);margin:8px 0}
 </style>
 </head>
 <body>
@@ -295,7 +308,7 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
   <div class="easy-nav">
     <button class="knopf zweit" style="margin:0" id="easyZurueck">← Zurück</button>
     <button class="knopf zweit" style="margin:0" id="easySpeichern" title="Alle Eingaben speichern (Strg+S)">💾 Speichern</button>
-    <div style="flex:1;min-width:0"><pre id="easyLog"></pre><div class="fehler" id="easyFehler"></div></div>
+    <div style="flex:1;min-width:0"><pre id="easyLog"></pre><div class="fehler" id="easyFehler" role="alert" aria-live="polite"></div></div>
     <div class="rechts"><button class="knopf" style="margin:0" id="easyWeiter">Weiter →</button></div>
   </div>
 </section>
@@ -331,7 +344,7 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
       <div id="feldLiedtext">
       <label>Liedtext / Suno-Text (gern komplett mit [Verse], [Chorus] …)</label>
       <textarea id="liedtext" placeholder="Den ganzen Suno-Text einfügen. Mit installiertem Whisper ordnet der Assistent jede Zeile ihrer genauen Zeit im Song zu."></textarea>
-      <p class="hinweis" id="sunoInfo"></p>
+      <p class="hinweis" id="sunoInfo" role="status" aria-live="polite"></p>
       </div>
     </div><!-- v1.26.2: Briefing unter dem Liedtext -->
     <div id="feldBriefing">
@@ -362,7 +375,7 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
         <p class="hinweis">Nur bestimmte Teile des Songs verfilmen, z. B. nur den Refrain. Maestro erkennt die Abschnitte; der Assistent schneidet die gewählten aus dem Song (mit kurzer Blende an den Nahtstellen) und Maestro rendert nur diese – Bild und Ton passen zusammen. Nichts gewählt = ganzer Song.</p>
         <button class="knopf zweit" id="abschnittKnopf">Abschnitte erkennen</button>
         <span class="hinweis">(nutzt den Suno-Text oben + Whisper; ≈ = Zeit geschätzt)</span>
-        <span class="hinweis" id="abschnittInfo"></span>
+        <span class="hinweis" id="abschnittInfo" role="status" aria-live="polite"></span>
         <div id="abschnittListe"></div>
       </details>
     </div>
@@ -377,8 +390,8 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
         <label style="display:inline;margin:0"><input type="checkbox" id="erfinden"> KI darf Dialoge vorschlagen</label>
         <button class="knopf zweit" style="margin:0;display:none" id="rueckKnopf">↶ Rückgängig</button>
       </div>
-      <p class="hinweis" id="umschreibInfo"></p>
-      <p class="hinweis" id="szenenInfo"></p>
+      <p class="hinweis" id="umschreibInfo" role="status" aria-live="polite"></p>
+      <p class="hinweis" id="szenenInfo" role="status" aria-live="polite"></p>
     </div>
     <div class="zeile3">
       <div id="feldFormat"><label>Format</label><select id="format">
@@ -404,7 +417,7 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
       <button class="knopf zweit" style="margin:0" id="darstellerEinsetzen">＋ Einsetzen</button>
       <button class="knopf zweit" style="margin:0" id="darstellerAlle">Alle einsetzen</button>
       <button class="knopf zweit" style="margin:0" id="darstellerWeg" title="Aus der Bibliothek entfernen (Bild und Stimme bleiben erhalten)">🗑</button>
-      <span class="hinweis" id="darstellerInfo">Mit ★ in der Besetzung eine Figur samt Bild, Name, Beschreibung und Stimme für alle Projekte merken.</span>
+      <span class="hinweis" id="darstellerInfo" role="status" aria-live="polite">Mit ★ in der Besetzung eine Figur samt Bild, Name, Beschreibung und Stimme für alle Projekte merken.</span>
     </div>
     <div id="besetzung"></div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -438,12 +451,12 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
       <li>Hier unten mit <b>Strg+V</b> einfügen und „Antwort übernehmen“ klicken.</li>
     </ol>
     <button class="knopf" id="claudeKopieren">📋 Auftrag kopieren &amp; claude.ai öffnen</button>
-    <span class="hinweis" id="claudeKopierInfo"></span>
+    <span class="hinweis" id="claudeKopierInfo" role="status" aria-live="polite"></span>
     <details style="margin:6px 0"><summary class="hinweis" style="cursor:pointer">Auftrag ansehen</summary><textarea id="claudeAuftrag" readonly style="min-height:200px;font-size:12px"></textarea></details>
     <label>Antwort von <span class="kiName">Claude</span> hier einfügen</label>
     <textarea id="claudeAntwort" style="min-height:140px;font-size:12px" placeholder="```json&#10;{ &quot;konzept&quot;: …, &quot;clips&quot;: [ … ] }&#10;```"></textarea>
     <button class="knopf" id="claudeUebernehmen">✅ Antwort übernehmen</button>
-    <p class="fehler" id="claudeFehler"></p>
+    <p class="fehler" id="claudeFehler" role="alert" aria-live="polite"></p>
   </div>
   <div class="karte" id="konzeptKarte" style="display:none">
     <h2>Regie-Konzept</h2>
@@ -465,13 +478,13 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
   </div><!-- /hauptspalte -->
   <aside class="seitenspalte">
     <div class="karte" id="zfKarte"><h2>Zusammenfassung</h2><div class="zf" id="zf"></div><div class="zf-check" id="zfCheck"></div></div>
-    <div class="karte"><h2>Fortschritt</h2><div id="log">–</div><div class="fehler" id="fehler"></div></div>
+    <div class="karte"><h2>Fortschritt</h2><div id="log">–</div><div class="fehler" id="fehler" role="alert" aria-live="polite"></div></div>
   </aside>
   </div><!-- /layout2 -->
   <div class="aktionsleiste">
     <button class="knopf zweit" id="speichernKnopf" title="Alle Eingaben speichern (Strg+S)">💾 Speichern</button>
     <span class="ungespeichert" id="ungespeichert"></span>
-    <span class="hinweis" id="speicherInfo"></span>
+    <span class="hinweis" id="speicherInfo" role="status" aria-live="polite"></span>
     <div class="rechts">
       <span class="hinweis">Es wird noch nichts gerendert.</span>
       <span id="kPlaner" class="planer-wahl"><label class="hinweis" for="planerWahl">Planen mit</label>
@@ -487,9 +500,12 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
     <h2>Einstellungen, die Maestro verwenden wird</h2>
     <div id="keinPlan" class="hinweis">Noch kein Plan. Erst unter „1 · Projekt“ erstellen.</div>
     <div id="planInfo" style="display:none">
+      <div id="freigabeKurz" class="kurzfassung" role="region" aria-label="Zusammenfassung"></div>
       <p>VRAM-Risiko: <span class="ampel" id="ampel"></span> <span class="hinweis" id="ampelText"></span></p>
       <p>Renderzeit: <b id="renderzeit"></b></p>
+      <details id="technikBox"><summary>Technische Details für Maestro</summary>
       <table id="einstTab"></table>
+      </details>
     </div>
   </div>
   <div class="karte" id="kShotliste">
@@ -504,7 +520,7 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
     <h2>👥 Nebenfiguren – festes Aussehen</h2>
     <p class="hinweis">Personen und Gruppen ohne Referenzbild (Gäste, Tante, Tänzer …). Ihr Aussehen kommt wortgleich in jeden Clip, in dem der Name vorkommt – zusammen mit dem Satz, dass niemand sonst das Outfit der Hauptfigur trägt. Ohne das gibt H3 Gästen gern dasselbe Outfit wie der Hauptfigur. Den Vorschlag macht Ollama aus dem Konzept – oder Claude bzw. Gemini (kostenlos per Kopieren); Text auf Englisch. Nach einer Änderung „Änderungen prüfen lassen“ (gilt auch für jeden Nachdreh).</p>
     <table id="nebenTab"></table>
-    <p class="fehler" id="nebenFehler"></p>
+    <p class="fehler" id="nebenFehler" role="alert" aria-live="polite"></p>
   </div>
   <div class="karte" id="planKarte" style="display:none">
     <h2>🗺 Fester Ortsplan – wo steht was?</h2>
@@ -525,7 +541,7 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
       <textarea id="planAntwort" placeholder="Antwort (JSON-Block) hier einfügen" style="min-height:60px;margin-top:6px"></textarea>
       <button class="knopf zweit klein" id="planAntwortNehmen">Antwort übernehmen</button>
     </div>
-    <p class="fehler" id="planFehler"></p>
+    <p class="fehler" id="planFehler" role="alert" aria-live="polite"></p>
   </div>
   <div class="karte" id="dingKarte" style="display:none">
     <h2>🗿 Feste Gegenstände – Aussehen, Lage, Haltung</h2>
@@ -542,11 +558,11 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
       <textarea id="bildPrompt" style="min-height:70px"></textarea>
       <div class="hinweis" id="bildHinweis"></div>
       <button class="knopf klein" id="bildStart">OK, Bild erzeugen</button> <button class="knopf zweit klein" id="bildZu">Abbrechen</button>
-      <div class="hinweis" id="bildStand"></div>
+      <div class="hinweis" id="bildStand" role="status" aria-live="polite"></div>
       <img id="bildErgebnis" style="display:none;max-width:360px;margin-top:6px;border-radius:6px">
       <div><button class="knopf klein" id="bildNehmen" style="display:none">Übernehmen</button></div>
     </div>
-    <p class="fehler" id="dingFehler"></p>
+    <p class="fehler" id="dingFehler" role="alert" aria-live="polite"></p>
   </div>
   <div class="karte" id="testKarte">
     <h2>🧪 Testlauf (Probeclip)</h2>
@@ -569,15 +585,15 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
       <p class="hinweis" id="testStatus"></p>
       <div id="testVideo"></div>
     </div>
-    <p class="fehler" id="testFehler"></p>
+    <p class="fehler" id="testFehler" role="alert" aria-live="polite"></p>
   </div>
   <div class="aktionsleiste">
     <span class="hinweis" id="leisteFreigabe">Noch kein Plan.</span>
-    <div class="fehler" id="fehler2"></div>
+    <div class="fehler" id="fehler2" role="alert" aria-live="polite"></div>
     <div class="rechts" id="goBox">
       <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="okHaken" style="width:auto"> Ich habe alles geprüft. OK, so rendern.</label>
       <button class="knopf gross" id="renderKnopf" disabled>▶ Rendern starten</button>
-      <div class="hinweis" id="renderInfo" style="flex-basis:100%;text-align:right"></div>
+      <div class="hinweis" id="renderInfo" role="status" aria-live="polite" style="flex-basis:100%;text-align:right"></div>
     </div>
   </div>
 </section>
@@ -612,12 +628,12 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
       <div><span class="hinweis">Rest dieser Clip</span><b id="jobRestClip">–</b></div>
       <div><span class="hinweis">Rest gesamt (Schätzung)</span><b id="jobRestGesamt">–</b></div>
     </div>
-    <div class="fehler" id="jobFehler"></div>
+    <div class="fehler" id="jobFehler" role="alert" aria-live="polite"></div>
     <div id="abbruchBox" style="display:none;margin-top:10px">
       <button class="knopf zweit" id="abbruchKnopf">⏹ Rendern abbrechen</button>
       <span id="abbruchFrage" style="display:none"><span>Wirklich abbrechen? Fertige Clips bleiben erhalten, die übrigen werden nicht mehr gerendert.</span>
         <button class="knopf" id="abbruchJa">Ja, abbrechen</button> <button class="knopf zweit" id="abbruchNein">Nein</button></span>
-      <span class="hinweis" id="abbruchInfo"></span>
+      <span class="hinweis" id="abbruchInfo" role="status" aria-live="polite"></span>
     </div>
   </div>
   <details class="karte" id="auslKarte">
@@ -647,7 +663,7 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
       <b>✂ Schnitt</b><div class="zeile-f"><span class="k">🎞 Clips + deine Fassungswahl</span>+<span class="k">🎵 Song</span>→<span class="k">Übergänge</span>→<span class="k">🎬 dein Video</span>→<span class="k">📤 Export</span></div>
       <b>🔗 Rejoin</b><div class="zeile-f"><span class="k">🎞 Maestros aktuelle Clips</span>→<span class="k">Maestro fügt zusammen</span>→<span class="k">🎬 Maestro-Video</span>→<span class="k">📤 Export</span></div>
     </div>
-    <p class="hinweis" id="schnittInfo"></p>
+    <p class="hinweis" id="schnittInfo" role="status" aria-live="polite"></p>
     <div class="zeile" style="gap:10px;align-items:end;margin-top:6px">
       <div><label>Übergang zwischen den Clips</label><select id="uebergangArt">
         <option value="hart">Harter Schnitt (auf dem Beat)</option><option value="blende">Überblendung</option><option value="schwarz">Kurz über Schwarz</option></select></div>
@@ -681,11 +697,11 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
     <button class="knopf zweit" id="reihePruefen">Plan zeigen</button>
     <div id="reihePlan"></div>
     <p class="hinweis" id="reiheStatus"></p>
-    <p class="fehler" id="reiheFehler"></p>
+    <p class="fehler" id="reiheFehler" role="alert" aria-live="polite"></p>
   </div>
   <div class="karte" id="ndKarte" style="display:none">
     <h2 id="ndTitel">Clip neu drehen</h2>
-    <p class="hinweis" id="ndInfo"></p>
+    <p class="hinweis" id="ndInfo" role="status" aria-live="polite"></p>
     <div id="ndVorbereitung">
       <div class="zeile">
         <div><label>So sieht der Clip jetzt aus</label><video id="ndAlt" controls preload="metadata" style="width:100%;max-height:360px;background:#000;border-radius:6px"></video></div>
@@ -727,7 +743,7 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
         <button class="knopf zweit" id="ndVerwerfen" title="Neue Fassung nicht verwenden – im Video bleibt der bisherige Clip">✖ Verwerfen</button>
       </div>
     </div>
-    <div class="fehler" id="ndFehler"></div>
+    <div class="fehler" id="ndFehler" role="alert" aria-live="polite"></div>
   </div>
   </div><!-- /r_clips -->
   <div class="reiter" id="r_export">
@@ -800,7 +816,7 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
       <div><label>Suche im Dateinamen</label><input id="galSuche"></div>
       <div><label>&nbsp;</label><button class="knopf zweit" id="galNeu" style="margin-top:0">Aktualisieren</button></div>
     </div>
-    <p class="hinweis" id="galInfo"></p>
+    <p class="hinweis" id="galInfo" role="status" aria-live="polite"></p>
     <div class="galerie" id="galListe"></div>
     <button class="knopf zweit" id="galMehr" style="display:none">Mehr anzeigen</button>
   </div>
@@ -848,13 +864,13 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
     <p class="hinweis" id="wsStatus"></p>
     <div id="wsErgebnis"></div>
   </div>
-  <p class="fehler" id="wsFehler"></p>
+  <p class="fehler" id="wsFehler" role="alert" aria-live="polite"></p>
 </section>
 
 <section class="seite" id="einstellungen">
   <div class="karte" id="hwKarte">
     <h2>🖥 Hardware &amp; Empfehlung</h2>
-    <p class="hinweis" id="hwInfo">Erkenne Hardware …</p>
+    <p class="hinweis" id="hwInfo" role="status" aria-live="polite">Erkenne Hardware …</p>
     <div id="hwTabelle"></div>
     <p class="hinweis" id="hwHinweis"></p>
     <div class="zeile" style="gap:8px;flex-wrap:wrap">
@@ -904,10 +920,11 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
     <div class="zeile3">
       <div><label>Sprache des Assistenten</label><select id="c_sprache"><option value="auto">automatisch (Windows-Sprache)</option><option value="de">Deutsch</option><option value="en">English</option></select></div>
     </div>
-    <p class="hinweis" id="spracheInfo">Bestimmt, in welcher Sprache die KI Konzept, Shot-Ideen, Titel und Zusammenfassungen schreibt. Die Prompts für Maestro sind immer englisch; die Sprache von Liedtext und Dialogen bleibt, wie sie ist. Die Oberfläche folgt derselben Einstellung (seit 1.21).</p>
+    <p class="hinweis" id="spracheInfo" role="status" aria-live="polite">Bestimmt, in welcher Sprache die KI Konzept, Shot-Ideen, Titel und Zusammenfassungen schreibt. Die Prompts für Maestro sind immer englisch; die Sprache von Liedtext und Dialogen bleibt, wie sie ist. Die Oberfläche folgt derselben Einstellung (seit 1.21).</p>
     <h3>Darstellung</h3>
     <div class="zeile3">
       <div><label>Farbschema</label><select id="c_farbschema"><option value="standard">Standard (Dunkelblau &amp; Cyan)</option><option value="schwarz">Schwarz &amp; Orange</option><option value="hell">Hell &amp; Schwarz</option></select></div>
+      <div><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="wenigBewegung" style="width:auto"> Weniger Bewegung (keine Animationen und Übergänge)</label></div>
     </div>
     <p class="hinweis">Wirkt sofort als Vorschau; mit „Einstellungen speichern“ bleibt es dauerhaft.</p>
     <h3>Ablauf</h3>
@@ -921,10 +938,10 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
       <div><label>Update-Datei (MaestroAssistent-x.y.z.zip)</label><input type="file" id="updDatei" accept=".zip"></div>
       <button class="knopf" id="updKnopf" disabled>⬆ Update einspielen</button>
     </div>
-    <div id="updInfo" class="hinweis" style="margin-top:6px"></div>
+    <div id="updInfo" role="status" aria-live="polite" class="hinweis" style="margin-top:6px"></div>
     <div class="zeile" style="gap:10px;align-items:center;margin-top:12px">
       <button class="knopf zweit" id="testKnopfSelbst">🧪 Selbsttest starten</button>
-      <span class="hinweis" id="selbsttestInfo">Prüft den Assistenten mit simuliertem Maestro (rendert nichts, ändert keine Projekte). Dauert ca. 10–60 s.</span>
+      <span class="hinweis" id="selbsttestInfo" role="status" aria-live="polite">Prüft den Assistenten mit simuliertem Maestro (rendert nichts, ändert keine Projekte). Dauert ca. 10–60 s.</span>
     </div>
     <details id="selbsttestDetails" style="display:none"><summary class="hinweis">Ausgabe des Selbsttests</summary><pre id="selbsttestAusgabe" style="white-space:pre-wrap;font-size:11px;max-height:300px;overflow:auto"></pre></details>
     <details style="margin-top:8px"><summary class="hinweis">Sicherungen</summary><div id="sicherungenListe" class="hinweis"></div></details>
@@ -938,16 +955,16 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
     </div>
     <div id="benchPlan"></div>
     <pre id="benchLog" class="hinweis" style="white-space:pre-wrap;margin:6px 0"></pre>
-    <p class="fehler" id="benchFehler"></p>
+    <p class="fehler" id="benchFehler" role="alert" aria-live="polite"></p>
     <div id="benchBericht" style="display:none">
       <label>Bericht (zum Kopieren)</label>
       <textarea id="benchText" readonly style="min-height:150px;font-family:monospace;font-size:12px"></textarea>
-      <button class="knopf zweit" id="benchKopieren">📋 Bericht kopieren</button> <span class="hinweis" id="benchKopierInfo"></span>
+      <button class="knopf zweit" id="benchKopieren">📋 Bericht kopieren</button> <span class="hinweis" id="benchKopierInfo" role="status" aria-live="polite"></span>
     </div>
     <details style="margin-top:8px"><summary class="hinweis">Frühere Messungen</summary><div id="benchVerlauf" class="hinweis"></div></details>
   </div>
   <div class="aktionsleiste">
-    <span class="ungespeichert" id="cfgUngespeichert"></span><span class="hinweis" id="cfgInfo"></span>
+    <span class="ungespeichert" id="cfgUngespeichert"></span><span class="hinweis" id="cfgInfo" role="status" aria-live="polite"></span>
     <div class="rechts">
       <button class="knopf zweit" id="testKnopf">🔌 Verbindung testen</button>
       <button class="knopf" id="cfgSpeichernKnopf" title="Einstellungen speichern (Strg+S)">💾 Einstellungen speichern</button>
@@ -1039,6 +1056,22 @@ a{color:var(--akzent)}a:visited{color:var(--besucht)}
 <script src="/static/sprache.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+// v1.31.0: Token dieses Starts bei jedem POST mitschicken; nach einem Neustart des Assistenten neu holen
+(() => {
+  let token = (document.querySelector('meta[name="ma-token"]') || {}).content || '';
+  const original = window.fetch.bind(window);
+  window.fetch = async (eingabe, opt = {}) => {
+    const url = typeof eingabe === 'string' ? eingabe : (eingabe && eingabe.url) || '';
+    const eigen = url.startsWith('/') || url.startsWith(location.origin);
+    if (!eigen || String(opt.method || 'GET').toUpperCase() === 'GET') return original(eingabe, opt);
+    const mit = t => original(eingabe, {...opt, headers: {...(opt.headers || {}), 'X-MA-Token': t}});
+    let r = await mit(token);
+    if (r.status === 403) {
+      try { const neu = (await (await original('/api/token')).json()).token; if (neu && neu !== token) { token = neu; r = await mit(token); } } catch(e) {}
+    }
+    return r;
+  };
+})();
 const api = async (pfad, daten) => {
   const r = await fetch(pfad, daten === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(daten)});
   const j = await r.json().catch(()=>({fehler:'Ungültige Antwort'}));
@@ -1068,7 +1101,7 @@ $('updKnopf').onclick = async () => {
   if (!confirm(`„${datei.name}“ einspielen? Vorher wird gesichert, danach startet der Assistent neu.`)) return;
   $('updKnopf').disabled = true; $('updInfo').textContent = 'Lade hoch und sichere …';
   try {
-    const r = await fetch('/api/update', {method:'POST', headers:{'Content-Type':'application/zip'}, body: datei});
+    const r = await fetch('/api/update?bestaetigt=1', {method:'POST', headers:{'Content-Type':'application/zip'}, body: datei});
     const j = await r.json().catch(() => ({fehler:'Ungültige Antwort'}));
     if (!r.ok || j.fehler) throw new Error(j.fehler || r.statusText);
     $('updInfo').innerHTML = `✅ Version ${esc(j.neu)} eingespielt (${j.dateien} Dateien, Sicherung: ${esc(j.sicherung)}). Starte neu …`;
@@ -1707,11 +1740,35 @@ function verfolgen(){
   }, 1500);
 }
 
+// v1.31.0: Klartext-Zusammenfassung oben auf der Freigabe-Seite, Technik aufklappbar darunter
+function freigabeKurzZeigen(p){
+  const tab = Object.fromEntries((p.tabelle || []).map(([k, v]) => [k, v]));
+  const dauern = (p.clips_anzeige || []).map(c => +c.dauer || 0).filter(x => x > 0);
+  const laenge = +tab.duration_seconds || dauern.reduce((a, b) => a + b, 0);
+  const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+  const modell = String(tab.model_type || p.modell || '');
+  const besonders = [];
+  if (/turbo/i.test(modell)) besonders.push(t('Turbo-Modell (schneller, etwas weniger Detail)'));
+  if (tab['Self Refiner'] && !/aus|off/i.test(tab['Self Refiner'])) besonders.push(t('Self Refiner an (bessere Gesichter, länger)'));
+  Object.entries(tab).filter(([k]) => /^⚠/.test(k)).forEach(([, v]) => besonders.push(String(v)));
+  const zeilen = [
+    [t('Auflösung'), (tab.resolution || p.aufloesung || '–') + (p.format ? ' · ' + p.format : '')],
+    [t('Clips'), `${(p.clips_anzeige || []).length}` + (dauern.length ? ` · ${Math.min(...dauern).toFixed(1)}–${Math.max(...dauern).toFixed(1)} s ` + t('pro Clip') : '')],
+    [t('Videolänge'), laenge ? mmss(laenge) + ' ' + t('Min.') : '–'],
+    [t('Renderzeit'), String(p.renderzeit || '–').replace(/\s*\(.*\)$/, '')],
+    [t('Grafikspeicher'), `<span class="ampel ${esc(p.ampel ? p.ampel[0] : '')}">${esc(p.ampel ? p.ampel[0] : '–')}</span>`],
+    [t('Modell'), esc(modell.replace(/_/g, ' ') || '–')],
+    [t('Besonderheiten'), besonders.length ? besonders.map(esc).join('<br>') : t('keine – Standard-Einstellungen')],
+  ];
+  $('freigabeKurz').innerHTML = '<table class="kurz">' + zeilen.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${k === t('Grafikspeicher') || k === t('Modell') || k === t('Besonderheiten') ? v : esc(v)}</td></tr>`).join('') + '</table>';
+}
+
 function planZeigen(p){
   if (!p || !p.clips_anzeige) return;
   $('keinPlan').style.display = 'none'; $('planInfo').style.display = p.tabelle ? 'block' : 'none';
   if (p.ampel) { $('ampel').className = 'ampel ' + p.ampel[0]; $('ampel').textContent = p.ampel[0]; $('ampelText').textContent = p.ampel[1]; }
   $('renderzeit').textContent = p.renderzeit || '–';
+  freigabeKurzZeigen(p);
   $('einstTab').innerHTML = '<tr><th>Einstellung</th><th>Wert</th></tr>' + (p.tabelle||[]).map(([k,v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')
     + `<tr><td>Projektart</td><td>${p.art === 'kurzfilm' ? 'Kurzfilm (' + p.dauer + ' s)' : 'Musikvideo'}</td></tr><tr><td>Shots</td><td>${p.clips_anzeige.length}</td></tr>`
     + (p.song ? `<tr><td>Song</td><td>${esc(name(p.song))}</td></tr>` : '')
@@ -2692,6 +2749,12 @@ function nebenZeigen(liste){
     } catch(e) { b.disabled = false; $('nebenFehler').textContent = e.message; }
   });
 }
+// v1.31.0: Weniger Bewegung (gespeichert im Browser)
+try { $('wenigBewegung').checked = localStorage.getItem('wenig_bewegung') === '1'; } catch(e) {}
+$('wenigBewegung').onchange = () => {
+  document.documentElement.classList.toggle('wenig-bewegung', $('wenigBewegung').checked);
+  try { localStorage.setItem('wenig_bewegung', $('wenigBewegung').checked ? '1' : '0'); } catch(e) {}
+};
 // --- Fester Ortsplan (v1.30.0)
 let ORTSPLAN = [], PLAN_URL = '';
 async function planLaden(){

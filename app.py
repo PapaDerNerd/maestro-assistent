@@ -34,7 +34,9 @@ import routen_system
 import zustand
 from mcp_client import MaestroFehler
 from ollama_client import OllamaFehler
-from zustand import CONFIG, LOGS, STATIC, VERSION
+import hmac
+
+from zustand import CONFIG, LOGS, STATIC, TOKEN, VERSION
 
 ROUTEN = [routen_system, routen_projekt, routen_nachdreh, routen_galerie]
 
@@ -74,6 +76,18 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", typen.get(pfad.suffix.lower(), "application/octet-stream") + "; charset=utf-8"
                          if pfad.suffix in (".html", ".js", ".css") else typen.get(pfad.suffix.lower(), "application/octet-stream"))
         self.send_header("Content-Length", str(len(roh)))
+        self.end_headers()
+        self.wfile.write(roh)
+
+    def _seite(self):
+        """index.html mit dem Token dieses Starts."""
+        roh = (STATIC / "index.html").read_text(encoding="utf-8").replace(
+            "<head>", f'<head>\n<meta name="ma-token" content="{TOKEN}">', 1).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(roh)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
         self.end_headers()
         self.wfile.write(roh)
 
@@ -118,11 +132,39 @@ class Handler(BaseHTTPRequestHandler):
         except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError):
             pass  # Browser hat abgebrochen (z. B. beim Spulen)
 
+    def _erlaubt(self, methode: str, url) -> str:
+        """v1.31.0: Schutz der lokalen Oberflaeche. Rueckgabe: '' = erlaubt, sonst Grund.
+        - Host muss 127.0.0.1/localhost mit unserem Port sein (gegen DNS-Rebinding)
+        - POST nur mit dem Token dieses Starts im Header X-MA-Token (fremde Webseiten kennen es nicht und koennen
+          den Header nicht ohne Vorab-Anfrage setzen, die der Server nicht beantwortet)
+        - Origin, falls mitgeschickt, muss die eigene Adresse sein"""
+        port = self.server.server_address[1]
+        erlaubt = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        if (self.headers.get("Host") or "").lower() not in erlaubt:
+            return "host"
+        if methode != "post":
+            return ""
+        herkunft = (self.headers.get("Origin") or "").lower()
+        if herkunft and herkunft not in {"http://" + e for e in erlaubt}:
+            return "origin"
+        if not hmac.compare_digest(self.headers.get("X-MA-Token") or "", TOKEN):
+            return "token"
+        return ""
+
     def _verteilen(self, methode: str):
         url = urlparse(self.path)
+        grund = self._erlaubt(methode, url)
+        if grund:
+            if methode == "post":   # Daten lesen, sonst bricht Windows die Verbindung ab
+                laenge = int(self.headers.get("Content-Length") or 0)
+                if 0 < laenge <= 300 * 1024 * 1024:
+                    self.rfile.read(laenge)
+            return self._json({"fehler": "Anfrage abgelehnt (nur über die Seite des Assistenten erlaubt).", "grund": grund}, 403)
         try:
+            if methode == "get" and url.path == "/api/token":   # nur gleiche Herkunft kann die Antwort lesen
+                return self._json({"token": TOKEN})
             if methode == "get" and url.path == "/":
-                return self._datei(STATIC / "index.html")
+                return self._seite()
             if methode == "get" and url.path.startswith("/static/"):
                 ziel = (STATIC / url.path[len("/static/"):]).resolve()
                 if STATIC.resolve() in ziel.parents:

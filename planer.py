@@ -23,15 +23,47 @@ BILD_ENDUNGEN = {".png", ".jpg", ".jpeg", ".webp"}
 
 
 def _json_laden(pfad: Path, standard):
-    try:
-        return json.loads(pfad.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return standard
+    for kandidat in (pfad, pfad.with_name(pfad.name + ".bak")):   # v1.31.0: beschaedigt -> letzte Sicherung
+        try:
+            return json.loads(kandidat.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            continue
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            if kandidat == pfad:
+                print(f"{pfad.name} ist beschädigt – lese die Sicherung {pfad.name}.bak")
+            continue
+    return standard
 
 
-def _json_speichern(pfad: Path, daten) -> None:
+def _json_speichern(pfad: Path, daten, indent: int = 2) -> None:
+    """v1.31.0: sicher speichern – erst in eine temporaere Datei schreiben, dann ersetzen; die vorige Fassung
+    bleibt als .bak. Ein Absturz mitten im Schreiben beschaedigt so nie die eigentliche Datei."""
+    import os
+    import shutil
+    import threading
     pfad.parent.mkdir(parents=True, exist_ok=True)
-    pfad.write_text(json.dumps(daten, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp = pfad.with_name(f"{pfad.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(json.dumps(daten, ensure_ascii=False, indent=indent))
+        f.flush()
+        os.fsync(f.fileno())
+    try:
+        if pfad.is_file() and pfad.stat().st_size > 0:
+            shutil.copy2(pfad, pfad.with_name(pfad.name + ".bak"))
+    except OSError:
+        pass
+    for versuch in range(10):   # Windows: Virenscanner/OneDrive halten die Datei manchmal kurz fest
+        try:
+            os.replace(tmp, pfad)
+            return
+        except PermissionError:
+            if versuch == 9:
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
+                raise
+            time.sleep(0.1 * (versuch + 1))
 
 
 def sicherer_name(text: str) -> str:
@@ -703,6 +735,9 @@ def renderzeit_schaetzen(fenster: list[dict], faktor: float = 1.0) -> str:
     spf = werte[len(werte) // 2]
     minuten = frames * spf * faktor / 60
     zusatz = f", mit Self Refiner ×{faktor:.2f}" if faktor != 1.0 else ""
+    if minuten >= 60:   # v1.31.0: "ca. 6 Std. 38 Min." statt "398 Minuten"
+        std, rest = divmod(round(minuten), 60)
+        return f"ca. {std} Std. {rest} Min. ({frames} Frames, Basis: {len(werte)} fruehere Renders{zusatz})"
     return f"ca. {minuten:.0f} Minuten ({frames} Frames, Basis: {len(werte)} fruehere Renders{zusatz})"
 
 
