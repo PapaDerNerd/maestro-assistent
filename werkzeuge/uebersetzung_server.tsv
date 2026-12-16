@@ -630,3 +630,20 @@ Passt nicht zum gewählten Bild-Look „{}“: „{}“ – H3 mischt dann zwei 
 Komödie	Comedy
 GEWÜNSCHTER STIL (Genre/Stimmung und Bild-Look, bitte im Briefing umsetzen): {}	REQUESTED STYLE (genre/mood and visual look, please apply in the briefing): {}
 Stil: 	Style: 
+Im Release fehlt {} – bitte die ZIP von Hand über „Update einspielen“ laden.	The release has no {} – please load the ZIP by hand via “Install update”.
+Das neueste Release hat keine Versionsnummer.	The latest release has no version number.
+GitHub nennt für dieses Release keine Prüfsumme – automatisch einspielen ist deshalb gesperrt.	GitHub gives no checksum for this release – installing it from here is therefore blocked.
+Auf GitHub ist inzwischen Version {} die neueste – bitte erneut prüfen.	Version {} is now the latest on GitHub – please check again.
+Version {} ist nicht neuer als die installierte ({}).	Version {} is not newer than the installed one ({}).
+Im Release fehlt update-{}.zip.	The release has no update-{}.zip.
+Keine Prüfsumme auf GitHub – Update wird aus Sicherheitsgründen nicht eingespielt.	No checksum on GitHub – for safety the update is not installed.
+Prüfsumme stimmt nicht (erwartet {}…, erhalten {}…) – nichts eingespielt.	Checksum does not match (expected {}…, got {}…) – nothing installed.
+Das ZIP enthält Version {}, das Release heißt {} – nichts eingespielt.	The ZIP contains version {}, the release is {} – nothing installed.
+GitHub nicht erreichbar ({}).	GitHub not reachable ({}).
+Unerwartete Antwort von GitHub.	Unexpected answer from GitHub.
+Nur Bilder (png, jpg, webp …) und Songs (mp3, wav …) können importiert werden.	Only images (png, jpg, webp …) and songs (mp3, wav …) can be imported.
+Update von GitHub eingespielt: {} → {} (Sicherung {})	Update from GitHub installed: {} → {} (backup {})
+Update bitte in den Einstellungen bestätigen.	Please confirm the update in Settings.
+Die Datei ist zu groß (höchstens {} MB).	The file is too large (at most {} MB).
+Medienordner nicht gefunden – bitte in den Einstellungen eintragen.	Media folder not found – please enter it in Settings.
+Übertragung abgebrochen.	Transfer interrupted.

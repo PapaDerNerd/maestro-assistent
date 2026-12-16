@@ -28,7 +28,9 @@ eingebaute Agent-Access-Schnittstelle (Local MCP)**, ohne Klick-Automatisierung.
   Zeitleiste mit Fassungswahl.
 - **Eigener Schnitt** mit Übergängen, **Export** für YouTube und Shorts (FlashVSR 2× auf 1080p, −14 LUFS, Vorschaubild).
 - **Lernende Zeitschätzung** für Rendern, Nachdreh und Hochskalieren, **⏱ Benchmark** mit kopierbarem Bericht.
-- Galerie, Werkstatt (Bild bearbeiten, Stimme erzeugen), Protokoll pro Projekt, Update-Knopf mit Sicherung, Selbsttest.
+- **📥 Import** von Bildern und Songs per Knopf oder Drag & Drop in den Medienordner (Unterordner „Import“).
+- Galerie, Werkstatt (Bild bearbeiten, Stimme erzeugen), Protokoll pro Projekt, Selbsttest, Update-Knopf mit Sicherung –
+  auch **direkt von GitHub** mit SHA-256-Prüfung (beim Start höchstens einmal am Tag ein Hinweis, eingespielt wird nur nach Klick).
 - **🩺 Einrichtungs-Check** mit Ampel und Lösungsknopf je Punkt, **Diagnosebericht** zum Kopieren (ohne Client-ID und private Pfade).
 - **Geschützt:** Die lokale Oberfläche nimmt Aktionen nur von ihrer eigenen Seite an (Token pro Start, Host- und Herkunftsprüfung).
 
@@ -129,7 +131,7 @@ Access interface (Local MCP)** – no click automation. Nothing is rendered with
 
 **Features:** guided ★ Easy mode (8 steps) and a full Pro view · planning with local Ollama or a copy bridge to
 Claude/Gemini · Suno lyrics and Whisper timing · fixed character, location and extras descriptions for consistent
-clips · 🎨 style selection (genre & mood plus visual look, fixed in every clip) · prompt check with auto-fix · test clips, single and batch re-takes, timeline · own editing with transitions ·
+clips · 📥 import of images and songs · 🔎 updates straight from GitHub with SHA-256 check · 🎨 style selection (genre & mood plus visual look, fixed in every clip) · prompt check with auto-fix · test clips, single and batch re-takes, timeline · own editing with transitions ·
 YouTube/Shorts export with FlashVSR 1080p and −14 LUFS · learning time estimates and a benchmark with a copyable report ·
 fixed layout plan and fixed objects · 🩺 setup check with a fix button per item and a copyable diagnostic report (without
 client ID and private paths) · the local UI only accepts actions from its own page (token per start, host and origin checks).

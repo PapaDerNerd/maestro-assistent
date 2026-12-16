@@ -2,6 +2,14 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.34.0 (16.12.2026)
+
+- 📥 Bilder & Songs importieren: Knopf unter der Bildauswahl (Easy-Modus „Figuren & Ort“ und Profi-Ansicht) und „📥 Song importieren“ neben der Song-Auswahl – oder Dateien einfach auf die Bilder ziehen. Sie werden in den Medienordner unter „Import“ kopiert, die Originale bleiben, wo sie sind
+- Beim Import wird nichts überschrieben (gleicher Name → „_2“), nur Bilder (png, jpg, webp, bis 50 MB) und Songs (mp3, wav, flac, m4a, ogg, bis 300 MB); neue Bilder sind in der Auswahl mit 🆕 markiert
+- 🔎 Update direkt von GitHub (Einstellungen → Aktualisieren): zeigt Version, Datum und Änderungen des neuesten Releases; erst nach deinem Klick wird update-X.Y.Z.zip geladen
+- Sicherheit beim Online-Update: nur aus PapaDerNerd/maestro-assistent, SHA-256 der Datei muss zur Prüfsumme auf GitHub passen, die Version im ZIP zum Release – sonst wird nichts eingespielt. Danach wie gewohnt: Sicherung, einspielen, Neustart; während eines Renders gesperrt
+- Beim Start schaut der Assistent höchstens einmal am Tag still nach einem neuen Release und zeigt oben einen Hinweis (abschaltbar). Eingespielt wird nie automatisch; der ZIP-Upload von Hand bleibt
+
 ## 1.33.0 (16.12.2026)
 
 - 🎨 Stil-Auswahl beim Anlegen (Easy-Modus Schritt „Idee“ und Profi-Ansicht unter dem Briefing), für Musikvideo und Kurzfilm: Genre & Stimmung bis zu drei antippen (💛 Romantisch · 🚀 Sci-Fi · 🤠 Western · 💥 Action · 😂 Komödie · 👻 Horror · 🧙 Fantasy · 🕵️ Krimi) und einen Bild-Look (📷 Realistisch · 🌸 Anime · 🎬 3D-Animation · 📼 Retro). Ohne Auswahl bleibt der bisherige Standard-Look

@@ -173,7 +173,7 @@ class Handler(BaseHTTPRequestHandler):
             body = None
             if methode == "post":
                 # Der ZIP-Upload liest seine Daten selbst; alle anderen Anfragen werden immer vollständig gelesen
-                body = {} if url.path == "/api/update" else self._body()
+                body = {} if url.path in ("/api/update", "/api/import") else self._body()
             for modul in ROUTEN:
                 funktion = getattr(modul, methode, None)
                 if funktion is None:

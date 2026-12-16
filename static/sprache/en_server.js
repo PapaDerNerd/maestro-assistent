@@ -375,7 +375,15 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "Modell eintragen": "Enter model",
 "Pfad zu ffmpeg.exe eintragen": "Enter path to ffmpeg.exe",
 "Einrichtung:": "Setup:",
-"Komödie": "Comedy"
+"Komödie": "Comedy",
+"Das neueste Release hat keine Versionsnummer.": "The latest release has no version number.",
+"GitHub nennt für dieses Release keine Prüfsumme – automatisch einspielen ist deshalb gesperrt.": "GitHub gives no checksum for this release – installing it from here is therefore blocked.",
+"Keine Prüfsumme auf GitHub – Update wird aus Sicherheitsgründen nicht eingespielt.": "No checksum on GitHub – for safety the update is not installed.",
+"Unerwartete Antwort von GitHub.": "Unexpected answer from GitHub.",
+"Nur Bilder (png, jpg, webp …) und Songs (mp3, wav …) können importiert werden.": "Only images (png, jpg, webp …) and songs (mp3, wav …) can be imported.",
+"Update bitte in den Einstellungen bestätigen.": "Please confirm the update in Settings.",
+"Medienordner nicht gefunden – bitte in den Einstellungen eintragen.": "Media folder not found – please enter it in Settings.",
+"Übertragung abgebrochen.": "Transfer interrupted."
 });
 window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
@@ -583,6 +591,14 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Clip $1: description is partly German – marked red in the prompt check."
 ],
 [
+"Im Release fehlt (.+?) – bitte die ZIP von Hand über „Update einspielen“ laden\\.",
+"The release has no $1 – please load the ZIP by hand via “Install update”."
+],
+[
+"Prüfsumme stimmt nicht \\(erwartet (.+?)…, erhalten (.+?)…\\) – nichts eingespielt\\.",
+"Checksum does not match (expected $1…, got $2…) – nothing installed."
+],
+[
 "(.+?): fuer (.+?) GB VRAM / (.+?) GB RAM nicht empfohlen, kleinere Aufloesung waehlen",
 "$1: not recommended for $2 GB VRAM / $3 GB RAM, choose a smaller resolution"
 ],
@@ -601,6 +617,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "(.+?) mit (.+?) GB, eingestellt sind (.+?) GB – die VRAM\\-Ampel rechnet dann falsch\\.",
 "$1 with $2 GB, $3 GB is set – the VRAM traffic light will then be wrong."
+],
+[
+"Auf GitHub ist inzwischen Version (.+?) die neueste – bitte erneut prüfen\\.",
+"Version $1 is now the latest on GitHub – please check again."
 ],
 [
 "knapp: Clips bis ca\\. (.+?) s, Maestro lagert in den RAM aus \\(langsamer\\)",
@@ -625,6 +645,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "unbekannt \\((.+?) Frames\\); wird nach dem ersten fertigen Render gelernt",
 "unknown ($1 frames); learned after the first finished render"
+],
+[
+"Das ZIP enthält Version (.+?), das Release heißt (.+?) – nichts eingespielt\\.",
+"The ZIP contains version $1, the release is $2 – nothing installed."
 ],
 [
 "Whisper fehlgeschlagen \\((.+?)\\)\\. Textstellen werden nur geschaetzt\\.",
@@ -703,6 +727,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "The image model did not return valid JSON: $1"
 ],
 [
+"Version (.+?) ist nicht neuer als die installierte \\((.+?)\\)\\.",
+"Version $1 is not newer than the installed one ($2)."
+],
+[
 "ffmpeg konnte die Abschnitte nicht ausschneiden:\\s*(.*)",
 "ffmpeg could not cut out the sections: $1"
 ],
@@ -741,6 +769,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Anfang blendet erst bis ca\\. (.+?) s in die Szene über",
 "Start only fades into the scene at about $1 s"
+],
+[
+"Update von GitHub eingespielt: (.+?) → (.+?) \\(Sicherung (.+?)\\)",
+"Update from GitHub installed: $1 → $2 (backup $3)"
 ],
 [
 "Clip (.+?): Nachdreh\\-Fassung fürs Video gewählt \\((.+?)\\)",
@@ -859,6 +891,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "empty start: unplanned cut at $1 s"
 ],
 [
+"Die Datei ist zu groß \\(höchstens (.+?) MB\\)\\.",
+"The file is too large (at most $1 MB)."
+],
+[
 "derselbe Clip mit Self Refiner – ca\\.\\s*(.*)",
 "the same clip with Self Refiner – approx. $1"
 ],
@@ -975,6 +1011,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Maestro rejects the request: $1"
 ],
 [
+"Im Release fehlt update\\-(.+?)\\.zip\\.",
+"The release has no update-$1.zip."
+],
+[
 "Neu gedrehte Clips im Video:\\s*(.*)",
 "Reshot clips in the video: $1"
 ],
@@ -993,6 +1033,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Song\\-Datei nicht gefunden:\\s*(.*)",
 "Song file not found: $1"
+],
+[
+"GitHub nicht erreichbar \\((.+?)\\)\\.",
+"GitHub not reachable ($1)."
 ],
 [
 "Benchmark (.+?): fertig nach (.+?) \\((.+?)\\)",

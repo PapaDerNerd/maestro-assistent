@@ -205,6 +205,9 @@ input[type=color]{height:38px;padding:3px 4px;cursor:pointer}
 .kiknoepfe{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 8px}
 .kiknoepfe .knopf{margin:0;padding:5px 12px;font-size:13px}
 .stilknoepfe{display:flex;gap:6px;flex-wrap:wrap}
+#bilder.ziehen{outline:2px dashed var(--akzent);outline-offset:4px}
+.bild.neu-import{box-shadow:0 0 0 2px var(--ok)}
+.bild.neu-import>div::before{content:"🆕 "}
 .stilknoepfe button{background:var(--feld);color:var(--text);border:1px solid var(--rand2);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;min-height:34px}
 .stilknoepfe button:hover{border-color:var(--akzent)}
 .stilknoepfe button[aria-pressed="true"]{background:var(--akzent);border-color:var(--akzent);color:#000;font-weight:600}
@@ -296,6 +299,7 @@ html.wenig-bewegung *,html.wenig-bewegung *::before,html.wenig-bewegung *::after
   <div id="verbindung"><span class="punkt" id="vpunkt"></span><span id="vtext">nicht verbunden</span></div>
 </header>
 <div id="einrichtungBanner" role="alert" style="display:none;margin:0 16px;padding:8px 12px;border-radius:8px;background:var(--rot-bg);color:var(--text)">⚠ <span id="einrichtungBannerText"></span> <button class="knopf zweit klein" id="einrichtungBannerKnopf">Zum Einrichtungs-Check</button></div>
+<div id="updateBanner" role="status" aria-live="polite" style="display:none;margin:6px 18px;padding:8px 12px;border:1px solid var(--akzent);border-radius:10px;background:var(--feld)">🆕 <span id="updateBannerText"></span> <a href="#" id="updateBannerLink">Ansehen</a> · <a href="#" id="updateBannerZu">Später</a></div>
 <nav>
   <button data-seite="easy" title="Geführter Modus: Schritt für Schritt bis zum Rendern">★ Easy</button>
   <span class="trenner"></span>
@@ -352,7 +356,7 @@ html.wenig-bewegung *,html.wenig-bewegung *::before,html.wenig-bewegung *::after
   <div class="karte">
     <h2 id="kopfBriefing">Song &amp; Briefing</h2>
     <div class="zeile">
-      <div class="nur-musik" id="feldSong"><label>Song (aus deinem Medienordner)</label><select id="song"></select></div>
+      <div class="nur-musik" id="feldSong"><label>Song (aus deinem Medienordner)</label><div style="display:flex;gap:8px;align-items:center"><select id="song" style="flex:1"></select><button class="knopf zweit" style="margin:0;white-space:nowrap" id="songImport" title="Song in den Medienordner (Unterordner „Import“) kopieren">📥 Song importieren</button></div></div>
       <div class="nur-film" id="feldDauer"><label>Länge des Films (Sekunden, 5 bis 300)</label>
         <div style="display:flex;gap:6px"><input id="dauer" type="number" min="5" max="300" step="1" value="30">
         <select id="dauerVorlage" style="width:auto"><option value="">Vorlage</option><option>15</option><option>30</option><option>60</option><option>90</option><option>120</option><option>180</option></select></div></div>
@@ -453,6 +457,11 @@ html.wenig-bewegung *,html.wenig-bewegung *::before,html.wenig-bewegung *::after
         <input type="range" id="kachelGroesse" min="110" max="360" step="10" value="170" style="width:130px;padding:0"></label>
     </div>
     <p class="hinweis" style="margin:4px 0">Über ein Bild fahren: 🔍 große Vorschau (oder Doppelklick), 🗑 Bild löschen (geht in den Papierkorb). Die Liste lässt sich unten rechts in der Höhe ziehen.</p>
+    <div class="zeile" style="gap:10px;align-items:center;margin:4px 0"><!-- v1.34.0 -->
+      <button class="knopf zweit" style="margin:0" id="importKnopf" title="Bilder und Songs in den Medienordner (Unterordner „Import“) kopieren">📥 Bilder &amp; Songs importieren</button>
+      <span class="hinweis" id="importInfo" role="status" aria-live="polite">Oder Dateien einfach auf die Bilder ziehen. Sie landen im Medienordner unter „Import“, die Originale bleiben, wo sie sind.</span>
+      <input type="file" id="importDatei" multiple accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp,audio/*,.mp3,.wav,.flac,.m4a,.ogg" style="display:none">
+    </div>
     <div class="bilder" id="bilder"></div>
   </div>
   <details class="karte" id="titelKlapp">
@@ -971,6 +980,15 @@ html.wenig-bewegung *,html.wenig-bewegung *::before,html.wenig-bewegung *::after
   <div class="karte" id="updateKarte">
     <h2>Aktualisieren &amp; Selbsttest</h2>
     <p>Installierte Version: <b id="updVersion">–</b></p>
+    <h3>Von GitHub</h3><!-- v1.34.0 -->
+    <div class="zeile" style="gap:10px;align-items:center">
+      <button class="knopf zweit" id="ghPruefen" style="margin:0">🔎 Auf Update prüfen</button>
+      <button class="knopf" id="ghLaden" style="margin:0;display:none">⬇ Herunterladen und einspielen</button>
+      <span class="hinweis" id="ghInfo" role="status" aria-live="polite">Fragt bei GitHub (PapaDerNerd/maestro-assistent) nach der neuesten Version. Eingespielt wird erst nach deinem Klick – mit Prüfsummen-Vergleich und Sicherung vorher.</span>
+    </div>
+    <details id="ghDetails" style="display:none;margin-top:6px"><summary class="hinweis">Was ist neu?</summary><pre id="ghText" style="white-space:pre-wrap;font-size:12px;max-height:300px;overflow:auto"></pre></details>
+    <label style="margin-top:8px"><input type="checkbox" id="c_update_pruefen_start" style="width:auto"> Beim Start höchstens einmal am Tag still nach Updates schauen (es wird nie automatisch eingespielt)</label>
+    <h3>Von Hand (ZIP)</h3>
     <p class="hinweis">Neue Version als ZIP auswählen und einspielen. Vorher wird automatisch eine Sicherung angelegt (Programm <b>und</b> deine Projekte, Einstellungen, Darsteller). Überschrieben werden nur Programmdateien – deine Daten nie. Danach startet der Assistent neu (neues Fenster).</p>
     <div class="zeile" style="gap:10px;align-items:end">
       <div><label>Update-Datei (MaestroAssistent-x.y.z.zip)</label><input type="file" id="updDatei" accept=".zip"></div>
@@ -1133,6 +1151,53 @@ async function updateKarteZeigen(){
       : 'Noch keine Sicherungen.';
   } catch(e) {}
 }
+// --- Update von GitHub (v1.34.0)
+let GH = null;
+function ghZeigen(r){
+  GH = r;
+  if (r.fehler) { $('ghInfo').textContent = '❌ ' + r.fehler; $('ghLaden').style.display = 'none'; return; }
+  $('ghDetails').style.display = r.text ? 'block' : 'none'; $('ghText').textContent = r.text || '';
+  if (!r.neu) { $('ghInfo').textContent = t('✅ Du hast die neueste Version') + ` (${r.installiert || r.version}).`; $('ghLaden').style.display = 'none'; return; }
+  $('ghInfo').innerHTML = `🆕 <b>${t('Version')} ${esc(r.version)}</b> ${t('ist verfügbar')}` + (r.datum ? ` (${esc(r.datum)})` : '')
+    + (r.groesse_mb ? ` · ${r.groesse_mb} MB` : '') + (r.hinweis ? `<br>⚠️ ${esc(r.hinweis)}` : '');
+  $('ghLaden').style.display = (r.url && r.sha256) ? '' : 'none';
+}
+$('ghPruefen').onclick = async () => {
+  $('ghPruefen').disabled = true; $('ghInfo').textContent = t('Frage GitHub …');
+  try { ghZeigen(await api('/api/update_pruefen')); } catch(e) { $('ghInfo').textContent = '❌ ' + e.message; }
+  $('ghPruefen').disabled = false;
+};
+$('ghLaden').onclick = async () => {
+  if (!GH || !GH.neu) return;
+  if (!confirm(t('Version') + ' ' + GH.version + ' ' + t('von GitHub herunterladen und einspielen? Vorher wird gesichert, die Prüfsumme wird verglichen, danach startet der Assistent neu.'))) return;
+  $('ghLaden').disabled = true; $('ghPruefen').disabled = true; $('ghInfo').textContent = t('Lade herunter, prüfe und sichere …');
+  try {
+    const j = await api('/api/update_github', {bestaetigt: true, version: GH.version});
+    $('ghInfo').innerHTML = `✅ ${t('Version')} ${esc(j.neu)} ${t('eingespielt')} (${j.dateien} ${t('Dateien')}, ${t('Sicherung')}: ${esc(j.sicherung)}). ${t('Starte neu …')}`;
+    await updateNeustartAbwarten(j.neu, $('ghInfo'));
+  } catch(e) { $('ghInfo').textContent = '❌ ' + e.message; $('ghLaden').disabled = false; $('ghPruefen').disabled = false; }
+};
+async function updateNeustartAbwarten(neu, info){
+  const ende = Date.now() + 60000;
+  await new Promise(res => setTimeout(res, 2500));
+  while (Date.now() < ende) {
+    try { const c = await api('/api/config'); if (c.version === neu) { location.reload(); return; } } catch(e) {}
+    await new Promise(res => setTimeout(res, 1500));
+  }
+  info.innerHTML += '<br>⚠️ ' + t('Neustart dauert ungewöhnlich lange – bitte START.bat ausführen.');
+}
+async function updateStillPruefen(){
+  try {
+    const r = await api('/api/update_pruefen?still=1');
+    if (!r || !r.neu) return;
+    ghZeigen(r);
+    $('updateBannerText').innerHTML = `Maestro Assistent <b>${esc(r.version)}</b> ${t('ist verfügbar')}.`;
+    $('updateBanner').style.display = 'block';
+    $('updateBannerLink').onclick = e => { e.preventDefault(); zuSeite('einstellungen'); $('updateKarte').scrollIntoView({block:'start'}); };
+    $('updateBannerZu').onclick = e => { e.preventDefault(); $('updateBanner').style.display = 'none'; };
+  } catch(e) {}
+}
+setTimeout(updateStillPruefen, 4000);
 $('updDatei').onchange = () => { $('updKnopf').disabled = !$('updDatei').files.length; $('updInfo').textContent = ''; };
 $('updKnopf').onclick = async () => {
   const datei = $('updDatei').files[0]; if (!datei) return;
@@ -1202,7 +1267,7 @@ function zuSeite(id){
 // --- Einstellungen
 const CFG_FELDER = ['maestro_app_ordner','client_id','ollama_url','ollama_modell','ollama_bildmodell','medien_ordner','ausgabe_ordner','vram_gb','ram_gb','ffmpeg_pfad','whisper_modell','whisper_geraet','whisper_sprache','sprache','farbschema'];
 let SPRACHE = 'de';   // v1.20: wirksame Sprache (de/en) laut Server
-const CFG_HAKEN = ['whisper_aktiv','konzept_pruefen'];
+const CFG_HAKEN = ['whisper_aktiv','konzept_pruefen','update_pruefen_start'];
 async function configLaden(){
   const c = await api('/api/config');
   $('version').textContent = 'v' + c.version;
@@ -1304,7 +1369,7 @@ function bilderZeigen(){
   const f = $('bildfilter').value.toLowerCase(), nr = nummern();
   $('bilder').innerHTML = BILDER.filter(p => p.toLowerCase().includes(f)).slice(0,300).map(p => {
     const g = GEWAEHLT[p];
-    return `<div class="bild ${g?'gewaehlt':''}" data-p="${esc(p)}">
+    return `<div class="bild ${g?'gewaehlt':''} ${IMPORT_NEU.has(p)?'neu-import':''}" data-p="${esc(p)}">
       ${g ? `<span class="etikett gruen" style="position:absolute;margin:4px">${esc(nr[p])}: ${esc(g.label)}</span>` : ''}
       <span class="bildknoepfe"><button data-gross="1" title="Große Vorschau">🔍</button><button data-weg="1" title="Bild löschen (Papierkorb)">🗑</button></span>
       <img src="/api/vorschau?pfad=${encodeURIComponent(p)}" loading="lazy" title="${esc(p)}">
@@ -1318,6 +1383,33 @@ function bilderZeigen(){
   besetzungZeigen();
   if (typeof szenenInfo === 'function') szenenInfo();
 }
+// --- Import (v1.34.0): Dateien nach <Medienordner>/Import kopieren
+let IMPORT_NEU = new Set();
+async function importieren(dateien, info){
+  dateien = [...dateien]; if (!dateien.length) return [];
+  const ok = [], fehler = [];
+  for (const [i, d] of dateien.entries()) {
+    info.textContent = `📥 ${i + 1}/${dateien.length}: ${d.name} …`;
+    try {
+      const r = await fetch('/api/import?name=' + encodeURIComponent(d.name), {method:'POST', headers:{'Content-Type':'application/octet-stream'}, body: d});
+      const j = await r.json().catch(() => ({fehler: t('Ungültige Antwort')}));
+      if (!r.ok || j.fehler) throw new Error(j.fehler || r.statusText);
+      ok.push(j.pfad);
+    } catch(e) { fehler.push(d.name + ': ' + e.message); }
+  }
+  ok.forEach(p => IMPORT_NEU.add(p));
+  await dateienLaden().catch(() => {});
+  info.textContent = (ok.length ? `✅ ${ok.length} ${t('Datei(en) importiert nach')} „Import“` : '') + (fehler.length ? (ok.length ? ' · ' : '') + '❌ ' + fehler.join(' · ') : '');
+  return ok;
+}
+$('importKnopf').onclick = () => $('importDatei').click();
+$('importDatei').onchange = async () => { await importieren($('importDatei').files, $('importInfo')); $('importDatei').value = ''; };
+$('songImport').onclick = () => { const f = document.createElement('input'); f.type = 'file'; f.accept = 'audio/*,.mp3,.wav,.flac,.m4a,.ogg';
+  f.onchange = async () => { const ok = await importieren(f.files, $('sunoInfo')); if (ok.length && [...$('song').options].some(o => o.value === ok[0])) { $('song').value = ok[0]; $('song').dispatchEvent(new Event('change')); } };
+  f.click(); };
+['dragover','dragenter'].forEach(ev => $('bilder').addEventListener(ev, e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); $('bilder').classList.add('ziehen'); } }));
+['dragleave','drop'].forEach(ev => $('bilder').addEventListener(ev, () => $('bilder').classList.remove('ziehen')));
+$('bilder').addEventListener('drop', async e => { if (!e.dataTransfer?.files?.length) return; e.preventDefault(); await importieren(e.dataTransfer.files, $('importInfo')); });
 function bildUmschalten(p){
   if (GEWAEHLT[p]) delete GEWAEHLT[p];
   else { const n = Object.values(GEWAEHLT).filter(g => g.rolle === 'character').length + 1;

@@ -18,6 +18,7 @@ import threading
 import time
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 
 
@@ -2119,6 +2120,121 @@ class StilTest(Basis):
             self.assertEqual(re.findall(r"\['(\w+)'", zeile), list(quelle), liste)
         self.assertIn("'feldBriefing','feldStil'", html)    # Easy-Modus Schritt „Idee“
         self.assertIn("'stil'", html.split("const FELDER")[1].split("];")[0])   # wird mit dem Projekt gespeichert
+
+
+# ------------------------------------------------------------------ Update von GitHub, Import (v1.34.0)
+class GithubUpdateTest(Basis):
+    def setUp(self):
+        super().setUp()
+        import github_update
+        self.gh = github_update
+        self._alt = (github_update._holen, github_update.CACHE)
+        github_update.CACHE = self.tmp / "update_check.json"
+        if github_update.CACHE.exists():
+            github_update.CACHE.unlink()
+        self.zip = UpdateTest._zip(self, {"app.py": "# neu\n", "zustand.py": 'VERSION = "9.9.9"\n', "static/versionen.js": "x"})
+        import hashlib
+        self.release = {"tag_name": "v9.9.9", "name": "Maestro Assistent 9.9.9", "published_at": "2026-12-24T10:00:00Z",
+                        "body": "Neu: alles", "html_url": "https://github.com/PapaDerNerd/maestro-assistent/releases/tag/v9.9.9",
+                        "assets": [{"name": "update-9.9.9.zip", "size": len(self.zip),
+                                    "digest": "sha256:" + hashlib.sha256(self.zip).hexdigest(),
+                                    "browser_download_url": "https://github.com/PapaDerNerd/maestro-assistent/releases/download/v9.9.9/update-9.9.9.zip"}]}
+        self.abrufe = []
+
+        def holen(url, max_bytes):
+            self.abrufe.append(url)
+            if url == github_update.API:
+                return json.dumps(self.release).encode()
+            return self.zip
+        github_update._holen = holen
+
+    def tearDown(self):
+        self.gh._holen, self.gh.CACHE = self._alt
+        super().tearDown()
+
+    def test_pruefen_und_herunterladen(self):
+        erg = self.gh.pruefen("1.34.0")
+        self.assertTrue(erg["neu"])
+        self.assertEqual((erg["version"], erg["datum"]), ("9.9.9", "2026-12-24"))
+        self.assertEqual(len(erg["sha256"]), 64)
+        self.assertEqual(self.gh.herunterladen("1.34.0", "9.9.9"), self.zip)
+        self.assertFalse(self.gh.pruefen("9.9.9")["neu"])
+        self.assertFalse(self.gh.pruefen("10.0.0")["neu"])
+        self.assertTrue(self.gh.version_tupel("1.10.0") > self.gh.version_tupel("1.9.9"))
+
+    def test_falsche_pruefsumme_oder_version(self):
+        self.release["assets"][0]["digest"] = "sha256:" + "0" * 64
+        with self.assertRaises(self.gh.GithubFehler) as f:
+            self.gh.herunterladen("1.34.0", "9.9.9")
+        self.assertIn("Prüfsumme stimmt nicht", str(f.exception))
+        import hashlib
+        self.release["assets"][0]["digest"] = "sha256:" + hashlib.sha256(self.zip).hexdigest()
+        with self.assertRaises(self.gh.GithubFehler):
+            self.gh.herunterladen("1.34.0", "9.9.8")             # inzwischen andere Version
+        self.release["assets"][0].pop("digest")              # ohne digest: Pruefsumme aus dem Release-Text
+        self.release["body"] = "SHA-256: " + hashlib.sha256(self.zip).hexdigest()
+        self.assertEqual(self.gh.herunterladen("1.34.0", "9.9.9"), self.zip)
+        self.release["body"] = "ohne Pruefsumme"
+        erg = self.gh.pruefen("1.34.0")
+        self.assertIn("keine Prüfsumme", erg["hinweis"])
+        with self.assertRaises(self.gh.GithubFehler):
+            self.gh.herunterladen("1.34.0", "9.9.9")
+        self.release["assets"][0]["browser_download_url"] = "https://boese.example/update-9.9.9.zip"
+        self.assertEqual(self.gh.pruefen("1.34.0").get("url"), "")   # nur Downloads aus diesem Repo
+
+    def test_zip_mit_anderer_version(self):
+        import hashlib
+        self.zip = UpdateTest._zip(self, {"app.py": "x", "zustand.py": 'VERSION = "1.0.0"\n', "static/versionen.js": "x"})
+        self.release["assets"][0]["digest"] = "sha256:" + hashlib.sha256(self.zip).hexdigest()
+        with self.assertRaises(self.gh.GithubFehler):
+            self.gh.herunterladen("0.9.0", "9.9.9")
+
+    def test_still_einmal_am_tag(self):
+        self.gh.still_pruefen("1.34.0")
+        self.gh.still_pruefen("1.34.0")
+        self.assertEqual(self.abrufe.count(self.gh.API), 1)
+        self.assertFalse(self.gh.still_pruefen("9.9.9")["neu"])   # nach dem Update kein Hinweis mehr
+
+    def test_routen(self):
+        r = self.holen("/api/update_pruefen")
+        self.assertTrue(r["neu"])
+        self.assertEqual(r["version"], "9.9.9")
+        r = self.senden("/api/update_github", {"version": "9.9.9"}, erwarte=400)       # ohne Bestaetigung
+        self.assertIn("bestätigen", r["fehler"])
+        self.release["assets"][0]["digest"] = "sha256:" + "1" * 64
+        r = self.senden("/api/update_github", {"bestaetigt": True, "version": "9.9.9"}, erwarte=400)
+        self.assertIn("Prüfsumme", r["fehler"])
+
+
+class ImportTest(Basis):
+    def _import(self, name, daten, erwarte=200):
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/import?name=" + urllib.parse.quote(name), data=daten,
+                                     headers={"Content-Type": "application/octet-stream", "X-MA-Token": _token()}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                self.assertEqual(r.status, erwarte)
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            self.assertEqual(e.code, erwarte)
+            antwort = json.loads(e.read())
+            e.close()
+            return antwort
+
+    def test_bilder_und_songs(self):
+        import urllib.parse  # noqa: F401
+        medien = Path(wert("CONFIG")["medien_ordner"])
+        medien.mkdir(parents=True, exist_ok=True)
+        r = self._import("..\\..\\Michael Xmas.png", b"\x89PNG bild")
+        self.assertEqual(Path(r["pfad"]), medien / "Import" / "Michael Xmas.png")    # Pfadteile weg, nur Import/
+        self.assertEqual((medien / "Import" / "Michael Xmas.png").read_bytes(), b"\x89PNG bild")
+        r2 = self._import("Michael Xmas.png", b"anderes bild")
+        self.assertEqual(r2["name"], "Michael Xmas_2.png")                            # nichts ueberschrieben
+        self.assertEqual((medien / "Import" / "Michael Xmas.png").read_bytes(), b"\x89PNG bild")
+        self.assertEqual(self._import("Song.mp3", b"ID3 musik")["name"], "Song.mp3")
+        self.assertIn("Nur Bilder", self._import("virus.exe", b"MZ", erwarte=400)["fehler"])
+        d = self.holen("/api/dateien")
+        self.assertIn(str(medien / "Import" / "Michael Xmas_2.png"), d["bilder"])
+        self.assertIn(str(medien / "Import" / "Song.mp3"), d["audio"])
 
 if __name__ == "__main__":
     ergebnis = unittest.main(verbosity=2, exit=False).result

@@ -46,6 +46,13 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
   'Worum geht es im Video?': 'What is the video about?',
   'Stimmung, Story, Look und Ort in ein paar Sätzen – gern auf Deutsch. Keine Idee? „🤖 Ollama“ schlägt aus dem Songtext ein Briefing vor. Darunter kannst du einen Stil antippen.':
     'Mood, story, look and location in a few sentences. No idea? “🤖 Ollama” suggests a briefing from the lyrics. Below you can tap a style.',
+  // Update von GitHub, Import (v1.34.0)
+  '✅ Du hast die neueste Version': '✅ You have the latest version', 'Version': 'Version', 'ist verfügbar': 'is available',
+  'Frage GitHub …': 'Asking GitHub …', 'von GitHub herunterladen und einspielen? Vorher wird gesichert, die Prüfsumme wird verglichen, danach startet der Assistent neu.':
+    'download from GitHub and install? A backup is made first, the checksum is compared, then the assistant restarts.',
+  'Lade herunter, prüfe und sichere …': 'Downloading, checking and backing up …', 'eingespielt': 'installed', 'Dateien': 'files', 'Sicherung': 'backup',
+  'Starte neu …': 'Restarting …', 'Neustart dauert ungewöhnlich lange – bitte START.bat ausführen.': 'Restart is taking unusually long – please run START.bat.',
+  'Ungültige Antwort': 'Invalid answer', 'Datei(en) importiert nach': 'file(s) imported to',
   // Stil-Auswahl (v1.33.0)
   'Romantisch': 'Romantic', 'Sci-Fi': 'Sci-Fi', 'Western': 'Western', 'Action': 'Action', 'Komödie': 'Comedy', 'Horror': 'Horror',
   'Fantasy': 'Fantasy', 'Krimi': 'Crime', 'Realistisch': 'Realistic', 'Anime': 'Anime', '3D-Animation': '3D animation', 'Retro': 'Retro',

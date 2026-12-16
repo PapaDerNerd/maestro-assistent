@@ -82,6 +82,16 @@ def get(h, url):
         return h._json({"hardware": hw, "empfehlung": emp, "vergleich": hardware.vergleich(CONFIG, emp),
                         "ollama_installiert": hardware.ist_installiert(emp["werte"]["ollama_modell"], namen),
                         "ollama_erreichbar": bool(namen) or _ollama_da()})
+    if url.path == "/api/update_pruefen":   # v1.34.0: neuestes Release auf GitHub
+        import github_update
+        still = "still=1" in (url.query or "")
+        if still and not CONFIG.get("update_pruefen_start", True):
+            return h._json({"neu": False, "aus": True})
+        try:
+            erg = github_update.still_pruefen(VERSION) if still else github_update.pruefen(VERSION)
+        except github_update.GithubFehler as e:
+            return h._json({"neu": False, "fehler": str(e)}, 200 if still else 502)
+        return h._json(erg)
     if url.path == "/api/einrichtung":   # v1.32.0: Einrichtungs-Check
         import einrichtung
         return h._json({"punkte": einrichtung.pruefen()})
@@ -98,6 +108,18 @@ def get(h, url):
         return h._json({"cpu": st.get("cpu") or {}, "ram": st.get("ram") or {},
                            "gpu": st.get("gpu") or {}, "modell": st.get("model") or {}})
     return NICHT
+
+
+def _update_gesperrt(url) -> str:
+    """Grund, warum jetzt kein Update eingespielt werden darf, oder ''."""
+    if AUFGABE.get("laeuft"):
+        return "Gerade läuft eine Aufgabe – Update bitte danach einspielen."
+    import zustand as _z   # v1.27.2: Neustart waehrend des Renderns kostet die Maestro-Sitzung (Auftrag verwaist)
+    if not body_erzwingen(url) and (_z.AKTUELL.get("status") == "rendert"
+                                    or (_z.AKTUELL.get("nachdreh") or {}).get("status") == "rendert"):
+        return ("Maestro rendert gerade für dieses Projekt. Ein Update startet den Assistenten neu – "
+                "danach darf er den laufenden Auftrag nicht mehr verfolgen oder abbrechen. Bitte nach dem Rendern einspielen.")
+    return ""
 
 
 def body_erzwingen(url) -> bool:
@@ -140,14 +162,9 @@ def post(h, url, body):
         roh = h.rfile.read(laenge)
         if "bestaetigt=1" not in (url.query or ""):   # v1.31.0: nur nach der Rueckfrage in der Oberflaeche
             return h._json({"fehler": "Update bitte über Einstellungen → Update einspielen bestätigen."}, 400)
-        if AUFGABE.get("laeuft"):
-            return h._json({"fehler": "Gerade läuft eine Aufgabe – Update bitte danach einspielen."}, 409)
-        import zustand as _z   # v1.27.2: Neustart waehrend des Renderns kostet die Maestro-Sitzung (Auftrag verwaist)
-        if not body_erzwingen(url) and (_z.AKTUELL.get("status") == "rendert"
-                                        or (_z.AKTUELL.get("nachdreh") or {}).get("status") == "rendert"):
-            return h._json({"fehler": "Maestro rendert gerade für dieses Projekt. Ein Update startet den Assistenten neu – "
-                                      "danach darf er den laufenden Auftrag nicht mehr verfolgen oder abbrechen. "
-                                      "Bitte nach dem Rendern einspielen."}, 409)
+        sperre = _update_gesperrt(url)
+        if sperre:
+            return h._json({"fehler": sperre}, 409)
         try:
             erg = aktualisieren.einspielen(roh, VERSION)
         except aktualisieren.UpdateFehler as e:
@@ -156,6 +173,57 @@ def post(h, url, body):
         h._json(erg)
         aktualisieren.neu_starten()
         return True
+    if url.path == "/api/update_github":   # v1.34.0: Update von GitHub laden, Pruefsumme pruefen, einspielen
+        import github_update
+        if body.get("bestaetigt") is not True:
+            return h._json({"fehler": "Update bitte in den Einstellungen bestätigen."}, 400)
+        sperre = _update_gesperrt(url)
+        if sperre:
+            return h._json({"fehler": sperre}, 409)
+        try:
+            roh = github_update.herunterladen(VERSION, str(body.get("version") or ""))
+            erg = aktualisieren.einspielen(roh, VERSION)
+        except (github_update.GithubFehler, aktualisieren.UpdateFehler) as e:
+            return h._json({"fehler": str(e)}, 400)
+        protokoll.eintragen(AKTUELL, "info", f"Update von GitHub eingespielt: {erg['alt']} → {erg['neu']} (Sicherung {erg['sicherung']})")
+        h._json({**erg, "quelle": "github"})
+        aktualisieren.neu_starten()
+        return True
+    if url.path == "/api/import":   # v1.34.0: Bilder und Songs nach <Medienordner>/Import kopieren
+        import github_update
+        laenge = int(h.headers.get("Content-Length") or 0)
+        name = (parse_qs(url.query or "").get("name") or [""])[0]
+        medien = Path(CONFIG["medien_ordner"])
+        try:
+            ziel, grenze = github_update.import_ziel(medien, name, planer.BILD_ENDUNGEN, planer.AUDIO_ENDUNGEN)
+        except ValueError as e:
+            if 0 < laenge <= 300 * 1024 * 1024:
+                h.rfile.read(laenge)
+            return h._json({"fehler": str(e)}, 400)
+        if not laenge:
+            return h._json({"fehler": "Keine Datei empfangen."}, 400)
+        if laenge > grenze:
+            if laenge <= 300 * 1024 * 1024:
+                h.rfile.read(laenge)
+            return h._json({"fehler": f"Die Datei ist zu groß (höchstens {grenze // (1024 * 1024)} MB)."}, 400)
+        if not medien.is_dir():
+            h.rfile.read(laenge)
+            return h._json({"fehler": "Medienordner nicht gefunden – bitte in den Einstellungen eintragen."}, 400)
+        ziel.parent.mkdir(parents=True, exist_ok=True)
+        tmp = ziel.with_name(ziel.name + ".tmp")
+        rest = laenge
+        with open(tmp, "wb") as f:
+            while rest > 0:
+                stueck = h.rfile.read(min(rest, 1024 * 1024))
+                if not stueck:
+                    break
+                f.write(stueck)
+                rest -= len(stueck)
+        if rest:
+            tmp.unlink(missing_ok=True)
+            return h._json({"fehler": "Übertragung abgebrochen."}, 400)
+        os.replace(tmp, ziel)
+        return h._json({"ok": True, "pfad": str(ziel), "name": ziel.name})
     if url.path == "/api/selbsttest":
         return h._json(aktualisieren.selbsttest())
     if url.path == "/api/ollama_laden":   # v1.25.0: Modell ueber Ollama herunterladen
@@ -172,7 +240,7 @@ def post(h, url, body):
             if k in body:
                 if k in ("port", "vram_gb", "ram_gb"):
                     CONFIG[k] = int(float(body[k]))
-                elif k in ("whisper_aktiv", "konzept_pruefen", "self_refiner_standard"):
+                elif k in ("whisper_aktiv", "konzept_pruefen", "self_refiner_standard", "update_pruefen_start"):
                     CONFIG[k] = bool(body[k])
                 elif k == "sprache":
                     CONFIG[k] = body[k] if body[k] in ("auto", "de", "en") else "auto"

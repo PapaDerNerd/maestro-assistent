@@ -1,4 +1,17 @@
 window.VERSIONEN = [
+  { version: "1.34.0", datum: "16.12.2026", punkte: [
+    "📥 Bilder & Songs importieren: Knopf unter der Bildauswahl (Easy-Modus „Figuren & Ort“ und Profi-Ansicht) und „📥 Song importieren“ neben der Song-Auswahl – oder Dateien einfach auf die Bilder ziehen. Sie werden in den Medienordner unter „Import“ kopiert, die Originale bleiben, wo sie sind",
+    "Beim Import wird nichts überschrieben (gleicher Name → „_2“), nur Bilder (png, jpg, webp, bis 50 MB) und Songs (mp3, wav, flac, m4a, ogg, bis 300 MB); neue Bilder sind in der Auswahl mit 🆕 markiert",
+    "🔎 Update direkt von GitHub (Einstellungen → Aktualisieren): zeigt Version, Datum und Änderungen des neuesten Releases; erst nach deinem Klick wird update-X.Y.Z.zip geladen",
+    "Sicherheit beim Online-Update: nur aus PapaDerNerd/maestro-assistent, SHA-256 der Datei muss zur Prüfsumme auf GitHub passen, die Version im ZIP zum Release – sonst wird nichts eingespielt. Danach wie gewohnt: Sicherung, einspielen, Neustart; während eines Renders gesperrt",
+    "Beim Start schaut der Assistent höchstens einmal am Tag still nach einem neuen Release und zeigt oben einen Hinweis (abschaltbar). Eingespielt wird nie automatisch; der ZIP-Upload von Hand bleibt",
+  ], punkte_en: [
+    "📥 Import images & songs: button below the image selection (Easy mode “Characters & location” and Pro view) and “📥 Import song” next to the song selection – or simply drag files onto the images. They are copied into the media folder under “Import”; the originals stay where they are",
+    "Import never overwrites (same name → “_2”), only images (png, jpg, webp, up to 50 MB) and songs (mp3, wav, flac, m4a, ogg, up to 300 MB); new images are marked 🆕 in the selection",
+    "🔎 Update straight from GitHub (Settings → Update): shows version, date and changes of the latest release; update-X.Y.Z.zip is only downloaded after your click",
+    "Online update safety: only from PapaDerNerd/maestro-assistent, the file's SHA-256 must match the checksum on GitHub and the version in the ZIP must match the release – otherwise nothing is installed. Then as usual: backup, install, restart; blocked while rendering",
+    "At start the assistant quietly checks for a new release at most once a day and shows a note at the top (can be switched off). Nothing is ever installed automatically; the manual ZIP upload stays",
+  ]},
   { version: "1.33.0", datum: "16.12.2026", punkte: [
     "🎨 Stil-Auswahl beim Anlegen (Easy-Modus Schritt „Idee“ und Profi-Ansicht unter dem Briefing), für Musikvideo und Kurzfilm: Genre & Stimmung bis zu drei antippen (💛 Romantisch · 🚀 Sci-Fi · 🤠 Western · 💥 Action · 😂 Komödie · 👻 Horror · 🧙 Fantasy · 🕵️ Krimi) und einen Bild-Look (📷 Realistisch · 🌸 Anime · 🎬 3D-Animation · 📼 Retro). Ohne Auswahl bleibt der bisherige Standard-Look",
     "Der Stil steht als fester englischer Satz „Style (identical in every clip): …“ wortgleich in Shot 1 jedes Clips – auch beim Nachdreh und Testclip. Er beschreibt nur Stimmung, Farbgebung und Kamera; fester Ort, Tageszeit und Gegenstände bleiben unberührt",
