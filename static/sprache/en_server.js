@@ -383,7 +383,11 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "Nur Bilder (png, jpg, webp …) und Songs (mp3, wav …) können importiert werden.": "Only images (png, jpg, webp …) and songs (mp3, wav …) can be imported.",
 "Update bitte in den Einstellungen bestätigen.": "Please confirm the update in Settings.",
 "Medienordner nicht gefunden – bitte in den Einstellungen eintragen.": "Media folder not found – please enter it in Settings.",
-"Übertragung abgebrochen.": "Transfer interrupted."
+"Übertragung abgebrochen.": "Transfer interrupted.",
+"Die KI hat feste Teile verändert – Kürzung verworfen. Bitte selbst kürzen.": "The AI changed fixed parts – shortening discarded. Please shorten it yourself.",
+"Die KI hat den Text nicht kürzer gemacht – bitte selbst kürzen.": "The AI did not make the text shorter – please shorten it yourself.",
+"Sehr viele Handlungen für die Cliplänge – H3 setzt dann nur einen Teil um. 🔧 streicht doppelte Sätze und lässt Ollama den Rest auf höchstens zwei Handlungsmomente kürzen.": "A lot of action for the clip length – H3 then only renders part of it. 🔧 removes duplicate sentences and lets Ollama shorten the rest to at most two action moments.",
+"Immer noch sehr viele Sätze – zum Kürzen wird Ollama gebraucht, oder selbst kürzen.": "Still a lot of sentences – shortening needs Ollama, or shorten it yourself."
 });
 window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
@@ -597,6 +601,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Prüfsumme stimmt nicht \\(erwartet (.+?)…, erhalten (.+?)…\\) – nichts eingespielt\\.",
 "Checksum does not match (expected $1…, got $2…) – nothing installed."
+],
+[
+"Automatisch korrigiert \\(Personen ohne Namen, doppelte Sätze\\): Clip\\s*(.*)",
+"Automatically fixed (unnamed people, duplicate sentences): clip $1"
 ],
 [
 "(.+?): fuer (.+?) GB VRAM / (.+?) GB RAM nicht empfohlen, kleinere Aufloesung waehlen",
@@ -931,6 +939,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Maestro suggests $1 shots. Model: $2"
 ],
 [
+"Kürzen mit Ollama nicht möglich \\((.+?)\\)\\.",
+"Shortening with Ollama not possible ($1)."
+],
+[
 "Bitte kürzer \\(höchstens (.+?) Zeichen\\)\\.",
 "Please shorter (at most $1 characters)."
 ],
@@ -1073,6 +1085,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "(.+?) ist nicht installiert \\((.+?)\\)\\.",
 "$1 is not installed ($2)."
+],
+[
+"(.+?) Sätze \\(mit Ollama gekürzt\\)",
+"$1 sentences (shortened with Ollama)"
 ],
 [
 "Steckbrief aus Bild \\((.+?), (.+?)\\): (.*)",

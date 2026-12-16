@@ -548,6 +548,10 @@ html.wenig-bewegung *,html.wenig-bewegung *::before,html.wenig-bewegung *::after
     <h2>Shotliste</h2>
     <p class="hinweis">Prompts kannst du direkt ändern. Danach „Änderungen prüfen lassen“.</p>
     <p class="hinweis" id="warnSumme"></p>
+    <div class="zeile" style="gap:10px;align-items:center;margin:0 0 8px"><!-- v1.35.0 -->
+      <button class="knopf zweit" style="margin:0" id="alleKorrKnopf" title="Alle automatisch behebbaren Stellen in allen Clips korrigieren; sehr volle Clips kürzt Ollama">🔧 Alle Clips automatisch korrigieren</button>
+      <span class="hinweis" id="alleKorrInfo" role="status" aria-live="polite">Ändert nur den Text in den Feldern – erst „Änderungen prüfen lassen“ übernimmt ihn.</span>
+    </div>
     <table id="clipTab"></table>
     <label style="display:flex;gap:6px;align-items:center;margin:8px 0 0"><input type="checkbox" id="frRefiner" style="width:auto"> ✨ Self Refiner für dieses Video (nur H3 Fused, ca. 50 % mehr Renderzeit – nach einem Benchmark gilt dein gemessener Wert) – nach dem Umschalten „Änderungen prüfen lassen“</label>
     <button class="knopf zweit" id="pruefKnopf">Änderungen prüfen lassen</button>
@@ -2074,8 +2078,10 @@ function warnBinden(ta){
 async function promptKorrigieren(ta, regeln){
   const td = ta.closest('td'), log = td.querySelector('.korrlog') || td.appendChild(Object.assign(document.createElement('div'), {className: 'korrlog hinweis'}));
   log.textContent = '⏳ korrigiere …';
+  const alle = [...document.querySelectorAll('#clipTab textarea[data-feld="video_prompt"]')], i = alle.indexOf(ta);
+  const vorher = i > 0 ? alle[i - 1].value : '';   // v1.35.0: Saetze, die wortgleich aus dem vorigen Clip stammen
   try {
-    const r = await api('/api/prompt_fix', {prompt: ta.value, dauer: +ta.dataset.dauer, regeln});
+    const r = await api('/api/prompt_fix', {prompt: ta.value, dauer: +ta.dataset.dauer, regeln, vorher});
     if (r.prompt !== ta.value) {
       ta._vorher = ta.value; ta.value = r.prompt;
       ta.closest('tr').dataset.geaendert = '1'; $('okHaken').checked = false; renderKnopfPruefen();
@@ -2088,8 +2094,30 @@ async function promptKorrigieren(ta, regeln){
       + (r.aenderungen.length ? '<br><b>Danach „Änderungen prüfen lassen“ klicken</b>, damit Maestro den geänderten Prompt prüft.' : '');
     const z = log.querySelector('[data-zurueck]');
     if (z) z.onclick = ev => { ev.preventDefault(); ta.value = ta._vorher; ta._vorher = null; ta.dispatchEvent(new Event('input')); log.textContent = 'Zurückgesetzt.'; };
-  } catch(e) { log.textContent = '❌ ' + e.message; }
+    return r;
+  } catch(e) { log.textContent = '❌ ' + e.message; return null; }
 }
+// v1.35.0: alle Clips der Reihe nach automatisch korrigieren
+async function alleKorrigieren(){
+  const liste = [...document.querySelectorAll('#clipTab textarea[data-feld="video_prompt"]')];
+  if (!liste.length) return;
+  const knopf = $('alleKorrKnopf'), info = $('alleKorrInfo'), alt = liste.map(ta => ta.value), bericht = [];
+  knopf.disabled = true;
+  for (const [i, ta] of liste.entries()) {
+    info.textContent = `⏳ ${t('Clip')} ${i + 1}/${liste.length} …`;
+    const r = await promptKorrigieren(ta, null);
+    if (r && r.aenderungen.length) bericht.push(`${t('Clip')} ${i + 1}: ${r.aenderungen.length}`);
+  }
+  knopf.disabled = false;
+  const geaendert = liste.filter((ta, i) => ta.value !== alt[i]).length;
+  info.innerHTML = geaendert
+    ? `✅ ${geaendert} ${t('Clip(s) geändert')} (${esc(bericht.join(' · '))}). <b>${t('Danach „Änderungen prüfen lassen“ klicken.')}</b> <a href="#" data-alle-zurueck>↶ ${t('alles rückgängig')}</a>`
+    : '✅ ' + t('Nichts automatisch zu ändern.');
+  const z = info.querySelector('[data-alle-zurueck]');
+  if (z) z.onclick = ev => { ev.preventDefault(); liste.forEach((ta, i) => { if (ta.value !== alt[i]) { ta.value = alt[i]; ta._vorher = null; ta.dispatchEvent(new Event('input')); } });
+    info.textContent = t('Alle Clips zurückgesetzt.'); };
+}
+$('alleKorrKnopf').onclick = () => alleKorrigieren();
 function zurStelle(div){
   const ta = div.closest('td').querySelector('textarea'); if (!ta) return;
   const st = JSON.parse(div.dataset.stelle || '[]')[0]; if (!st) return;

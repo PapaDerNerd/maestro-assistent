@@ -2,6 +2,15 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.35.0 (16.12.2026)
+
+- 🔧 Neuer Knopf „Alle Clips automatisch korrigieren“ in der Shotliste: geht alle Clips der Reihe nach durch, zeigt, was geändert wurde, und lässt sich komplett rückgängig machen. Übernommen wird erst mit „Änderungen prüfen lassen“
+- Personen ohne Namen („the crowds“, „people“, „guests“ …) werden automatisch ersetzt: durch die Gruppen-Nebenfigur des Projekts (z. B. „the Market Friends“) oder, ohne Gruppe, „through the crowds“ → „through the softly out-of-focus surroundings“. Verneinungen („no other people“) und Dialoge bleiben unberührt
+- „the two“, „the couple“ … werden jetzt auch durch Nebenfiguren ersetzt (z. B. „Dino and the Verkäufer“), nicht nur durch Figuren mit Referenzbild
+- Zu viele Sätze: doppelte Sätze im Clip und wortgleich aus dem vorigen Clip übernommene Sätze fliegen raus; ist der Clip danach noch zu voll, kürzt Ollama ihn auf höchstens zwei Handlungsmomente. Shot-Marken, feste Sätze (Aussehen, Ort, Stil, Endzustand) und Dialoge bleiben wortgleich – sonst wird die Kürzung verworfen
+- Beim Prüfen korrigiert der Assistent Personen ohne Namen, Paare und doppelte Sätze gleich selbst (ohne KI) und meldet es im Protokoll
+- Fehlwarnungen behoben: der eigene Hochformat-Satz („…people stand upright…“) löste „Nebenfigur ohne Aussehen“ aus; „his eyes reflecting the warm light“ galt als Spiegelbild – jetzt nur noch echte Spiegel, Fenster, Glas oder Wasser
+
 ## 1.34.0 (16.12.2026)
 
 - 📥 Bilder & Songs importieren: Knopf unter der Bildauswahl (Easy-Modus „Figuren & Ort“ und Profi-Ansicht) und „📥 Song importieren“ neben der Song-Auswahl – oder Dateien einfach auf die Bilder ziehen. Sie werden in den Medienordner unter „Import“ kopiert, die Originale bleiben, wo sie sind

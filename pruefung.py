@@ -116,7 +116,8 @@ def pruefen(prompt: str, dauer: float = 10.0, format_: str = "", figuren: list[s
     prompt_roh = prompt
     gruppe = sb.gruppe_ohne_aussehen(prompt, nebenfiguren or {})
     if gruppe:
-        warnungen.append({"regel": "nebenfigur", "stufe": "gelb", "fund": gruppe, "stellen": [gruppe], "korrigierbar": False,
+        warnungen.append({"regel": "nebenfigur", "stufe": "gelb", "fund": gruppe, "stellen": [gruppe],
+                          "korrigierbar": bool(personen_ersetzen(prompt, nebenfiguren or {})[1]),
                           "text": f"„{gruppe}“ ohne festes Aussehen – H3 gibt solchen Personen gern das Outfit der Hauptfigur "
                                   "(Doppelgänger). Besser die Gruppe beim Namen nennen (z. B. „Party Friends“) und unter "
                                   "„Nebenfiguren“ ihr Aussehen festlegen."})
@@ -158,9 +159,7 @@ def pruefen(prompt: str, dauer: float = 10.0, format_: str = "", figuren: list[s
     text = _ohne_dialog(prompt)
     hochformat = format_ in ("9:16", "3:4", "4:5", "2:3")
     # Format-Saetze des Assistenten selbst nicht anmeckern
-    text_pruef = re.sub(r"(Vertical 9:16 portrait frame|Upright vertical portrait shot|While talking, the characters look at each other"
-                        r"|Only the written dialogue lines are spoken|No dialogue: nobody speaks|each appear exactly once|appears exactly once)"
-                        r"[^.]*\.", " ", text)
+    text_pruef = sb.eigene_weg(text)   # v1.35.0: gemeinsame Liste mit steckbrief
     for regel, stufe, nur_hoch, muster, erkl in REGELN:
         if nur_hoch and not hochformat:
             continue
@@ -170,7 +169,10 @@ def pruefen(prompt: str, dauer: float = 10.0, format_: str = "", figuren: list[s
             if "Unbenannte Person" in erkl and figuren and any(re.search(rf"\b{re.escape(f)}\b", text_pruef) for f in figuren) \
                     and fund.lower().split()[-1] in ("guest", "guests", "people", "crowd"):
                 erkl = "Gäste/Menschen im Hintergrund erwähnt – sie können in den Vordergrund rutschen. Gewollt?"
-            warnungen.append({"regel": regel, "stufe": stufe, "text": erkl, "fund": fund, "stellen": sorted(set(treffer))})
+            w = {"regel": regel, "stufe": stufe, "text": erkl, "fund": fund, "stellen": sorted(set(treffer))}
+            if regel == "person":   # v1.35.0: Gruppenwoerter lassen sich ersetzen, Einzelpersonen nicht
+                w["korrigierbar"] = bool(personen_ersetzen(prompt, nebenfiguren or {})[1])
+            warnungen.append(w)
     # Lachen/Kichern in der Geraeuschkulisse (dort ohne Person -> H3 erfindet eine)
     klang = text_pruef.split("Soundscape:", 1)[1] if "Soundscape:" in text_pruef else ""
     treffer = [t.group(0) for t in re.finditer(r"\b(laugh\w*|giggl\w*|chuckl\w*|talking|cheer\w*|sing\w*)\b", klang, re.I)]
@@ -206,10 +208,11 @@ def pruefen(prompt: str, dauer: float = 10.0, format_: str = "", figuren: list[s
     if shots > max(1, round(dauer / 3)):
         warnungen.append({"regel": "shots", "stufe": "gelb", "fund": f"{shots} Shots", "stellen": sorted(set(re.findall(r"\[Shot \d+\]", prompt or ""))),
                           "text": f"{shots} Shots in {dauer:.0f} s – wirkt gehetzt, Handlungen gehen verloren (Faustregel: ein Shot pro 3–4 s)."})
-    saetze = [s for s in re.split(r"(?<=[.!?])\s+", re.sub(r"Final state:[^\[]*", " ", text_pruef)) if len(s.split()) > 3]
-    if len(saetze) > dauer * 1.2 + 4:
-        warnungen.append({"regel": "saetze", "stufe": "gelb", "fund": f"{len(saetze)} Sätze",
-                          "text": "Sehr viele Handlungen für die Cliplänge – H3 setzt dann nur einen Teil um."})
+    anzahl = saetze_zaehlen(text_pruef)
+    if anzahl > saetze_grenze(dauer):
+        warnungen.append({"regel": "saetze", "stufe": "gelb", "fund": f"{anzahl} Sätze",
+                          "text": "Sehr viele Handlungen für die Cliplänge – H3 setzt dann nur einen Teil um. 🔧 streicht doppelte "
+                                  "Sätze und lässt Ollama den Rest auf höchstens zwei Handlungsmomente kürzen."})
     # Widerspruechliches Endbild: Gegenstand gleichzeitig in der Hand und abgelegt
     # gleicher Gegenstand gleichzeitig gehalten und abgelegt (Final-state-Saetze ausgenommen)
     ohne_final = re.sub(r"Final state:[^\[]*", " ", text_pruef)
@@ -239,7 +242,7 @@ def pruefen(prompt: str, dauer: float = 10.0, format_: str = "", figuren: list[s
     # "the couple" / "both of them" statt Namen (seit 1.21.7)
     paar = [t.group(0) for t in re.finditer(PAAR, text_pruef, re.I)]
     if paar:
-        zwei = paar_namen(text_pruef, figuren)
+        zwei = paar_namen(text_pruef, paar_kandidaten(figuren, nebenfiguren))
         warnungen.append({"regel": "paar", "stufe": "gelb", "fund": paar[0], "stellen": sorted(set(paar)),
                           "korrigierbar": bool(zwei),
                           "text": f"„the couple“ o. Ä. statt Namen – H3 erzeugt dafür evtl. ein zusätzliches Paar. 🔧 setzt „{zwei[0]} and {zwei[1]}“ ein."
@@ -269,6 +272,9 @@ SPUR = re.compile(r"\b(?:earth|mud|clay|dirt|blood|paint|ash|soot|sand|grime)\b[
                   r"|\b(?:soles?|boots?|shoes?|feet|hands?|fingers?)\b[^.;]{0,40}?\b(?:earth|mud|clay|dirt|blood|paint|ash|soot|grime)\b", re.I)
 SPUR_OK = re.compile(r"stays? clean|floor (?:is|remains|stays) clean|no (?:trail|tracks|footprints)", re.I)
 SPIEGEL = re.compile(r"\b(?:reflection|reflections|reflected|reflecting|in the mirror|in the glass|mirror image)\b", re.I)
+# v1.35.0: nur echte Spiegelflaechen – "his eyes reflecting the warm light" ist kein Spiegelbild
+SPIEGEL_FLAECHE = re.compile(r"\b(?:mirror|glass|window|pane|puddle|water|lake|pond|surface|shop window|chrome|ice)\b", re.I)
+SPIEGEL_LICHT = re.compile(r"\b(?:eyes?|lenses|glasses|visor|armou?r|metal|scales)\b[^.;]{0,25}\breflect\w*\s+(?:the\s+)?(?:warm\s+|soft\s+|golden\s+|cold\s+)?(?:light|glow|lights|candlelight|neon)\b", re.I)
 SPIEGEL_OK = re.compile(r"\bno reflect|without reflect|only (?:dim )?(?:candle)?light", re.I)
 SITZEN = re.compile(r"\b(?:sit|sits|sitting|seated|sit down|sits down|sat)\b", re.I)
 SITZ_OK = re.compile(r"same bench|same side|across|opposite|next to each other on|on (?:a|the) (?:single )?(?:bench|sofa|couch|bed)|alone", re.I)
@@ -346,7 +352,10 @@ def vorbeugung(prompt: str, figuren: list[str] | None = None) -> list[dict]:
                       "text": "Kleine Spur (Lehm, Schmutz, Blut …) ohne Begrenzung – H3 malt daraus gern eine ganze Spur auf den Boden. 🔧 ergänzt „the floor itself stays clean“."})
             break
     for s in _saetze(text):
-        if SPIEGEL.search(s) and not SPIEGEL_OK.search(s) and (any(sb._kommt_vor(n, s) for n in namen) or re.search(r"\b(they|their|her|his|both)\b", s, re.I)):
+        sp = SPIEGEL.search(s)
+        if sp and not SPIEGEL_OK.search(s) and not SPIEGEL_LICHT.search(s) \
+                and (sp.group(0).lower() not in ("reflecting", "reflected") or SPIEGEL_FLAECHE.search(s)) \
+                and (any(sb._kommt_vor(n, s) for n in namen) or re.search(r"\b(they|their|her|his|both)\b", s, re.I)):
             w.append({"regel": "spiegel", "stufe": "gelb", "fund": SPIEGEL.search(s).group(0), "korrigierbar": False,
                       "text": "Spiegelbild mit Figuren – H3 verdoppelt dabei gern eine Figur oder lässt die andere weg. Besser: „The mirror shows only dim candlelight, no reflected figures.“"})
             break
@@ -604,8 +613,128 @@ def paar_namen(text: str, figuren: list[str] | None) -> tuple[str, str] | None:
     return None
 
 
+def paar_kandidaten(figuren: list[str] | None, nebenfiguren: dict | None) -> list[str]:
+    """v1.35.0: Hauptfiguren plus Nebenfiguren, die Einzelpersonen sind (z. B. der Verkäufer)."""
+    import steckbrief as sb
+    return list(figuren or []) + [n for n, t in (nebenfiguren or {}).items() if n and not sb.ist_gruppe(n, t)]
+
+
+def saetze_zaehlen(text: str) -> int:
+    return len([s for s in re.split(r"(?<=[.!?])\s+", re.sub(r"Final state:[^\[]*", " ", text or "")) if len(s.split()) > 3])
+
+
+def saetze_grenze(dauer: float) -> float:
+    return dauer * 1.2 + 4
+
+
+# --- v1.35.0: Personen ohne Namen ersetzen, doppelte Saetze streichen, mit KI kuerzen ----------------------
+GRUPPEN_WORT = (r"(?:(?:busy|bustling|festive|holiday|cheerful|happy|other|many|several)\s+)?"
+                r"(?:crowds?|people|guests|onlookers|bystanders|passers-by|visitors|shoppers|partygoers|spectators)")
+UMGEBUNG = "the softly out-of-focus surroundings"
+
+
+def _schuetzen(text: str, mit_final: bool = True) -> tuple[str, list[str]]:
+    """Eingefuegte feste Saetze, eigene Format-Saetze, Shot-Marken und Endzustaende durch ⟦S0⟧ … ersetzen."""
+    import steckbrief as sb
+    stuecke: list[str] = []
+
+    def merken(m):
+        stuecke.append(m.group(0))
+        return f"\u27e6S{len(stuecke) - 1}\u27e7"
+    marken = [re.escape(m) for m in (sb.MARKE, sb.MARKE_ORT, sb.MARKE_NEBEN, sb.MARKE_DINGE, sb.MARKE_MOEBEL, sb.MARKE_GESANG,
+                                     "Opening state (continues from the previous clip):")]
+    import stil as _stil
+    marken.append(re.escape(_stil.MARKE_STIL))
+    muster = [r"\[Shot \d+\](?: At \d{2}:\d{2}\.\d{3},)?", r"(?:" + "|".join(marken) + r")[^.]*\.", sb.EIGENE_SAETZE.pattern]
+    if mit_final:
+        muster.append(r"Final state:[^.\[]*\.?")
+    text = re.sub("|".join(f"(?:{m})" for m in muster), merken, text or "", flags=re.I)
+    return text, stuecke
+
+
+def _zurueck_s(text: str, stuecke: list[str]) -> str:
+    return re.sub("\u27e6S(\\d+)\u27e7", lambda m: stuecke[int(m.group(1))], text)
+
+
+def personen_ersetzen(prompt: str, nebenfiguren: dict | None) -> tuple[str, list[dict]]:
+    """Gruppenwoerter (crowd, people, guests …) durch die einzige Gruppen-Nebenfigur ersetzen – ohne Gruppe nur
+    "through the crowds" u. Ae. durch eine unscharfe Umgebung ohne Personen. Verneinungen bleiben."""
+    import steckbrief as sb
+    ohne_dialog, dialoge = _teile(prompt)
+    text, stuecke = _schuetzen(ohne_dialog)
+    gruppen = [n for n, t in (nebenfiguren or {}).items() if n and sb.ist_gruppe(n, t)]
+    aenderungen: list[dict] = []
+
+    def verneint(t: str, pos: int) -> bool:
+        return bool(re.search(r"\b(?:no|without|any|never|nor|not)\s+(?:other\s+|more\s+)?$", t[max(0, pos - 25):pos], re.I))
+    if len(gruppen) == 1:
+        name = gruppen[0]
+
+        def ersetzen(m):
+            if verneint(m.string, m.start()):
+                return m.group(0)
+            aenderungen.append({"regel": "person", "alt": m.group(0).strip(), "neu": name})
+            return name
+        text = re.sub(rf"\b(?:the\s+|a\s+|some\s+)?{GRUPPEN_WORT}\b", ersetzen, text, flags=re.I)
+    else:
+        def umgebung(m):
+            aenderungen.append({"regel": "person", "alt": m.group(0).strip(), "neu": f"{m.group(1)} {UMGEBUNG}"})
+            return f"{m.group(1)} {UMGEBUNG}"
+        text = re.sub(rf"\b(through|past|among|between|amid|amidst|into|across)\s+(?:the\s+|a\s+)?{GRUPPEN_WORT}\b",
+                      umgebung, text, flags=re.I)
+    return _zurueck(_zurueck_s(text, stuecke), dialoge), aenderungen
+
+
+def _norm(satz: str) -> str:
+    # der vorige Clip ist evtl. schon korrigiert ("the crowds" -> Umgebung): beides gilt als gleich
+    satz = re.sub(rf"\b(?:the\s+|a\s+|some\s+)?{GRUPPEN_WORT}\b|{re.escape(UMGEBUNG)}", " X ", satz or "", flags=re.I)
+    return re.sub(r"[^a-z0-9 ]", "", re.sub(r"\s+", " ", satz.lower())).strip()
+
+
+def doppelte_weg(prompt: str, vorher: str = "") -> tuple[str, list[dict]]:
+    """Saetze streichen, die im selben Clip doppelt stehen oder (ab 8 Woertern) wortgleich aus dem vorigen Clip kommen.
+    Shot-Marken, feste Saetze, Endzustaende, Geraeuschkulisse und Dialoge bleiben."""
+    text, stuecke = _schuetzen(prompt)
+    alt = {_norm(s) for s in re.split(r"(?<=[.!?])\s+", _schuetzen(vorher or "")[0]) if len(s.split()) >= 8}
+    gesehen: set[str] = set()
+    aenderungen: list[dict] = []
+    teile = re.findall(r"[^.!?]*[.!?]+\s*|[^.!?]+$", text)
+    neu = []
+    for t in teile:
+        n = _norm(re.sub("\u27e6[A-Z]\\d+\u27e7", " ", t))
+        frei = "\u27e6" not in t and not re.match(r"\s*(?:Soundscape|No dialogue|No spoken)", t, re.I)
+        if frei and n and (n in gesehen or (n in alt and len(t.split()) >= 8)):
+            aenderungen.append({"regel": "saetze", "alt": t.strip()[:70] + ("…" if len(t.strip()) > 70 else ""), "neu": ""})
+            continue
+        gesehen.add(n)
+        neu.append(t)
+    return _zurueck_s("".join(neu), stuecke), aenderungen
+
+
+def ki_kuerzen(prompt: str, dauer: float, kuerzer) -> tuple[str, str]:
+    """Mit der KI auf hoechstens zwei Handlungsmomente kuerzen. Rueckgabe (neuer Prompt, Fehlertext)."""
+    text, dialoge = _teile(prompt)
+    text, stuecke = _schuetzen(text)
+    plaetze = re.findall("\u27e6[A-Z]\\d+\u27e7", text)
+    try:
+        neu = (kuerzer(text, dauer) or "").strip()
+    except Exception as e:   # Ollama nicht erreichbar o. ae.
+        return prompt, f"Kürzen mit Ollama nicht möglich ({e})."
+    if re.findall("\u27e6[A-Z]\\d+\u27e7", neu) != plaetze:
+        return prompt, "Die KI hat feste Teile verändert – Kürzung verworfen. Bitte selbst kürzen."
+    ergebnis = _zurueck(_zurueck_s(neu, stuecke), dialoge)
+    if saetze_zaehlen(sb_eigene(ergebnis)) >= saetze_zaehlen(sb_eigene(prompt)):
+        return prompt, "Die KI hat den Text nicht kürzer gemacht – bitte selbst kürzen."
+    return ergebnis, ""
+
+
+def sb_eigene(text: str) -> str:
+    import steckbrief as sb
+    return sb.eigene_weg(sb._alten_satz_weg(re.sub(r"<d>.*?</d>", " ", text or "", flags=re.S)))
+
+
 # ------------------------------------------------------------ Automatische Korrektur (seit 1.5.0)
-AUTO = {"stil", "spur", "tisch", "paar", "name", "zeit", "nebeneinander", "stimmen", "lachen", "lippen", "schrift", "kamera", "zitat", "deutsch"}
+AUTO = {"person", "nebenfigur", "saetze", "stil", "spur", "tisch", "paar", "name", "zeit", "nebeneinander", "stimmen", "lachen", "lippen", "schrift", "kamera", "zitat", "deutsch"}
 ERSETZEN_NEBEN = [
     (r"\bnext to (him|her)\b", r"facing \1 at a slight angle, one step closer to the camera"),
     (r"\b(next to each other|side by side|beside each other|shoulder to shoulder|next to them)\b",
@@ -662,10 +791,18 @@ def _aufraeumen(t: str) -> str:
 
 
 def korrigieren(prompt: str, regeln: list[str] | None = None, uebersetzer=None, figuren: list[str] | None = None,
-                look: str = "") -> dict:
+                look: str = "", nebenfiguren: dict | None = None, dauer: float = 10.0, vorher: str = "",
+                kuerzer=None) -> dict:
     """Automatisch behebbare Stellen aendern. Rueckgabe {prompt, aenderungen:[{regel, alt, neu}], offen:[text]}."""
     regeln = set(regeln or AUTO)
     aenderungen = []
+    if "saetze" in regeln:   # v1.35.0: erst doppelte Saetze, die KI kuerzt spaeter (nach den anderen Regeln)
+        prompt, aen = doppelte_weg(prompt, vorher)
+        aenderungen += aen
+    if regeln & {"person", "nebenfigur"}:   # v1.35.0
+        prompt, aen = personen_ersetzen(prompt, nebenfiguren)
+        aenderungen += aen
+    paar_figuren = paar_kandidaten(figuren, nebenfiguren)
     if "stil" in regeln and look:   # v1.33.0: dem Bild-Look widersprechende Woerter streichen
         import stil
         prompt, funde = stil.bereinigen(prompt, look)
@@ -693,7 +830,7 @@ def korrigieren(prompt: str, regeln: list[str] | None = None, uebersetzer=None, 
             return satz
         text = re.sub(r"[^.!?]*[.!?]\s*", _tisch, text, count=0)
     if "paar" in regeln:
-        zwei = paar_namen(_zurueck(text, dialoge), figuren)
+        zwei = paar_namen(_zurueck(text, dialoge), paar_figuren)
         if zwei:
             beide = f"{zwei[0]} and {zwei[1]}"
             for m in list(re.finditer(PAAR, text, re.I)):
@@ -763,4 +900,15 @@ def korrigieren(prompt: str, regeln: list[str] | None = None, uebersetzer=None, 
     elif "deutsch" in regeln and not uebersetzer and any(w.get("regel") == "deutsch" for w in pruefen(_zurueck(text, dialoge))):
         offen.append("Deutsche Beschreibung: zum Übersetzen wird Ollama gebraucht – oder selbst auf Englisch umschreiben.")
     neu = _aufraeumen(_zurueck(text, dialoge))
+    if "saetze" in regeln and saetze_zaehlen(sb_eigene(neu)) > saetze_grenze(dauer):
+        if kuerzer:
+            gekuerzt, fehler = ki_kuerzen(neu, dauer, kuerzer)
+            if fehler:
+                offen.append(fehler)
+            else:
+                aenderungen.append({"regel": "saetze", "alt": f"{saetze_zaehlen(sb_eigene(neu))} Sätze",
+                                    "neu": f"{saetze_zaehlen(sb_eigene(gekuerzt))} Sätze (mit Ollama gekürzt)"})
+                neu = _aufraeumen(gekuerzt)
+        else:
+            offen.append("Immer noch sehr viele Sätze – zum Kürzen wird Ollama gebraucht, oder selbst kürzen.")
     return {"prompt": neu, "aenderungen": aenderungen, "offen": offen}

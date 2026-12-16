@@ -586,5 +586,8 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "📥 Bilder & Songs importieren": "📥 Import images & songs",
 "📥 Song importieren": "📥 Import song",
 "🔎 Auf Update prüfen": "🔎 Check for updates",
-"Später": "Later"
+"Später": "Later",
+"🔧 Alle Clips automatisch korrigieren": "🔧 Fix all clips automatically",
+"Alle automatisch behebbaren Stellen in allen Clips korrigieren; sehr volle Clips kürzt Ollama": "Fix every automatically fixable spot in all clips; Ollama shortens very full clips",
+"Ändert nur den Text in den Feldern – erst „Änderungen prüfen lassen“ übernimmt ihn.": "Only changes the text in the fields – “Check changes” applies it."
 });

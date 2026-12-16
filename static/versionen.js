@@ -1,4 +1,19 @@
 window.VERSIONEN = [
+  { version: "1.35.0", datum: "16.12.2026", punkte: [
+    "🔧 Neuer Knopf „Alle Clips automatisch korrigieren“ in der Shotliste: geht alle Clips der Reihe nach durch, zeigt, was geändert wurde, und lässt sich komplett rückgängig machen. Übernommen wird erst mit „Änderungen prüfen lassen“",
+    "Personen ohne Namen („the crowds“, „people“, „guests“ …) werden automatisch ersetzt: durch die Gruppen-Nebenfigur des Projekts (z. B. „the Market Friends“) oder, ohne Gruppe, „through the crowds“ → „through the softly out-of-focus surroundings“. Verneinungen („no other people“) und Dialoge bleiben unberührt",
+    "„the two“, „the couple“ … werden jetzt auch durch Nebenfiguren ersetzt (z. B. „Dino and the Verkäufer“), nicht nur durch Figuren mit Referenzbild",
+    "Zu viele Sätze: doppelte Sätze im Clip und wortgleich aus dem vorigen Clip übernommene Sätze fliegen raus; ist der Clip danach noch zu voll, kürzt Ollama ihn auf höchstens zwei Handlungsmomente. Shot-Marken, feste Sätze (Aussehen, Ort, Stil, Endzustand) und Dialoge bleiben wortgleich – sonst wird die Kürzung verworfen",
+    "Beim Prüfen korrigiert der Assistent Personen ohne Namen, Paare und doppelte Sätze gleich selbst (ohne KI) und meldet es im Protokoll",
+    "Fehlwarnungen behoben: der eigene Hochformat-Satz („…people stand upright…“) löste „Nebenfigur ohne Aussehen“ aus; „his eyes reflecting the warm light“ galt als Spiegelbild – jetzt nur noch echte Spiegel, Fenster, Glas oder Wasser",
+  ], punkte_en: [
+    "🔧 New button “Fix all clips automatically” in the shot list: goes through all clips in order, shows what was changed and can be undone completely. Applied only with “Check changes”",
+    "Unnamed people (“the crowds”, “people”, “guests” …) are replaced automatically: by the project's group extra (e.g. “the Market Friends”) or, without a group, “through the crowds” → “through the softly out-of-focus surroundings”. Negations (“no other people”) and dialogue stay untouched",
+    "“the two”, “the couple” … are now also replaced with extras (e.g. “Dino and the Verkäufer”), not only with characters that have a reference image",
+    "Too many sentences: duplicate sentences in the clip and sentences copied word for word from the previous clip are removed; if the clip is still too full, Ollama shortens it to at most two action moments. Shot markers, fixed sentences (look, location, style, final state) and dialogue stay word for word – otherwise the shortening is discarded",
+    "While checking, the assistant fixes unnamed people, couples and duplicate sentences itself (without AI) and reports it in the log",
+    "False warnings fixed: the assistant's own portrait sentence (“…people stand upright…”) triggered “extra without a look”; “his eyes reflecting the warm light” counted as a mirror image – now only real mirrors, windows, glass or water",
+  ]},
   { version: "1.34.0", datum: "16.12.2026", punkte: [
     "📥 Bilder & Songs importieren: Knopf unter der Bildauswahl (Easy-Modus „Figuren & Ort“ und Profi-Ansicht) und „📥 Song importieren“ neben der Song-Auswahl – oder Dateien einfach auf die Bilder ziehen. Sie werden in den Medienordner unter „Import“ kopiert, die Originale bleiben, wo sie sind",
     "Beim Import wird nichts überschrieben (gleicher Name → „_2“), nur Bilder (png, jpg, webp, bis 50 MB) und Songs (mp3, wav, flac, m4a, ogg, bis 300 MB); neue Bilder sind in der Auswahl mit 🆕 markiert",

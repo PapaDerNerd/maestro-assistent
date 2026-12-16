@@ -2236,6 +2236,71 @@ class ImportTest(Basis):
         self.assertIn(str(medien / "Import" / "Michael Xmas_2.png"), d["bilder"])
         self.assertIn(str(medien / "Import" / "Song.mp3"), d["audio"])
 
+
+# ------------------------------------------------------------------ Mehr automatisch korrigieren (v1.35.0)
+class AutoKorrekturTest(Basis):
+    FORMAT = ("Vertical 9:16 portrait frame: everything upright and correctly oriented, never rotated or sideways, people stand "
+              "upright with heads at the top of the frame, level camera with no roll or tilt, subjects composed vertically with depth.")
+    WEG = ("The camera follows Dino as he walks through the crowds, gently swaying the glühwein mug in his hand, capturing the "
+           "atmosphere of Christmas, which envelops and enchants him.")
+
+    def test_eigener_formatsatz_und_augen_keine_warnung(self):
+        w = pruefung.pruefen(f"[Shot 1] Dino walks to the stall. {self.FORMAT} Final state: x.", 10, "9:16", ["Dino"], {})
+        self.assertEqual([x["regel"] for x in w], [])
+        w = pruefung.pruefen("[Shot 1] Dino tilts his head, his cyan eyes reflecting the warm light. Final state: x.", 10, "16:9", ["Dino"], {})
+        self.assertNotIn("spiegel", [x["regel"] for x in w])
+        w = pruefung.pruefen("[Shot 1] Dino sees himself reflected in the shop window. Final state: x.", 10, "16:9", ["Dino"], {})
+        self.assertIn("spiegel", [x["regel"] for x in w])
+
+    def test_personen_und_paar(self):
+        neben = {"the Verkäufer": "a stout man with a grey beard and a red apron"}
+        p = "[Shot 1] Dino walks through the crowds. The Verkäufer smiles at the two. Dino says, <d>[German] So viele people hier.</d> Final state: x."
+        w = {x["regel"]: x for x in pruefung.pruefen(p, 10, "16:9", ["Dino"], {}, nebenfiguren=neben)}
+        self.assertTrue(w["person"]["korrigierbar"])
+        self.assertTrue(w["paar"]["korrigierbar"])
+        r = pruefung.korrigieren(p, None, None, ["Dino"], nebenfiguren=neben, dauer=10)
+        self.assertIn("walks through the softly out-of-focus surroundings", r["prompt"])
+        self.assertIn("smiles at Dino and the Verkäufer", r["prompt"])
+        self.assertIn("So viele people hier", r["prompt"])                       # Dialog bleibt unberuehrt
+        # mit genau einer Gruppen-Nebenfigur wird deren Name eingesetzt, Verneinungen bleiben
+        gruppe = {"the Market Friends": "a group of six friends in winter coats"}
+        r = pruefung.korrigieren("[Shot 1] Dino laughs with the guests; no other people join. Final state: x.", None, None, ["Dino"],
+                                 nebenfiguren=gruppe, dauer=10)
+        self.assertIn("laughs with the Market Friends", r["prompt"])
+        self.assertIn("no other people join", r["prompt"])
+
+    def test_doppelte_saetze_auch_aus_dem_vorigen_clip(self):
+        vorher = f"[Shot 1] Dino walks slowly through the market. {self.WEG} Final state: Dino stands at the stall."
+        vorher_korr = pruefung.korrigieren(vorher, None, None, ["Dino"], dauer=10)["prompt"]
+        p = f"[Shot 1] Dino stops at the stall. {self.WEG} Dino stops at the stall. Final state: x."
+        for v in (vorher, vorher_korr):
+            r = pruefung.korrigieren(p, None, None, ["Dino"], dauer=10, vorher=v)
+            self.assertEqual(r["prompt"], "[Shot 1] Dino stops at the stall. Final state: x.", v[:20])
+
+    def test_ki_kuerzt_nur_mit_festen_teilen(self):
+        import steckbrief
+        proj = self.projekt(stil={"genres": ["fantasy"], "look": ""})
+        lang = steckbrief.alles_einfuegen("[Shot 1] " + " ".join(f"Dino does thing number {i} slowly here." for i in range(20))
+                                          + " [Shot 2] At 00:05.000, Dino waves. Final state: Dino stands.", proj)
+
+        def gut(text, dauer):
+            teile = re.findall("\u27e6[A-Z]\\d+\u27e7", text)
+            return teile[0] + " " + teile[1] + " Dino does two things. " + " ".join(teile[2:])
+        r = pruefung.korrigieren(lang, ["saetze"], None, ["Dino"], dauer=10, kuerzer=gut)
+        self.assertEqual(r["offen"], [])
+        self.assertIn("Dino does two things", r["prompt"])
+        self.assertIn("[Shot 2] At 00:05.000,", r["prompt"])
+        self.assertIn("Style (identical in every clip):", r["prompt"])
+        self.assertIn("Final state: Dino stands.", r["prompt"])
+        r = pruefung.korrigieren(lang, ["saetze"], None, ["Dino"], dauer=10, kuerzer=lambda t, d: "Dino waves.")
+        self.assertIn("feste Teile", r["offen"][0])                               # verworfen, Prompt unveraendert
+        self.assertEqual(r["prompt"], pruefung._aufraeumen(lang))
+
+    def test_oberflaeche(self):
+        html = (BASIS / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="alleKorrKnopf"', html)
+        self.assertIn("vorher}", html)
+
 if __name__ == "__main__":
     ergebnis = unittest.main(verbosity=2, exit=False).result
     sys.exit(0 if ergebnis.wasSuccessful() else 1)

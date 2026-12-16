@@ -346,7 +346,7 @@ def gruppe_im_prompt(prompt: str, liste: dict[str, str]) -> bool:
 
 def scharfe_totale(prompt: str, liste: dict[str, str]) -> str:
     """Shot mit Totale + Gruppe, aber ohne Unschaerfe-Angabe -> Shot-Anfang als Fundstelle, sonst ''."""
-    text = _alten_satz_weg(re.sub(r"<d>.*?</d>", " ", prompt or "", flags=re.S))
+    text = eigene_weg(_alten_satz_weg(re.sub(r"<d>.*?</d>", " ", prompt or "", flags=re.S)))
     gruppen = [n for n, t in liste.items() if ist_gruppe(n, t)]
     for shot in re.split(r"(?=\[Shot \d+\])", text):
         if not TOTALE.search(shot) or UNSCHARF.search(shot):
@@ -374,9 +374,20 @@ def neben_satz(prompt: str, liste: dict[str, str], hauptfiguren: list[str] | Non
     return MARKE_NEBEN + " " + "; ".join(teile) + ". "
 
 
+# v1.35.0: Saetze, die der Assistent selbst einfuegt (Format, Dialog-Regeln) – nie anmeckern, nie umschreiben
+EIGENE_SAETZE = re.compile(r"(?:Vertical 9:16 portrait frame|Vertical 3:4 portrait frame|Horizontal 16:9 widescreen frame"
+                           r"|Upright vertical portrait shot|While talking, the characters look at each other"
+                           r"|Only the written dialogue lines are spoken|No dialogue: nobody speaks|[^.]*\beach appear exactly once"
+                           r"|[^.]*\bappears exactly once)[^.]*\.", re.I)
+
+
+def eigene_weg(text: str) -> str:
+    return EIGENE_SAETZE.sub(" ", text or "")
+
+
 def gruppe_ohne_aussehen(prompt: str, liste: dict[str, str]) -> str:
     """Personen-/Gruppenwort im Prompt, aber keine Nebenfigur mit festem Aussehen genannt -> das Wort, sonst ''."""
-    text = _alten_satz_weg(re.sub(r"<d>.*?</d>", " ", prompt or "", flags=re.S))
+    text = eigene_weg(_alten_satz_weg(re.sub(r"<d>.*?</d>", " ", prompt or "", flags=re.S)))   # v1.35.0: ohne eigene Saetze
     if any(_kommt_vor(n, text) for n in liste):
         return ""
     for w in GRUPPE.finditer(text):   # "no other people", "without any guests" ist eine Verneinung, kein Auftritt

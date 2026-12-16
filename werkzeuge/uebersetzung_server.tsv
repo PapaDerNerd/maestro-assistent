@@ -647,3 +647,10 @@ Update bitte in den Einstellungen bestätigen.	Please confirm the update in Sett
 Die Datei ist zu groß (höchstens {} MB).	The file is too large (at most {} MB).
 Medienordner nicht gefunden – bitte in den Einstellungen eintragen.	Media folder not found – please enter it in Settings.
 Übertragung abgebrochen.	Transfer interrupted.
+Die KI hat feste Teile verändert – Kürzung verworfen. Bitte selbst kürzen.	The AI changed fixed parts – shortening discarded. Please shorten it yourself.
+Die KI hat den Text nicht kürzer gemacht – bitte selbst kürzen.	The AI did not make the text shorter – please shorten it yourself.
+Sehr viele Handlungen für die Cliplänge – H3 setzt dann nur einen Teil um. 🔧 streicht doppelte Sätze und lässt Ollama den Rest auf höchstens zwei Handlungsmomente kürzen.	A lot of action for the clip length – H3 then only renders part of it. 🔧 removes duplicate sentences and lets Ollama shorten the rest to at most two action moments.
+Kürzen mit Ollama nicht möglich ({}).	Shortening with Ollama not possible ({}).
+Immer noch sehr viele Sätze – zum Kürzen wird Ollama gebraucht, oder selbst kürzen.	Still a lot of sentences – shortening needs Ollama, or shorten it yourself.
+{} Sätze (mit Ollama gekürzt)	{} sentences (shortened with Ollama)
+Automatisch korrigiert (Personen ohne Namen, doppelte Sätze): Clip 	Automatically fixed (unnamed people, duplicate sentences): clip 

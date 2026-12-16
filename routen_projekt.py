@@ -479,8 +479,22 @@ def post(h, url, body):
                             {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]},
                             temperatur=0.1, max_ausgabe=2000)
             return (d.get("text") or "").strip()
+        def kuerzen(text: str, dauer: float) -> str:   # v1.35.0: zu volle Clips mit Ollama kuerzen
+            o = ollama()
+            if not o.erreichbar():
+                raise OllamaFehler("Ollama läuft nicht")
+            d = o.json_chat("You shorten video prompts for the MiniMax H3 video model. You keep facts and never invent new ones.",
+                            f"This clip is {dauer:.0f} seconds long. Rewrite the text so it has at most two clear action moments: "
+                            "drop repeated or decorative sentences and filler about atmosphere, keep concrete actions, positions, "
+                            "camera and light. Keep every placeholder like \u27e6S0\u27e7 or \u27e6D0\u27e7 exactly once, unchanged "
+                            "and in the same order. Keep all names exactly. English only, present tense.\n\n" + text,
+                            {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]},
+                            temperatur=0.2, max_ausgabe=2000)
+            return (d.get("text") or "").strip()
         erg = promptcheck.korrigieren(body.get("prompt", ""), body.get("regeln") or None, uebersetzen,
-                                      planer.namen(AKTUELL), look=stil.look(AKTUELL))
+                                      planer.namen(AKTUELL), look=stil.look(AKTUELL),
+                                      nebenfiguren=steckbrief.nebenfiguren(AKTUELL), dauer=float(body.get("dauer") or 10),
+                                      vorher=str(body.get("vorher") or ""), kuerzer=kuerzen)
         erg["warnungen"] = promptcheck.pruefen(erg["prompt"], float(body.get("dauer") or 10),
                                                AKTUELL.get("format", ""), planer.namen(AKTUELL), steckbrief.steckbriefe(AKTUELL), **steckbrief.pruef_extras(AKTUELL))
         return h._json(erg)

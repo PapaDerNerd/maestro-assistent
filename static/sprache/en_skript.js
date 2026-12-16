@@ -46,6 +46,9 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
   'Worum geht es im Video?': 'What is the video about?',
   'Stimmung, Story, Look und Ort in ein paar Sätzen – gern auf Deutsch. Keine Idee? „🤖 Ollama“ schlägt aus dem Songtext ein Briefing vor. Darunter kannst du einen Stil antippen.':
     'Mood, story, look and location in a few sentences. No idea? “🤖 Ollama” suggests a briefing from the lyrics. Below you can tap a style.',
+  // Alle Clips korrigieren (v1.35.0)
+  'Clip': 'Clip', 'Clip(s) geändert': 'clip(s) changed', 'Danach „Änderungen prüfen lassen“ klicken.': 'Then click “Check changes”.',
+  'alles rückgängig': 'undo all', 'Alle Clips zurückgesetzt.': 'All clips reset.',
   // Update von GitHub, Import (v1.34.0)
   '✅ Du hast die neueste Version': '✅ You have the latest version', 'Version': 'Version', 'ist verfügbar': 'is available',
   'Frage GitHub …': 'Asking GitHub …', 'von GitHub herunterladen und einspielen? Vorher wird gesichert, die Prüfsumme wird verglichen, danach startet der Assistent neu.':

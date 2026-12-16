@@ -215,6 +215,17 @@ def vorbereiten(projekt: dict, kontext: dict, fenster: list, prompts: list) -> N
                    f"(Clip {', '.join(map(str, seiten.get('right', [])))}) – auf Seite 2 einen Ortsplan anlegen.")
     briefe, orte = steckbrief.steckbriefe(projekt), steckbrief.orte(projekt)
     neben = steckbrief.nebenfiguren(projekt)
+    neben_auto = steckbrief.nebenfiguren(projekt)   # v1.35.0: sichere Korrekturen gleich beim Pruefen (ohne KI)
+    geaendert_auto = []
+    for i, p in enumerate(prompts):
+        vor = prompts[i - 1].get("video_prompt", "") if i else ""
+        erg = promptcheck.korrigieren(p.get("video_prompt", ""), ["person", "nebenfigur", "paar", "saetze"], None,
+                                      planer.namen(projekt), nebenfiguren=neben_auto, vorher=vor, dauer=999)
+        if erg["aenderungen"] and erg["prompt"] != p.get("video_prompt", ""):
+            p["video_prompt"] = erg["prompt"]
+            geaendert_auto.append(f"{i + 1} ({len(erg['aenderungen'])})")
+    if geaendert_auto:
+        melden("Automatisch korrigiert (Personen ohne Namen, doppelte Sätze): Clip " + ", ".join(geaendert_auto) + ".")
     if stil.look(projekt):   # v1.33.0: Look-Woerter, die dem gewaehlten Bild-Look widersprechen, raus
         bereinigt = []
         for i, p in enumerate(prompts):
