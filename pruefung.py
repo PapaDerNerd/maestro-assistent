@@ -92,9 +92,16 @@ def namen_reparieren(prompt: str, figuren: list[str] | None) -> tuple[str, list[
 def pruefen(prompt: str, dauer: float = 10.0, format_: str = "", figuren: list[str] | None = None,
             steckbriefe: dict[str, str] | None = None, mikro_wahl: dict[str, str] | None = None,
             kein_mikro: bool = False, nebenfiguren: dict[str, str] | None = None,
-            ortsplan: list[dict] | None = None) -> list[dict]:
+            ortsplan: list[dict] | None = None, look: str = "") -> list[dict]:
     import steckbrief as sb
+    import sprache
+    import stil
     warnungen: list[dict] = []
+    funde = list(dict.fromkeys(f.lower() for f in stil.widersprueche(prompt, look)))   # v1.33.0
+    if funde:
+        warnungen.append({"regel": "stil", "stufe": "gelb", "fund": funde[0], "stellen": funde, "korrigierbar": True,
+                          "text": f"Passt nicht zum gewählten Bild-Look „{stil.LOOKS[look][2 if sprache.englisch() else 1]}“: „{', '.join(funde)}“ – "
+                                  "H3 mischt dann zwei Looks. 🔧 streicht die Angabe."})
     for teil, ding, soll in sb.seiten_konflikte(prompt, ortsplan or [])[:1]:   # v1.30.0
         warnungen.append({"regel": "seite_plan", "stufe": "rot", "fund": teil[:60], "stellen": [teil[:60]], "korrigierbar": False,
                           "text": f"Widerspruch zum Ortsplan: „{ding}“ steht laut Plan {'links' if soll == 'left' else 'rechts'} – "
@@ -598,7 +605,7 @@ def paar_namen(text: str, figuren: list[str] | None) -> tuple[str, str] | None:
 
 
 # ------------------------------------------------------------ Automatische Korrektur (seit 1.5.0)
-AUTO = {"spur", "tisch", "paar", "name", "zeit", "nebeneinander", "stimmen", "lachen", "lippen", "schrift", "kamera", "zitat", "deutsch"}
+AUTO = {"stil", "spur", "tisch", "paar", "name", "zeit", "nebeneinander", "stimmen", "lachen", "lippen", "schrift", "kamera", "zitat", "deutsch"}
 ERSETZEN_NEBEN = [
     (r"\bnext to (him|her)\b", r"facing \1 at a slight angle, one step closer to the camera"),
     (r"\b(next to each other|side by side|beside each other|shoulder to shoulder|next to them)\b",
@@ -654,10 +661,15 @@ def _aufraeumen(t: str) -> str:
     return re.sub(r"\s{2,}", " ", t).strip()
 
 
-def korrigieren(prompt: str, regeln: list[str] | None = None, uebersetzer=None, figuren: list[str] | None = None) -> dict:
+def korrigieren(prompt: str, regeln: list[str] | None = None, uebersetzer=None, figuren: list[str] | None = None,
+                look: str = "") -> dict:
     """Automatisch behebbare Stellen aendern. Rueckgabe {prompt, aenderungen:[{regel, alt, neu}], offen:[text]}."""
     regeln = set(regeln or AUTO)
     aenderungen = []
+    if "stil" in regeln and look:   # v1.33.0: dem Bild-Look widersprechende Woerter streichen
+        import stil
+        prompt, funde = stil.bereinigen(prompt, look)
+        aenderungen += [{"regel": "stil", "alt": f, "neu": "–"} for f in funde]
     if "name" in regeln and figuren:
         prompt, aen = namen_reparieren(prompt, figuren)
         aenderungen += aen

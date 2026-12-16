@@ -19,6 +19,8 @@ import planer
 import pruefung as promptcheck
 import re
 import schutz
+import sprache
+import stil
 import subprocess
 import suno
 import zeiten
@@ -213,13 +215,22 @@ def vorbereiten(projekt: dict, kontext: dict, fenster: list, prompts: list) -> N
                    f"(Clip {', '.join(map(str, seiten.get('right', [])))}) – auf Seite 2 einen Ortsplan anlegen.")
     briefe, orte = steckbrief.steckbriefe(projekt), steckbrief.orte(projekt)
     neben = steckbrief.nebenfiguren(projekt)
-    if briefe or orte or neben or dinge or steckbrief.ohne_mikro(projekt):
-        for p in prompts:   # Aussehen, Ort und Mikro-Regel wortgleich in jeden Clip
+    if stil.look(projekt):   # v1.33.0: Look-Woerter, die dem gewaehlten Bild-Look widersprechen, raus
+        bereinigt = []
+        for i, p in enumerate(prompts):
+            p["video_prompt"], funde = stil.bereinigen(p.get("video_prompt", ""), stil.look(projekt))
+            if funde:
+                bereinigt.append(f"{i + 1} ({', '.join(dict.fromkeys(funde))})")
+        if bereinigt:
+            melden("Stil: widersprechende Look-Angaben entfernt in Clip " + "; ".join(bereinigt) + ".")
+    if briefe or orte or neben or dinge or steckbrief.ohne_mikro(projekt) or stil.aktiv(projekt):
+        for p in prompts:   # Aussehen, Ort, Stil und Mikro-Regel wortgleich in jeden Clip
             p["video_prompt"] = steckbrief.alles_einfuegen(p.get("video_prompt", ""), projekt)
         teile = (["Figuren: " + ", ".join(briefe)] if briefe else []) + (["Ort: " + ", ".join(orte)] if orte else []) \
             + (["Nebenfiguren: " + ", ".join(neben)] if neben else []) \
             + (["Gegenstände: " + ", ".join(g["name"] for g in dinge)] if dinge else []) \
-            + (["kein Mikro"] if steckbrief.ohne_mikro(projekt) else [])
+            + (["kein Mikro"] if steckbrief.ohne_mikro(projekt) else []) \
+            + (["Stil: " + stil.namen(projekt, sprache.englisch())] if stil.aktiv(projekt) else [])
         melden("Steckbriefe eingefügt – " + "; ".join(teile))
     n = steckbrief.uebergaben_alle(prompts, projekt)   # v1.23.0: Haltung des vorigen Clips am Anfang
     if orte and any(steckbrief.MARKE_ORT not in p.get("video_prompt", "") or not any(

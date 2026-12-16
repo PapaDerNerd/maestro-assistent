@@ -1,4 +1,30 @@
 window.VERSIONEN = [
+  { version: "1.33.0", datum: "16.12.2026", punkte: [
+    "🎨 Stil-Auswahl beim Anlegen (Easy-Modus Schritt „Idee“ und Profi-Ansicht unter dem Briefing), für Musikvideo und Kurzfilm: Genre & Stimmung bis zu drei antippen (💛 Romantisch · 🚀 Sci-Fi · 🤠 Western · 💥 Action · 😂 Komödie · 👻 Horror · 🧙 Fantasy · 🕵️ Krimi) und einen Bild-Look (📷 Realistisch · 🌸 Anime · 🎬 3D-Animation · 📼 Retro). Ohne Auswahl bleibt der bisherige Standard-Look",
+    "Der Stil steht als fester englischer Satz „Style (identical in every clip): …“ wortgleich in Shot 1 jedes Clips – auch beim Nachdreh und Testclip. Er beschreibt nur Stimmung, Farbgebung und Kamera; fester Ort, Tageszeit und Gegenstände bleiben unberührt",
+    "Briefing-Vorschlag, Regie-Konzept und Prompt-Planer (Ollama, Claude, Gemini) bekommen den Stil als Vorgabe",
+    "Prompt-Check: neue Warnung „Stil“, wenn der Text einem gewählten Bild-Look widerspricht (z. B. „photorealistic“ bei Anime) – 🔧 streicht die Angabe; beim Prüfen räumt der Assistent solche Stellen automatisch weg und meldet es",
+    "Freigabe-Zusammenfassung und Technik-Tabelle zeigen den gewählten Stil; er wird mit dem Projekt gespeichert",
+  ], punkte_en: [
+    "🎨 Style selection when creating a project (Easy mode step “Idea” and the Pro view below the briefing), for music videos and short films: tap up to three genres & moods (💛 Romantic · 🚀 Sci-Fi · 🤠 Western · 💥 Action · 😂 Comedy · 👻 Horror · 🧙 Fantasy · 🕵️ Crime) and one visual look (📷 Realistic · 🌸 Anime · 🎬 3D animation · 📼 Retro). Without a selection the standard look stays",
+    "The style is a fixed English sentence “Style (identical in every clip): …”, word for word in shot 1 of every clip – also for reshoots and test clips. It only describes mood, colour grading and camera; fixed location, time of day and objects stay untouched",
+    "Briefing suggestion, director's concept and prompt planner (Ollama, Claude, Gemini) receive the style as a requirement",
+    "Prompt check: new warning “Style” when the text contradicts the chosen visual look (e.g. “photorealistic” with Anime) – 🔧 removes the term; while checking, the assistant cleans such spots automatically and reports it",
+    "Approval summary and technical table show the chosen style; it is saved with the project",
+  ]},
+  { version: "1.32.0", datum: "14.12.2026", punkte: [
+    "🩺 Einrichtungs-Check (Einstellungen, ganz oben): Maestro-Ordner, Verbindung und Client-ID, Grafikkarte und Grafikspeicher, Ollama mit Sprach- und Bildmodell, ffmpeg, Whisper, Ordner und freier Speicher – je Punkt grün/gelb/rot mit einem Knopf zur Lösung (Feld öffnen, Modell laden, Grafikspeicher übernehmen, Verbindung testen). Ein laufender Render wird dabei nicht gestört",
+    "Beim Start prüft der Assistent still; fehlt etwas Wichtiges, erscheint oben ein rotes Band mit Sprung zum Check. Die Anzeige „Maestro verbunden · Ollama bereit“ oben rechts stimmt jetzt gleich nach dem Start",
+    "Tabelle der festen Gegenstände: Aussehen bekommt mehr Platz, die Knöpfe stehen untereinander – auch in schmalen Fenstern lesbar",
+    "📋 Diagnosebericht zum Kopieren: Versionen, Hardware, Check-Ergebnis, Einstellungen und die letzten Fehler – ohne Client-ID, ohne private Pfade (nur Dateinamen) und ohne Schlüssel",
+    "GitHub: automatische Tests bei jedem Push unter Windows (Python 3.10 und 3.12), LICENSE-Datei, README aktualisiert (Maestro 4.5/4.6, über 120 Tests, Ortsplan, feste Gegenstände, Einrichtungs-Check), SHA-256-Prüfsumme im Release-Text"
+  ], punkte_en: [
+    "🩺 Setup check (Settings, at the top): Maestro folder, connection and client ID, graphics card and VRAM, Ollama with language and image model, ffmpeg, Whisper, folders and free space – green/yellow/red per item with a fix button (open field, download model, use detected VRAM, test connection). A running render is not disturbed",
+    "At start the assistant checks quietly; if something important is missing, a red bar at the top links to the check. The indicator “Maestro connected · Ollama ready” at the top right is now correct right after start",
+    "Fixed-objects table: the look gets more room, the buttons are stacked – readable in narrow windows too",
+    "📋 Copyable diagnostic report: versions, hardware, check results, settings and the last errors – without client ID, private paths (file names only) and keys",
+    "GitHub: automatic tests on Windows on every push (Python 3.10 and 3.12), LICENSE file, updated README (Maestro 4.5/4.6, over 120 tests, layout plan, fixed objects, setup check), SHA-256 checksum in the release notes"
+  ]},
   { version: "1.31.0", datum: "14.12.2026", punkte: [
     "Sicherheit: Der Assistent nimmt Aktionen nur noch von seiner eigenen Seite an – zufälliges Token pro Start, Prüfung von Host und Herkunft. Vorher hätte eine fremde Webseite im selben Browser Aktionen auslösen oder sogar ein Update einspielen können",
     "Update nur noch nach der Rückfrage in Einstellungen → Update einspielen",

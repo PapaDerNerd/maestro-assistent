@@ -44,8 +44,14 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
   'Bitte einen Song wählen.': 'Please choose a song.',
   'Bitte eine Länge von mindestens 5 Sekunden angeben.': 'Please enter a length of at least 5 seconds.',
   'Worum geht es im Video?': 'What is the video about?',
-  'Stimmung, Story, Look und Ort in ein paar Sätzen – gern auf Deutsch. Keine Idee? „🤖 Ollama“ schlägt aus dem Songtext ein Briefing vor.':
-    'Mood, story, look and location in a few sentences. No idea? “🤖 Ollama” suggests a briefing from the lyrics.',
+  'Stimmung, Story, Look und Ort in ein paar Sätzen – gern auf Deutsch. Keine Idee? „🤖 Ollama“ schlägt aus dem Songtext ein Briefing vor. Darunter kannst du einen Stil antippen.':
+    'Mood, story, look and location in a few sentences. No idea? “🤖 Ollama” suggests a briefing from the lyrics. Below you can tap a style.',
+  // Stil-Auswahl (v1.33.0)
+  'Romantisch': 'Romantic', 'Sci-Fi': 'Sci-Fi', 'Western': 'Western', 'Action': 'Action', 'Komödie': 'Comedy', 'Horror': 'Horror',
+  'Fantasy': 'Fantasy', 'Krimi': 'Crime', 'Realistisch': 'Realistic', 'Anime': 'Anime', '3D-Animation': '3D animation', 'Retro': 'Retro',
+  'Gewählt:': 'Selected:', 'fließt in Briefing-Vorschlag, Konzept und jeden Clip-Prompt ein.': 'goes into the briefing suggestion, the concept and every clip prompt.',
+  'Kein Stil gewählt – Standard-Look.': 'No style selected – standard look.', 'Höchstens drei Genres – erst eins abwählen.': 'Three genres at most – deselect one first.',
+  'Standard-Look': 'Standard look',
   'Bitte ein kurzes Briefing schreiben (oder einen Vorschlag holen).': 'Please write a short briefing (or get a suggestion).',
   'Wer spielt mit, und wo?': 'Who is in it, and where?',
   'Bild anklicken = in die Besetzung. Pro Figur ein Bild und ein eindeutiger Name; ein Bild vom Ort mit der Rolle „Szene“ hält den Raum in allen Clips gleich. In der Besetzung beschreibt 👁 das Aussehen automatisch. Gäste ohne Bild bekommen später automatisch ein festes Aussehen. Unter der Besetzung wählst du, wer das Konzept plant: Ollama (lokal) oder Claude bzw. Gemini (kostenlos per Kopieren).':

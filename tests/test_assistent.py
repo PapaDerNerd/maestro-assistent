@@ -2009,6 +2009,117 @@ class SpeichernUndOberflaecheTest(unittest.TestCase):
             planer._json_laden = alt
 
 
+class EinrichtungTest(Basis):
+    """v1.32.0: Einrichtungs-Check und Diagnosebericht."""
+    def test_check_und_bericht(self):
+        r = self.holen("/api/einrichtung")
+        ids = {p["id"] for p in r["punkte"]}
+        for pflicht in ("maestro_ordner", "maestro_verbindung", "gpu", "ollama", "ffmpeg", "whisper"):
+            self.assertIn(pflicht, ids)
+        self.assertTrue(all(p["stufe"] in ("gruen", "gelb", "rot") for p in r["punkte"]))
+        text = self.holen("/api/diagnose")["text"]
+        self.assertIn("Diagnosebericht", text)
+        self.assertNotIn("client_id", text)
+
+    def test_sauber(self):
+        import einrichtung, zustand
+        alt = zustand.CONFIG.get("client_id")
+        zustand.CONFIG["client_id"] = "geheim-1234-abcd"
+        try:
+            t = einrichtung._sauber(r"Fehler mit geheim-1234-abcd in C:\Users\mwrig\OneDrive\Musik\lied.mp3 und /home/max/x.json token=abc123")
+        finally:
+            zustand.CONFIG["client_id"] = alt
+        self.assertNotIn("geheim", t)
+        self.assertNotIn("mwrig", t)
+        self.assertNotIn("max", t)
+        self.assertIn("lied.mp3", t)
+        self.assertNotIn("abc123", t)
+
+    def test_vram_uebernehmen(self):
+        import zustand
+        self.senden("/api/vram_uebernehmen", {"wert": 12})
+        self.assertEqual(zustand.CONFIG["vram_gb"], 12.0)
+        self.senden("/api/vram_uebernehmen", {"wert": "x"}, erwarte=400)
+
+
+
+# ------------------------------------------------------------------ Stil-Auswahl (v1.33.0)
+class StilTest(Basis):
+    STIL = {"genres": ["scifi", "action"], "look": "realistisch"}
+
+    def test_auswahl_und_satz(self):
+        import stil
+        self.assertEqual(stil.auswahl({}), ([], ""))
+        self.assertEqual(stil.satz({}), "")
+        self.assertEqual(stil.auswahl({"stil": {"genres": ["scifi", "quatsch", "scifi", "action", "horror", "krimi"], "look": "x"}}),
+                         (["scifi", "action", "horror"], ""))                               # max. 3, unbekannt raus
+        self.assertEqual(stil.auswahl({"stil": json.dumps(self.STIL)}), (["scifi", "action"], "realistisch"))  # JSON-Text
+        s = stil.satz({"stil": self.STIL})
+        self.assertTrue(s.startswith(stil.MARKE_STIL + " science-fiction mood"), s)
+        self.assertIn("photorealistic live-action", s)
+        self.assertNotIn(". ", s.strip()[:-1])            # Satzende = Markenende (fuer _alten_satz_weg)
+        self.assertEqual(stil.namen({"stil": self.STIL}), "🚀 Sci-Fi + 💥 Action · 📷 Realistisch")
+        self.assertEqual(stil.namen({"stil": {"genres": ["komoedie"]}}, englisch=True), "😂 Comedy")
+        for _, _, _, baustein in list(stil.GENRES.values()) + list(stil.LOOKS.values()):
+            self.assertNotRegex(baustein, r"\b(night|day|sunset|room|street|table|lamp)\b")   # kein Ort/Licht/Requisit
+
+    def test_in_jedem_clip_und_wiederholbar(self):
+        import steckbrief
+        p = self.projekt(stil=self.STIL)
+        e = steckbrief.alles_einfuegen("[Shot 1] MrMcRap raps. Final state: x.", p)
+        self.assertIn("Style (identical in every clip): science-fiction mood", e)
+        self.assertEqual(steckbrief.alles_einfuegen(e, p), e)
+        self.assertEqual(steckbrief._alten_satz_weg(e).strip(), "[Shot 1] MrMcRap raps. Final state: x.")
+        p["stil"] = {}
+        self.assertNotIn("Style (", steckbrief.alles_einfuegen(e, p))    # abgewaehlt -> Satz verschwindet
+        self.assertIn("VISUAL STYLE", planer.figuren_text(self.projekt(stil=self.STIL)))
+        self.assertNotIn("VISUAL STYLE", planer.figuren_text(self.projekt()))
+
+    def test_vorbereiten_bereinigt_widerspruch(self):
+        import planung
+        p = self.projekt(stil={"genres": [], "look": "anime"})
+        prompts = [{"video_prompt": "[Shot 1] A photorealistic, cinematic shot: MrMcRap raps. Final state: x."}]
+        try:
+            planung.vorbereiten(p, {}, p["fenster"][:1], prompts)
+        except Exception:
+            pass
+        v = prompts[0]["video_prompt"]
+        self.assertNotIn("photorealistic", v.lower())
+        self.assertIn("2D anime style", v)
+        self.assertIn("cinematic shot", v)
+
+    def test_prompt_check_und_korrektur(self):
+        self.projekt(stil={"genres": ["horror"], "look": "realistisch"})
+        prompt = "[Shot 1] MrMcRap raps in a cartoon style, cel-shaded. Final state: x."
+        w = self.senden("/api/prompt_check", {"prompt": prompt})
+        self.assertIn("stil", [x["regel"] for x in w])
+        r = self.senden("/api/prompt_fix", {"prompt": prompt, "regeln": ["stil"]})
+        self.assertNotIn("cartoon", r["prompt"].lower())
+        self.assertNotIn("cel", r["prompt"].lower())
+        self.assertIn("MrMcRap raps", r["prompt"])
+        self.assertNotIn("stil", [x["regel"] for x in r["warnungen"]])
+        # der eingefuegte Stil-Satz selbst loest keine Warnung aus
+        self.projekt(stil={"genres": [], "look": "anime"})
+        import steckbrief
+        e = steckbrief.alles_einfuegen("[Shot 1] MrMcRap raps. Final state: x.", wert("AKTUELL"))
+        self.assertNotIn("stil", [x["regel"] for x in self.senden("/api/prompt_check", {"prompt": e})])
+
+    def test_briefing_bekommt_stil(self):
+        r = self.senden("/api/briefing_vorschlag", {**BriefingTest.SONG, "ziel": "claude", "stil": {"genres": ["fantasy"], "look": ""}})
+        self.assertIn("GEWÜNSCHTER STIL", r["auftrag"])
+        self.assertIn("Fantasy", r["auftrag"])
+        r = self.senden("/api/briefing_vorschlag", {**BriefingTest.SONG, "ziel": "claude"})
+        self.assertNotIn("GEWÜNSCHTER STIL", r["auftrag"])
+
+    def test_oberflaeche_gleiche_ids(self):
+        import stil
+        html = (BASIS / "static" / "index.html").read_text(encoding="utf-8")
+        for liste, quelle in (("STIL_GENRES", stil.GENRES), ("STIL_LOOKS", stil.LOOKS)):
+            zeile = re.search(rf"const {liste} = (\[.*?\]);", html, re.S).group(1)
+            self.assertEqual(re.findall(r"\['(\w+)'", zeile), list(quelle), liste)
+        self.assertIn("'feldBriefing','feldStil'", html)    # Easy-Modus Schritt „Idee“
+        self.assertIn("'stil'", html.split("const FELDER")[1].split("];")[0])   # wird mit dem Projekt gespeichert
+
 if __name__ == "__main__":
     ergebnis = unittest.main(verbosity=2, exit=False).result
     sys.exit(0 if ergebnis.wasSuccessful() else 1)

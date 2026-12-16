@@ -15,6 +15,7 @@ import re
 from pathlib import Path
 
 import planer
+import stil
 
 MARKE = "Fixed look (identical in every clip):"
 MAX_LAENGE = 450          # laengere Texte verdraengen sonst die eigentliche Handlung im Prompt
@@ -69,7 +70,7 @@ def ohne_mikro(projekt: dict) -> bool:
 
 def pruef_extras(projekt: dict) -> dict:
     return {"mikro_wahl": mikro(projekt), "kein_mikro": ohne_mikro(projekt), "nebenfiguren": nebenfiguren(projekt),
-            "ortsplan": ortsplan(projekt)}
+            "ortsplan": ortsplan(projekt), "look": stil.look(projekt)}
 
 
 def orte(projekt: dict) -> dict[str, str]:
@@ -175,7 +176,8 @@ def alles_einfuegen(prompt: str, projekt: dict) -> str:
     plan = ortsplan(projekt)
     if ort_satz and plan:   # v1.30.0: fester Ortsplan – wo jedes feste Element steht
         ort_satz = ort_satz.rstrip()[:-1] + "; " + plan_text(plan) + ". "
-    satz = ort_satz + neben_satz(rest, nebenfiguren(projekt), list(steckbriefe(projekt))) + dinge_satz(rest + " " + _start_text(prompt), dinge)
+    satz = ort_satz + stil.satz(projekt) + neben_satz(rest, nebenfiguren(projekt), list(steckbriefe(projekt))) \
+        + dinge_satz(rest + " " + _start_text(prompt), dinge)   # v1.33.0: Stil-Satz hinter dem Ort
     if not satz:
         return neu
     m = re.match(r"\s*\[Shot 1\]\s*", neu)
@@ -411,7 +413,7 @@ def einfuegen(prompt: str, briefe: dict[str, str]) -> str:
 
 def _alten_satz_weg(prompt: str) -> str:
     """Entfernt die eingefuegten Saetze 'Fixed look …', 'Scene …' und 'Other people …' (enden jeweils am ersten '. ')."""
-    for marke in (MARKE, MARKE_ORT, MARKE_NEBEN, MARKE_DINGE, MARKE_MOEBEL, MARKE_GESANG, "Opening state (continues from the previous clip):"):
+    for marke in (MARKE, MARKE_ORT, stil.MARKE_STIL, MARKE_NEBEN, MARKE_DINGE, MARKE_MOEBEL, MARKE_GESANG, "Opening state (continues from the previous clip):"):
         i = prompt.find(marke)
         if i < 0:
             continue

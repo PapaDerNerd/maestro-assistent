@@ -82,6 +82,12 @@ def get(h, url):
         return h._json({"hardware": hw, "empfehlung": emp, "vergleich": hardware.vergleich(CONFIG, emp),
                         "ollama_installiert": hardware.ist_installiert(emp["werte"]["ollama_modell"], namen),
                         "ollama_erreichbar": bool(namen) or _ollama_da()})
+    if url.path == "/api/einrichtung":   # v1.32.0: Einrichtungs-Check
+        import einrichtung
+        return h._json({"punkte": einrichtung.pruefen()})
+    if url.path == "/api/diagnose":   # v1.32.0: Bericht zum Kopieren (ohne Client-ID und private Pfade)
+        import einrichtung
+        return h._json({"text": einrichtung.bericht()})
     if url.path == "/api/aufloesungen":
         q = parse_qs(url.query)
         return h._json(aufloesung.liste(q.get("format", [""])[0], q.get("modell", [""])[0],
@@ -178,6 +184,16 @@ def post(h, url, body):
         return h._json({"ok": True})
     if url.path == "/api/verbinden":
         return h._json(verbinden())
+    if url.path == "/api/vram_uebernehmen":   # v1.32.0: erkannten Grafikspeicher als Einstellung uebernehmen
+        try:
+            wert = float(body.get("wert"))
+        except (TypeError, ValueError):
+            return h._json({"fehler": "Ungültiger Wert."}, 400)
+        if not 2 <= wert <= 192:
+            return h._json({"fehler": "Ungültiger Wert."}, 400)
+        CONFIG["vram_gb"] = round(wert, 1)
+        planer._json_speichern(CONFIG_DATEI, CONFIG)
+        return h._json({"ok": True})
     if url.path == "/api/whisper_test":
         if not whisper_vorhanden():
             return h._json({"ok": False, "fehler": "faster-whisper ist nicht installiert."})

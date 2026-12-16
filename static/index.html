@@ -204,6 +204,11 @@ input[type=color]{height:38px;padding:3px 4px;cursor:pointer}
 .inhalt a:hover{border-color:var(--akzent)}
 .kiknoepfe{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 8px}
 .kiknoepfe .knopf{margin:0;padding:5px 12px;font-size:13px}
+.stilknoepfe{display:flex;gap:6px;flex-wrap:wrap}
+.stilknoepfe button{background:var(--feld);color:var(--text);border:1px solid var(--rand2);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;min-height:34px}
+.stilknoepfe button:hover{border-color:var(--akzent)}
+.stilknoepfe button[aria-pressed="true"]{background:var(--akzent);border-color:var(--akzent);color:#000;font-weight:600}
+html[data-thema="hell"] .stilknoepfe button[aria-pressed="true"]{color:#fff}
 /* v1.16.0 Grafiken */
 a{color:var(--akzent)}a:visited{color:var(--besucht)}
 .zl{position:relative;border:1px solid var(--rand);border-radius:8px;background:var(--tief);overflow:hidden;margin-bottom:6px;user-select:none}
@@ -270,6 +275,18 @@ html.wenig-bewegung *,html.wenig-bewegung *::before,html.wenig-bewegung *::after
 .kurzfassung table.kurz th{text-align:left;font-weight:600;color:var(--leise);padding:4px 16px 4px 0;white-space:nowrap}
 .kurzfassung table.kurz td{padding:4px 0}
 #technikBox summary{cursor:pointer;color:var(--leise);margin:8px 0}
+#einrichtungListe{list-style:none;padding-left:0}#einrichtungListe li{margin:4px 0}
+
+/* v1.32.0: Tabelle fester Gegenstaende – Aussehen bekommt Platz, auch in schmalen Fenstern */
+#dingTab{table-layout:fixed;width:100%}
+#dingTab td:nth-child(1),#dingTab th:nth-child(1){width:24%}
+#dingTab td:nth-child(2),#dingTab th:nth-child(2){width:36%}
+#dingTab td:nth-child(3),#dingTab th:nth-child(3){width:24%}
+#dingTab td:nth-child(4){width:16%;white-space:normal!important}
+#dingTab td:nth-child(2) textarea{min-height:110px}
+#dingTab td:nth-child(4) .knopf{width:100%;margin-bottom:4px;text-align:left}
+#dingTab td .hinweis{display:block;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+@media (max-width:900px){#dingTab td:nth-child(1),#dingTab th:nth-child(1){width:22%}#dingTab td:nth-child(4){width:20%}}
 </style>
 </head>
 <body>
@@ -278,6 +295,7 @@ html.wenig-bewegung *,html.wenig-bewegung *::before,html.wenig-bewegung *::after
   <button id="projektKopf" title="Aktuelles Projekt – Klick springt zum passenden Schritt">📁 <b id="kopfName">kein Projekt</b> <span class="hinweis" id="kopfStatus"></span></button>
   <div id="verbindung"><span class="punkt" id="vpunkt"></span><span id="vtext">nicht verbunden</span></div>
 </header>
+<div id="einrichtungBanner" role="alert" style="display:none;margin:0 16px;padding:8px 12px;border-radius:8px;background:var(--rot-bg);color:var(--text)">⚠ <span id="einrichtungBannerText"></span> <button class="knopf zweit klein" id="einrichtungBannerKnopf">Zum Einrichtungs-Check</button></div>
 <nav>
   <button data-seite="easy" title="Geführter Modus: Schritt für Schritt bis zum Rendern">★ Easy</button>
   <span class="trenner"></span>
@@ -365,6 +383,15 @@ html.wenig-bewegung *,html.wenig-bewegung *::before,html.wenig-bewegung *::after
       <button class="knopf zweit" id="briefingBrueckeZu">Schließen</button>
     </div>
     </div><!-- /feldBriefing -->
+    <div id="feldStil"><!-- v1.33.0: Stil-Auswahl -->
+    <label>Stil (optional – ohne Auswahl bleibt der Standard-Look)</label>
+    <p class="hinweis" style="margin:2px 0 4px">Genre &amp; Stimmung – bis zu drei antippen:</p>
+    <div class="stilknoepfe" id="stilGenres" role="group" aria-label="Genre und Stimmung"></div>
+    <p class="hinweis" style="margin:8px 0 4px">Bild-Look – einen wählen:</p>
+    <div class="stilknoepfe" id="stilLooks" role="group" aria-label="Bild-Look"></div>
+    <p class="hinweis" id="stilInfo" role="status" aria-live="polite"></p>
+    <input type="hidden" id="stil" value="">
+    </div><!-- /feldStil -->
     <div class="nur-musik">
       <div class="zeile">
         <div><label>Suno-Style / Genre (optional; wird auch aus „Style: …“ im Text erkannt)</label><input id="style" placeholder="z. B. german schlager, 80s synth pop, male vocals, melancholic"></div>
@@ -868,6 +895,17 @@ html.wenig-bewegung *,html.wenig-bewegung *::before,html.wenig-bewegung *::after
 </section>
 
 <section class="seite" id="einstellungen">
+  <div class="karte" id="einrichtungKarte">
+    <h2>🩺 Einrichtungs-Check</h2>
+    <p class="hinweis">Prüft, ob alles da ist, was der Assistent braucht – Maestro, Client-ID, Ollama, ffmpeg, Whisper, Grafikkarte, Ordner. Ein laufender Render wird dabei nicht gestört.</p>
+    <ul class="liste" id="einrichtungListe" role="status" aria-live="polite"></ul>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="knopf klein" id="einrichtungPruefen">🔄 Jetzt prüfen</button>
+      <button class="knopf zweit klein" id="diagnoseKnopf" title="Ohne Client-ID und ohne private Pfade">📋 Diagnosebericht kopieren</button>
+    </div>
+    <textarea id="diagnoseText" readonly style="display:none;min-height:180px;margin-top:8px;font-family:monospace;font-size:12px"></textarea>
+    <p class="hinweis" id="diagnoseInfo" role="status" aria-live="polite"></p>
+  </div>
   <div class="karte" id="hwKarte">
     <h2>🖥 Hardware &amp; Empfehlung</h2>
     <p class="hinweis" id="hwInfo" role="status" aria-live="polite">Erkenne Hardware …</p>
@@ -1567,7 +1605,7 @@ $('abschnittKnopf').onclick = async () => {
 $('song').addEventListener('change', () => { ABSCHNITTE = []; AUSWAHL.clear(); abschnitteZeigen(); $('abschnittInfo').textContent = ''; });
 
 // --- Projekt speichern / öffnen
-const FELDER = ['planerWahl','song','dauer','name','briefing','liedtext','style','gesang','szenen','format','modell','erfinden','selfRefiner',
+const FELDER = ['planerWahl','song','dauer','name','briefing','stil','liedtext','style','gesang','szenen','format','modell','erfinden','selfRefiner',
   'tk_vorspann','tk_vorspann_unter','tk_abspann','tk_abspann_unter','tk_stil','tk_hintergrund','tk_textfarbe','tk_dauer'];
 function formularDaten(){
   const d = {art: projektArt(), aufloesung: $('aufloesung').value, besetzung: GEWAEHLT, abschnitte: ABSCHNITTE, auswahl: [...AUSWAHL]};
@@ -1585,12 +1623,14 @@ async function formularSetzen(d){
   ABSCHNITTE = d.abschnitte || []; AUSWAHL = new Set(d.auswahl || []); abschnitteZeigen();
   const fehlen = Object.keys(GEWAEHLT).filter(p => !BILDER.includes(p));
   bilderZeigen(); szenenInfo(); if (typeof sunoInfo === 'function') sunoInfo();
+  if (d.stil === undefined) $('stil').value = ''; stilZeigen();
   return fehlen;
 }
 function ausAltemProjekt(p){
   // ältere Projekte ohne gespeicherte Eingaben: aus dem Plan übernehmen
   const d = {art: p.art, aufloesung: p.aufloesung, besetzung: {}};
   ['song','dauer','name','briefing','liedtext','style','gesang','szenen','format','modell'].forEach(f => { if (p[f] !== undefined) d[f] = p[f]; });
+  if (p.stil) d.stil = typeof p.stil === 'string' ? p.stil : JSON.stringify(p.stil);
   if (p.song_original) d.song = p.song_original; if (p.gesang_original) d.gesang = p.gesang_original;
   const tk = p.titelkarten || {};
   Object.entries({vorspann:'tk_vorspann', vorspann_unter:'tk_vorspann_unter', abspann:'tk_abspann', abspann_unter:'tk_abspann_unter',
@@ -1639,7 +1679,7 @@ $('oeffnenKnopf').onclick = async () => {
 };
 $('neuKnopf').onclick = async () => {
   if (!confirm('Formular leeren und ein neues Projekt beginnen? (Gespeicherte Projekte bleiben erhalten.)')) return;
-  await formularSetzen({art: projektArt(), song:'', dauer:30, name:'', briefing:'', liedtext:'', style:'', gesang:'', szenen:'', erfinden:false,
+  await formularSetzen({art: projektArt(), song:'', dauer:30, name:'', briefing:'', stil:'', liedtext:'', style:'', gesang:'', szenen:'', erfinden:false,
     tk_vorspann:'', tk_vorspann_unter:'', tk_abspann:'', tk_abspann_unter:'', tk_stil:'classic', tk_hintergrund:'#000000', tk_textfarbe:'#ffffff', tk_dauer:3, besetzung:{}, selfRefiner: !!window.SR_STANDARD});
   $('eingabenListe').value = ''; $('speicherInfo').textContent = 'Neues Projekt.';
 };
@@ -1652,8 +1692,41 @@ function briefingDaten(){
   return { art: projektArt(), format:$('format').value, briefing:$('briefing').value,
     name: $('name').value || (film ? '' : name($('song').value || '').replace(/\.[^.]+$/,'')),
     liedtext: film ? '' : $('liedtext').value, style: film ? '' : $('style').value, szenen: film ? $('szenen').value : '',
-    figuren: bilder.filter(b => b.rolle === 'character'), orte: bilder.filter(b => !['character','object'].includes(b.rolle)) };
+    figuren: bilder.filter(b => b.rolle === 'character'), orte: bilder.filter(b => !['character','object'].includes(b.rolle)),
+    stil: stilWert() };
 }
+// --- Stil-Auswahl (v1.33.0): Genre/Stimmung bis zu drei, Bild-Look einer
+const STIL_GENRES = [['romantisch','💛','Romantisch'],['scifi','🚀','Sci-Fi'],['western','🤠','Western'],['action','💥','Action'],
+  ['komoedie','😂','Komödie'],['horror','👻','Horror'],['fantasy','🧙','Fantasy'],['krimi','🕵️','Krimi']];
+const STIL_LOOKS = [['realistisch','📷','Realistisch'],['anime','🌸','Anime'],['animation3d','🎬','3D-Animation'],['retro','📼','Retro']];
+function stilWert(){
+  try { const s = JSON.parse($('stil').value || '{}'); return {genres: (s.genres || []).filter(g => STIL_GENRES.some(x => x[0] === g)).slice(0, 3),
+    look: STIL_LOOKS.some(x => x[0] === s.look) ? s.look : ''}; }
+  catch(e) { return {genres: [], look: ''}; }
+}
+function stilText(s){
+  s = s || stilWert();
+  const g = s.genres.map(id => STIL_GENRES.find(x => x[0] === id)).filter(Boolean).map(x => x[1] + ' ' + t(x[2])).join(' + ');
+  const l = STIL_LOOKS.find(x => x[0] === s.look);
+  return g + (l ? (g ? ' · ' : '') + l[1] + ' ' + t(l[2]) : '');
+}
+function stilZeigen(){
+  const s = stilWert();
+  const knopf = (x, an) => `<button type="button" data-stil="${x[0]}" aria-pressed="${an}">${x[1]} ${esc(t(x[2]))}</button>`;
+  $('stilGenres').innerHTML = STIL_GENRES.map(x => knopf(x, s.genres.includes(x[0]))).join('');
+  $('stilLooks').innerHTML = STIL_LOOKS.map(x => knopf(x, s.look === x[0])).join('');
+  $('stilInfo').textContent = stilText(s) ? t('Gewählt:') + ' ' + stilText(s) + ' – ' + t('fließt in Briefing-Vorschlag, Konzept und jeden Clip-Prompt ein.') : t('Kein Stil gewählt – Standard-Look.');
+  document.querySelectorAll('[data-stil]').forEach(b => b.onclick = () => {
+    const w = stilWert(), id = b.dataset.stil;
+    if (STIL_LOOKS.some(x => x[0] === id)) w.look = w.look === id ? '' : id;
+    else if (w.genres.includes(id)) w.genres = w.genres.filter(g => g !== id);
+    else if (w.genres.length >= 3) { $('stilInfo').textContent = t('Höchstens drei Genres – erst eins abwählen.'); return; }
+    else w.genres.push(id);
+    $('stil').value = (w.genres.length || w.look) ? JSON.stringify(w) : '';
+    stilZeigen();
+  });
+}
+stilZeigen();
 function briefingEinsetzen(r){
   const alt = $('briefing').value.trim();
   if (alt && !confirm('Das bisherige Briefing durch den Vorschlag ersetzen?\n\n(Abbrechen = Vorschlag unten anhängen)'))
@@ -1692,7 +1765,7 @@ $('planKnopf').onclick = async () => {
   const film = projektArt() === 'kurzfilm';
   const daten = { art: projektArt(), format:$('format').value, modell:$('modell').value, aufloesung:$('aufloesung').value,
     self_refiner: $('selfRefiner').checked,
-    briefing:$('briefing').value,
+    briefing:$('briefing').value, stil: stilWert(),
     titelkarten:{vorspann:$('tk_vorspann').value, vorspann_unter:$('tk_vorspann_unter').value, abspann:$('tk_abspann').value,
       abspann_unter:$('tk_abspann_unter').value, stil:$('tk_stil').value, hintergrund:$('tk_hintergrund').value,
       textfarbe:$('tk_textfarbe').value, dauer:+$('tk_dauer').value},
@@ -1758,6 +1831,7 @@ function freigabeKurzZeigen(p){
     [t('Renderzeit'), String(p.renderzeit || '–').replace(/\s*\(.*\)$/, '')],
     [t('Grafikspeicher'), `<span class="ampel ${esc(p.ampel ? p.ampel[0] : '')}">${esc(p.ampel ? p.ampel[0] : '–')}</span>`],
     [t('Modell'), esc(modell.replace(/_/g, ' ') || '–')],
+    [t('Stil'), (p.stil && (p.stil.genres || []).length + (p.stil.look ? 1 : 0)) ? stilText({genres: p.stil.genres || [], look: p.stil.look || ''}) : t('Standard-Look')],
     [t('Besonderheiten'), besonders.length ? besonders.map(esc).join('<br>') : t('keine – Standard-Einstellungen')],
   ];
   $('freigabeKurz').innerHTML = '<table class="kurz">' + zeilen.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${k === t('Grafikspeicher') || k === t('Modell') || k === t('Besonderheiten') ? v : esc(v)}</td></tr>`).join('') + '</table>';
@@ -1771,6 +1845,7 @@ function planZeigen(p){
   freigabeKurzZeigen(p);
   $('einstTab').innerHTML = '<tr><th>Einstellung</th><th>Wert</th></tr>' + (p.tabelle||[]).map(([k,v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')
     + `<tr><td>Projektart</td><td>${p.art === 'kurzfilm' ? 'Kurzfilm (' + p.dauer + ' s)' : 'Musikvideo'}</td></tr><tr><td>Shots</td><td>${p.clips_anzeige.length}</td></tr>`
+    + (p.stil && ((p.stil.genres || []).length || p.stil.look) ? `<tr><td>${t('Stil')}</td><td>${esc(stilText({genres: p.stil.genres || [], look: p.stil.look || ''}))}</td></tr>` : '')
     + (p.song ? `<tr><td>Song</td><td>${esc(name(p.song))}</td></tr>` : '')
     + `<tr><td>Referenzen</td><td>${esc((p.bilder||[]).map(b => b.label + ' (' + b.rolle + ')').join(', ') || '–')}</td></tr>`;
   $('clipTab').innerHTML = '<tr><th>#</th><th>Zeit</th><th>Szene / Abschnitt</th><th>Titel</th><th>Prompt (Englisch, für Maestro)</th><th>' + (SPRACHE === 'en' ? 'Kurzfassung (English)' : 'Deutsch') + '</th></tr>' +
@@ -2749,6 +2824,52 @@ function nebenZeigen(liste){
     } catch(e) { b.disabled = false; $('nebenFehler').textContent = e.message; }
   });
 }
+// --- Einrichtungs-Check und Diagnosebericht (v1.32.0)
+const AMPEL_PUNKT = {gruen:'🟢', gelb:'🟡', rot:'🔴'};
+async function einrichtungPruefen(still){
+  if (!still) $('einrichtungListe').innerHTML = '<li class="hinweis">' + t('Prüfe …') + '</li>';
+  let r;
+  try { r = await api('/api/einrichtung'); } catch(e) { $('einrichtungListe').innerHTML = '<li>❌ ' + esc(e.message) + '</li>'; return; }
+  const p = r.punkte || [];
+  $('einrichtungListe').innerHTML = p.map((x, i) => `<li>${AMPEL_PUNKT[x.stufe] || '⚪'} <b>${esc(t(x.titel))}</b> – ${esc(x.text)}`
+    + (x.aktion && x.aktion.art ? ` <button class="knopf zweit klein" data-einr="${i}">${esc(x.aktion.label || t('Lösen'))}</button>` : '') + '</li>').join('');
+  document.querySelectorAll('[data-einr]').forEach(b => b.onclick = () => einrichtungAktion(p[+b.dataset.einr].aktion));
+  const verb = p.find(x => x.id === 'maestro_verbindung'), oll = p.find(x => x.id === 'ollama');
+  if (verb && verb.stufe === 'gruen') {   // Kopfzeile gleich beim Start richtig, ohne die Maestro-Sitzung neu zu starten
+    $('vpunkt').classList.add('an'); $('vtext').textContent = 'Maestro verbunden' + (oll && oll.stufe === 'gruen' ? ' · Ollama bereit' : ' · Ollama AUS');
+  }
+  const rot = p.filter(x => x.stufe === 'rot');
+  $('einrichtungBanner').style.display = rot.length ? '' : 'none';
+  $('einrichtungBannerText').textContent = rot.length ? t('Einrichtung unvollständig:') + ' ' + rot.map(x => t(x.titel)).join(', ') : '';
+}
+async function einrichtungAktion(a){
+  try {
+    if (a.art === 'einstellung') { zuSeite('einstellungen'); const f = $('c_' + a.feld); if (f) { f.scrollIntoView({block:'center'}); f.focus(); } return; }
+    if (a.art === 'link') { window.open(a.url, '_blank', 'noopener'); return; }
+    if (a.art === 'verbinden') { await api('/api/verbinden', {}); }
+    if (a.art === 'vram') { await api('/api/vram_uebernehmen', {wert: a.wert}); configLaden().catch(() => {}); }
+    if (a.art === 'ollama_laden') {
+      if (!confirm(t('Modell herunterladen?') + ' ' + a.modell)) return;
+      await api('/api/ollama_laden', {modell: a.modell});
+      $('diagnoseInfo').textContent = t('Download läuft – Fortschritt oben unter „Was passiert gerade?“. Danach „Jetzt prüfen“.');
+      return;
+    }
+  } catch(e) { $('diagnoseInfo').textContent = '❌ ' + e.message; }
+  einrichtungPruefen();
+}
+$('einrichtungPruefen').onclick = () => einrichtungPruefen();
+$('einrichtungBannerKnopf').onclick = () => { zuSeite('einstellungen'); $('einrichtungKarte').scrollIntoView({block:'start'}); };
+$('diagnoseKnopf').onclick = async () => {
+  $('diagnoseInfo').textContent = t('Erstelle Bericht …');
+  try {
+    const r = await api('/api/diagnose');
+    $('diagnoseText').value = r.text; $('diagnoseText').style.display = '';
+    try { await navigator.clipboard.writeText(r.text); $('diagnoseInfo').textContent = t('Kopiert – Client-ID und private Pfade sind entfernt. Bitte vor dem Teilen trotzdem kurz durchlesen.'); }
+    catch(e) { $('diagnoseText').select(); $('diagnoseInfo').textContent = t('Bitte mit Strg+C kopieren – Client-ID und private Pfade sind entfernt.'); }
+  } catch(e) { $('diagnoseInfo').textContent = '❌ ' + e.message; }
+};
+setTimeout(() => einrichtungPruefen(true), 1500);   // beim Start einmal still pruefen; Rot zeigt das Band oben
+
 // v1.31.0: Weniger Bewegung (gespeichert im Browser)
 try { $('wenigBewegung').checked = localStorage.getItem('wenig_bewegung') === '1'; } catch(e) {}
 $('wenigBewegung').onchange = () => {
@@ -3250,8 +3371,8 @@ const EASY_SCHRITTE = [
     teile:['feldSong','feldLiedtext','feldDauer','feldSzenen'],
     pruefen: () => easyMusik() ? (!$('song').value ? 'Bitte einen Song wählen.' : '') : (!(+$('dauer').value >= 5) ? 'Bitte eine Länge von mindestens 5 Sekunden angeben.' : '') },
   { titel:'Idee', frage:'Worum geht es im Video?',
-    text:'Stimmung, Story, Look und Ort in ein paar Sätzen – gern auf Deutsch. Keine Idee? „🤖 Ollama“ schlägt aus dem Songtext ein Briefing vor.',
-    teile:['feldBriefing'],
+    text:'Stimmung, Story, Look und Ort in ein paar Sätzen – gern auf Deutsch. Keine Idee? „🤖 Ollama“ schlägt aus dem Songtext ein Briefing vor. Darunter kannst du einen Stil antippen.',
+    teile:['feldBriefing','feldStil'],
     pruefen: () => (!$('briefing').value.trim() && !(!easyMusik() && $('szenen').value.trim())) ? 'Bitte ein kurzes Briefing schreiben (oder einen Vorschlag holen).' : '' },
   { titel:'Figuren & Ort', frage:'Wer spielt mit, und wo?',
     text:'Bild anklicken = in die Besetzung. Pro Figur ein Bild und ein eindeutiger Name; ein Bild vom Ort mit der Rolle „Szene“ hält den Raum in allen Clips gleich. In der Besetzung beschreibt 👁 das Aussehen automatisch. Gäste ohne Bild bekommen später automatisch ein festes Aussehen. Unter der Besetzung wählst du, wer das Konzept plant: Ollama (lokal) oder Claude bzw. Gemini (kostenlos per Kopieren).',

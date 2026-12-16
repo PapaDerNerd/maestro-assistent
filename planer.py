@@ -92,6 +92,9 @@ def figuren_text(projekt: dict) -> str:
     import steckbrief as sb
     if sb.ohne_mikro(projekt):
         teile.append("NO MICROPHONES anywhere in this video (no handheld mics, no stands, never a prop)")
+    import stil
+    if stil.aktiv(projekt):   # v1.33.0: gewaehlter Stil als Vorgabe fuer Konzept und Prompts
+        teile.append(stil.anweisung(projekt))
     plan = sb.ortsplan(projekt)
     if plan:   # v1.30.0: fester Ortsplan
         teile.append("FIXED LAYOUT of the location (never write another side): " + "; ".join(f"{e['ding']} {e['lage']}" for e in plan))

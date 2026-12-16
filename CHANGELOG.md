@@ -2,6 +2,22 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.33.0 (16.12.2026)
+
+- 🎨 Stil-Auswahl beim Anlegen (Easy-Modus Schritt „Idee“ und Profi-Ansicht unter dem Briefing), für Musikvideo und Kurzfilm: Genre & Stimmung bis zu drei antippen (💛 Romantisch · 🚀 Sci-Fi · 🤠 Western · 💥 Action · 😂 Komödie · 👻 Horror · 🧙 Fantasy · 🕵️ Krimi) und einen Bild-Look (📷 Realistisch · 🌸 Anime · 🎬 3D-Animation · 📼 Retro). Ohne Auswahl bleibt der bisherige Standard-Look
+- Der Stil steht als fester englischer Satz „Style (identical in every clip): …“ wortgleich in Shot 1 jedes Clips – auch beim Nachdreh und Testclip. Er beschreibt nur Stimmung, Farbgebung und Kamera; fester Ort, Tageszeit und Gegenstände bleiben unberührt
+- Briefing-Vorschlag, Regie-Konzept und Prompt-Planer (Ollama, Claude, Gemini) bekommen den Stil als Vorgabe
+- Prompt-Check: neue Warnung „Stil“, wenn der Text einem gewählten Bild-Look widerspricht (z. B. „photorealistic“ bei Anime) – 🔧 streicht die Angabe; beim Prüfen räumt der Assistent solche Stellen automatisch weg und meldet es
+- Freigabe-Zusammenfassung und Technik-Tabelle zeigen den gewählten Stil; er wird mit dem Projekt gespeichert
+
+## 1.32.0 (14.12.2026)
+
+- 🩺 Einrichtungs-Check (Einstellungen, ganz oben): Maestro-Ordner, Verbindung und Client-ID, Grafikkarte und Grafikspeicher, Ollama mit Sprach- und Bildmodell, ffmpeg, Whisper, Ordner und freier Speicher – je Punkt grün/gelb/rot mit einem Knopf zur Lösung (Feld öffnen, Modell laden, Grafikspeicher übernehmen, Verbindung testen). Ein laufender Render wird dabei nicht gestört
+- Beim Start prüft der Assistent still; fehlt etwas Wichtiges, erscheint oben ein rotes Band mit Sprung zum Check. Die Anzeige „Maestro verbunden · Ollama bereit“ oben rechts stimmt jetzt gleich nach dem Start
+- Tabelle der festen Gegenstände: Aussehen bekommt mehr Platz, die Knöpfe stehen untereinander – auch in schmalen Fenstern lesbar
+- 📋 Diagnosebericht zum Kopieren: Versionen, Hardware, Check-Ergebnis, Einstellungen und die letzten Fehler – ohne Client-ID, ohne private Pfade (nur Dateinamen) und ohne Schlüssel
+- GitHub: automatische Tests bei jedem Push unter Windows (Python 3.10 und 3.12), LICENSE-Datei, README aktualisiert (Maestro 4.5/4.6, über 120 Tests, Ortsplan, feste Gegenstände, Einrichtungs-Check), SHA-256-Prüfsumme im Release-Text
+
 ## 1.31.0 (14.12.2026)
 
 - Sicherheit: Der Assistent nimmt Aktionen nur noch von seiner eigenen Seite an – zufälliges Token pro Start, Prüfung von Host und Herkunft. Vorher hätte eine fremde Webseite im selben Browser Aktionen auslösen oder sogar ein Update einspielen können

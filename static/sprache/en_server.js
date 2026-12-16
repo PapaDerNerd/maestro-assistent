@@ -337,7 +337,45 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "links": "left",
 "rechts": "right",
 "Update bitte über Einstellungen → Update einspielen bestätigen.": "Please confirm the update via Settings → Install update.",
-"Anfrage abgelehnt (nur über die Seite des Assistenten erlaubt).": "Request refused (only allowed from the assistant's own page)."
+"Anfrage abgelehnt (nur über die Seite des Assistenten erlaubt).": "Request refused (only allowed from the assistant's own page).",
+"für Planung und Prompts": "for planning and prompts",
+"für Steckbriefe und den Ortsplan aus Bildern": "for descriptions and the layout plan from images",
+"Einstellungen (ohne Client-ID):": "Settings (without client ID):",
+"Maestro-Ordner": "Maestro folder",
+"Der Maestro-App-Ordner ist nicht eingestellt oder existiert nicht (z. B. …\\Maestro.git\\app).": "The Maestro app folder is not set or does not exist (e.g. …\\Maestro.git\\app).",
+"Keine Client-ID eingetragen. In Maestro unter Agent Access einen Client mit den Rechten observe, generate, manage anlegen und die ID hier eintragen.": "No client ID entered. In Maestro under Agent Access, create a client with the scopes observe, generate, manage and enter its ID here.",
+"Keine NVIDIA-Grafikkarte erkannt (nvidia-smi fehlt oder antwortet nicht).": "No NVIDIA GPU detected (nvidia-smi missing or not responding).",
+"ffmpeg gefunden.": "ffmpeg found.",
+"ffmpeg fehlt – Zusammenschneiden, Export und die Prüfung leerer Anfänge gehen nicht.": "ffmpeg is missing – editing, export and the empty-start check will not work.",
+"faster-whisper fehlt – Liedzeilen werden dann geschätzt statt gehört.": "faster-whisper is missing – lyric lines are then estimated instead of heard.",
+"Letzte Einträge in logs/fehler.log:": "Last entries in logs/fehler.log:",
+"Ordner eintragen": "Enter folder",
+"Maestro rendert gerade – Verbindung steht (nicht neu geprüft, um den Auftrag nicht zu stören).": "Maestro is rendering – connection is up (not re-checked so the job is not disturbed).",
+"Ollama ist nicht erreichbar – Planen geht dann nur mit Claude oder Gemini zum Kopieren.": "Ollama is not reachable – planning then only works via Claude or Gemini (copy bridge).",
+"Ollama läuft, aber es ist noch kein Modell installiert.": "Ollama is running, but no model is installed yet.",
+"faster-whisper ist da.": "faster-whisper is available.",
+"Ordner vorhanden.": "Folder exists.",
+"Ordner fehlt oder ist nicht eingestellt.": "Folder is missing or not set.",
+"Client-ID ungültig oder ohne Rechte – in Maestro unter Agent Access prüfen (observe, generate, manage).": "Client ID invalid or without scopes – check in Maestro under Agent Access (observe, generate, manage).",
+"Läuft Maestro in Pinokio? Ist Agent Access (Local MCP) eingeschaltet?": "Is Maestro running in Pinokio? Is Agent Access (Local MCP) enabled?",
+"kein Modell": "no model",
+"Ungültiger Wert.": "Invalid value.",
+"Maestro-Verbindung (Agent Access)": "Maestro connection (Agent Access)",
+"Grafikkarte": "Graphics card",
+"Sprachmodell": "Language model",
+"Bildmodell": "Image model",
+"Whisper (Liedtext-Zeiten)": "Whisper (lyric timing)",
+"Medienordner": "Media folder",
+"Maestro-Ausgabeordner": "Maestro output folder",
+"Freier Speicher (Ausgabe)": "Free space (output)",
+"Maestro antwortet.": "Maestro responds.",
+"Ollama herunterladen": "Download Ollama",
+"Verbindung testen": "Test connection",
+"Client-ID eintragen": "Enter client ID",
+"Modell eintragen": "Enter model",
+"Pfad zu ffmpeg.exe eintragen": "Enter path to ffmpeg.exe",
+"Einrichtung:": "Setup:",
+"Komödie": "Comedy"
 });
 window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
@@ -425,6 +463,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "This ffmpeg ($1) cannot draw text (drawtext missing). Please enter a different ffmpeg in Settings."
 ],
 [
+"(.*?) Für die Grafikkarte fehlen die CUDA\\-Dateien – Whisper\\-GPU\\-einrichten\\.bat ausführen \\(sonst langsamer auf der CPU\\)\\.",
+"$1 The CUDA files for the GPU are missing – run Whisper-GPU-einrichten.bat (otherwise slower on the CPU)."
+],
+[
 "(.*?) – Aussehen, Lage und Haltung stehen jetzt wortgleich in jedem Clip \\(änderbar auf Seite 2 unter „Feste Gegenstände“\\)\\.",
 "$1 – look, position and pose are now identical in every clip (editable on page 2 under “Fixed objects”)."
 ],
@@ -455,6 +497,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Maestro skaliert hoch \\((.+?)\\), Auftrag (.+?) – beim ersten Mal lädt Maestro die FlashVSR\\-Gewichte herunter …",
 "Maestro is upscaling ($1), job $2 – the first time Maestro downloads the FlashVSR weights …"
+],
+[
+"Passt nicht zum gewählten Bild\\-Look „(.+?)“: „(.+?)“ – H3 mischt dann zwei Looks\\. 🔧 streicht die Angabe\\.",
+"Does not match the chosen visual look “$1”: “$2” – H3 then mixes two looks. 🔧 removes the term."
 ],
 [
 "Benchmark (.+?): Vorbereitung ist älter als 20 Minuten, bereite mit denselben Einstellungen neu vor …",
@@ -521,6 +567,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Clip $1: insert skipped – it belongs to a different version of this clip."
 ],
 [
+"GEWÜNSCHTER STIL \\(Genre/Stimmung und Bild\\-Look, bitte im Briefing umsetzen\\): (.*)",
+"REQUESTED STYLE (genre/mood and visual look, please apply in the briefing): $1"
+],
+[
 "Hinweis: Maestro teilt den Test in (.+?) Clips – alle bekommen denselben Prompt\\.",
 "Note: Maestro splits the test into $1 clips – all get the same prompt."
 ],
@@ -547,6 +597,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Verdoppelte Figurennamen in den Prompts zusammengefasst \\((.+?) Stellen\\)\\.",
 "Doubled character names in the prompts merged ($1 places)."
+],
+[
+"(.+?) mit (.+?) GB, eingestellt sind (.+?) GB – die VRAM\\-Ampel rechnet dann falsch\\.",
+"$1 with $2 GB, $3 GB is set – the VRAM traffic light will then be wrong."
 ],
 [
 "knapp: Clips bis ca\\. (.+?) s, Maestro lagert in den RAM aus \\(langsamer\\)",
@@ -589,6 +643,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Maestro did not create a job for the upscaling: $1"
 ],
 [
+"(.*?) Ein Musikvideo mit Zwischenständen braucht leicht 5–15 GB\\.",
+"$1 A music video with intermediate files easily needs 5–15 GB."
+],
+[
 "Zu viel Dialog: (.+?) Wörter brauchen ca\\. (.+?) s, der Clip hat (.+?) s\\.",
 "Too much dialogue: $1 words need approx. $2 s, the clip has $3 s."
 ],
@@ -623,6 +681,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Figurenname abgeschnitten oder falsch geschrieben \\(\\s*(.*)",
 "Character name cut off or misspelled ($1"
+],
+[
+"Stil: widersprechende Look\\-Angaben entfernt in Clip\\s*(.*)",
+"Style: contradicting look terms removed in clip $1"
 ],
 [
 "Clip (.+?): (.+?) – das erste gute Bild wird so lange gehalten\\.",
@@ -849,6 +911,14 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Image added afterwards: $1 ($2)"
 ],
 [
+"Ollama läuft, (.+?) Modelle installiert\\.",
+"Ollama is running, $1 models installed."
+],
+[
+"Maestro Assistent (.+?) – Diagnosebericht",
+"Maestro Assistent $1 – diagnostic report"
+],
+[
 "Modell: H3 Fused 4\\-Step, (.+?), Clip (.+?) s",
 "Model: H3 Fused 4-Step, $1, clip $2 s"
 ],
@@ -871,6 +941,14 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Clip (.+?): Datei nicht gefunden \\((.+?)\\)\\.",
 "Clip $1: file not found ($2)."
+],
+[
+"Aktuelles Projekt: Status (.+?), (.+?) Clips",
+"Current project: status $1, $2 clips"
+],
+[
+"(.*?) Grafikspeicher belegt: (.+?) von (.+?) GB\\.",
+"$1 Graphics memory used: $2 of $3 GB."
 ],
 [
 "Berechne Startbild für Clip (.+?) von (.*)",
@@ -947,6 +1025,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "Feste Gegenstände erkannt:\\s*(.*)",
 "Fixed objects detected: $1"
+],
+[
+"(.+?) ist nicht installiert \\((.+?)\\)\\.",
+"$1 is not installed ($2)."
 ],
 [
 "Steckbrief aus Bild \\((.+?), (.+?)\\): (.*)",
@@ -1065,6 +1147,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "approx. $1 % more render time"
 ],
 [
+"(.+?) ist installiert \\((.+?)\\)\\.",
+"$1 is installed ($2)."
+],
+[
 "Video für Clip (.+?) fertig",
 "Video for clip $1 done"
 ],
@@ -1125,6 +1211,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Generating image … $1"
 ],
 [
+"(.+?) mit (.+?) GB, Treiber (.+?)\\.",
+"$1 with $2 GB, driver $3."
+],
+[
 "Kein Standbild aus (.*)",
 "No still from $1"
 ],
@@ -1135,6 +1225,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "aus (.+?) eigenen Läufen",
 "from $1 of your own runs"
+],
+[
+"Maestro (.+?) gefunden\\.",
+"Maestro $1 found."
 ],
 [
 "(.*?) \\((.+?) übersprungen\\)",
@@ -1173,6 +1267,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Objects: $1"
 ],
 [
+"(.+?) GB übernehmen",
+"Use $1 GB"
+],
+[
 "(.*?) · noch ca\\. (.*)",
 "$1 · approx. $2 left"
 ],
@@ -1197,6 +1295,14 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Clip $1 of $2"
 ],
 [
+"(.+?) GB frei\\.",
+"$1 GB free."
+],
+[
+"(.+?) Meldung: (.*)",
+"$1 Message: $2"
+],
+[
 "(.+?) Std (.+?) Min",
 "$1 h $2 min"
 ],
@@ -1213,6 +1319,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Done: $1"
 ],
 [
+"Stil:\\s*(.*)",
+"Style: $1"
+],
+[
 "(.+?) Min (.+?) s",
 "$1 min $2 s"
 ],
@@ -1227,6 +1337,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 [
 "(.+?) Sätze",
 "$1 sentences"
+],
+[
+"(.+?) laden",
+"Download $1"
 ],
 [
 "(.+?) Min",

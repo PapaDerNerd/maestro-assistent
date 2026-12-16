@@ -573,3 +573,60 @@ Update bitte über Einstellungen → Update einspielen bestätigen.	Please confi
 Anfrage abgelehnt (nur über die Seite des Assistenten erlaubt).	Request refused (only allowed from the assistant's own page).
 ca. {} Std. {} Min. ({} Frames, Basis: {} fruehere Renders{})	approx. {} h {} min ({} frames, basis: {} earlier renders{})
 {} ist beschädigt – lese die Sicherung {}.bak	{} is damaged – reading the backup {}.bak
+für Planung und Prompts	for planning and prompts
+für Steckbriefe und den Ortsplan aus Bildern	for descriptions and the layout plan from images
+Einstellungen (ohne Client-ID):	Settings (without client ID):
+Aktuelles Projekt: Status {}, {} Clips	Current project: status {}, {} clips
+Maestro-Ordner	Maestro folder
+Maestro {} gefunden.	Maestro {} found.
+Der Maestro-App-Ordner ist nicht eingestellt oder existiert nicht (z. B. …\Maestro.git\app).	The Maestro app folder is not set or does not exist (e.g. …\Maestro.git\app).
+Keine Client-ID eingetragen. In Maestro unter Agent Access einen Client mit den Rechten observe, generate, manage anlegen und die ID hier eintragen.	No client ID entered. In Maestro under Agent Access, create a client with the scopes observe, generate, manage and enter its ID here.
+Keine NVIDIA-Grafikkarte erkannt (nvidia-smi fehlt oder antwortet nicht).	No NVIDIA GPU detected (nvidia-smi missing or not responding).
+Ollama läuft, {} Modelle installiert.	Ollama is running, {} models installed.
+ffmpeg gefunden.	ffmpeg found.
+ffmpeg fehlt – Zusammenschneiden, Export und die Prüfung leerer Anfänge gehen nicht.	ffmpeg is missing – editing, export and the empty-start check will not work.
+faster-whisper fehlt – Liedzeilen werden dann geschätzt statt gehört.	faster-whisper is missing – lyric lines are then estimated instead of heard.
+Letzte Einträge in logs/fehler.log:	Last entries in logs/fehler.log:
+Ordner eintragen	Enter folder
+Maestro rendert gerade – Verbindung steht (nicht neu geprüft, um den Auftrag nicht zu stören).	Maestro is rendering – connection is up (not re-checked so the job is not disturbed).
+{} mit {} GB, eingestellt sind {} GB – die VRAM-Ampel rechnet dann falsch.	{} with {} GB, {} GB is set – the VRAM traffic light will then be wrong.
+{} mit {} GB, Treiber {}.	{} with {} GB, driver {}.
+Ollama ist nicht erreichbar – Planen geht dann nur mit Claude oder Gemini zum Kopieren.	Ollama is not reachable – planning then only works via Claude or Gemini (copy bridge).
+Ollama läuft, aber es ist noch kein Modell installiert.	Ollama is running, but no model is installed yet.
+{} ist installiert ({}).	{} is installed ({}).
+{} ist nicht installiert ({}).	{} is not installed ({}).
+faster-whisper ist da.	faster-whisper is available.
+Ordner vorhanden.	Folder exists.
+Ordner fehlt oder ist nicht eingestellt.	Folder is missing or not set.
+Client-ID ungültig oder ohne Rechte – in Maestro unter Agent Access prüfen (observe, generate, manage).	Client ID invalid or without scopes – check in Maestro under Agent Access (observe, generate, manage).
+Läuft Maestro in Pinokio? Ist Agent Access (Local MCP) eingeschaltet?	Is Maestro running in Pinokio? Is Agent Access (Local MCP) enabled?
+{} GB übernehmen	Use {} GB
+ Für die Grafikkarte fehlen die CUDA-Dateien – Whisper-GPU-einrichten.bat ausführen (sonst langsamer auf der CPU).	 The CUDA files for the GPU are missing – run Whisper-GPU-einrichten.bat (otherwise slower on the CPU).
+ Ein Musikvideo mit Zwischenständen braucht leicht 5–15 GB.	 A music video with intermediate files easily needs 5–15 GB.
+ Grafikspeicher belegt: {} von {} GB.	 Graphics memory used: {} of {} GB.
+kein Modell	no model
+Ungültiger Wert.	Invalid value.
+Maestro-Verbindung (Agent Access)	Maestro connection (Agent Access)
+Grafikkarte	Graphics card
+Sprachmodell	Language model
+Bildmodell	Image model
+Whisper (Liedtext-Zeiten)	Whisper (lyric timing)
+Medienordner	Media folder
+Maestro-Ausgabeordner	Maestro output folder
+Freier Speicher (Ausgabe)	Free space (output)
+{} GB frei.	{} GB free.
+Maestro antwortet.	Maestro responds.
+{} Meldung: {}	{} Message: {}
+Ollama herunterladen	Download Ollama
+Verbindung testen	Test connection
+Client-ID eintragen	Enter client ID
+Modell eintragen	Enter model
+{} laden	Download {}
+Pfad zu ffmpeg.exe eintragen	Enter path to ffmpeg.exe
+Maestro Assistent {} – Diagnosebericht	Maestro Assistent {} – diagnostic report
+Einrichtung:	Setup:
+Stil: widersprechende Look-Angaben entfernt in Clip 	Style: contradicting look terms removed in clip 
+Passt nicht zum gewählten Bild-Look „{}“: „{}“ – H3 mischt dann zwei Looks. 🔧 streicht die Angabe.	Does not match the chosen visual look “{}”: “{}” – H3 then mixes two looks. 🔧 removes the term.
+Komödie	Comedy
+GEWÜNSCHTER STIL (Genre/Stimmung und Bild-Look, bitte im Briefing umsetzen): {}	REQUESTED STYLE (genre/mood and visual look, please apply in the briefing): {}
+Stil: 	Style: 

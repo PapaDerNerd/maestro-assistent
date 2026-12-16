@@ -14,6 +14,7 @@ import claude_bruecke
 import re
 import drehbuch
 import planer
+import stil
 import pruefung as promptcheck
 from mcp_client import MaestroFehler
 from ollama_client import OllamaFehler
@@ -479,7 +480,7 @@ def post(h, url, body):
                             temperatur=0.1, max_ausgabe=2000)
             return (d.get("text") or "").strip()
         erg = promptcheck.korrigieren(body.get("prompt", ""), body.get("regeln") or None, uebersetzen,
-                                      planer.namen(AKTUELL))
+                                      planer.namen(AKTUELL), look=stil.look(AKTUELL))
         erg["warnungen"] = promptcheck.pruefen(erg["prompt"], float(body.get("dauer") or 10),
                                                AKTUELL.get("format", ""), planer.namen(AKTUELL), steckbrief.steckbriefe(AKTUELL), **steckbrief.pruef_extras(AKTUELL))
         return h._json(erg)
