@@ -1,7 +1,7 @@
 """Update direkt von GitHub (seit v1.34.0).
 
 Ablauf:
-1. Neuestes Release von PapaDerNerd/maestro-assistent abfragen (öffentlich, ohne Schlüssel).
+1. Neuestes Release von PapaDerNerd/Maestro-Assistent-AI abfragen (seit 1.35.1 – Umzug; vorher maestro-assistent) (öffentlich, ohne Schlüssel).
 2. Ist es neuer als die installierte Version, Versionsnummer, Datum und Änderungstext zeigen.
 3. Erst nach Bestätigung update-X.Y.Z.zip herunterladen.
 4. SHA-256 der Datei mit der Prüfsumme vergleichen, die GitHub für den Anhang angibt (Feld "digest";
@@ -21,10 +21,11 @@ from pathlib import Path
 
 import aktualisieren
 
-REPO = "PapaDerNerd/maestro-assistent"
+REPO = "PapaDerNerd/Maestro-Assistent-AI"   # v1.35.1: Umzug – Weiterentwicklung als „Maestro Assistent AI“
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
 DOWNLOAD_PRAEFIX = f"https://github.com/{REPO}/releases/download/"
-CACHE = aktualisieren.BASIS / "daten" / "update_check.json"
+ASSET_PRAEFIX = f"https://api.github.com/repos/{REPO}/releases/assets/"   # v1.35.1: Download ueber die API
+CACHE = aktualisieren.BASIS / "daten" / "update_check_ai.json"   # v1.35.1: neuer Cache, alter Stand gilt nicht mehr
 TAG_SEKUNDEN = 24 * 3600
 
 
@@ -32,17 +33,21 @@ class GithubFehler(Exception):
     pass
 
 
-def _holen(url: str, max_bytes: int) -> bytes:
+class ZuGross(GithubFehler):
+    pass
+
+
+def _holen(url: str, max_bytes: int, datei: bool = False) -> bytes:
     """HTTPS-Abruf mit Zeitlimit und Größengrenze (in Tests ersetzt)."""
     anfrage = urllib.request.Request(url, headers={"User-Agent": "Maestro-Assistent",
-                                                   "Accept": "application/vnd.github+json"})
+                                                   "Accept": "application/octet-stream" if datei else "application/vnd.github+json"})
     try:
         with urllib.request.urlopen(anfrage, timeout=30) as r:
             daten = r.read(max_bytes + 1)
     except OSError as e:
         raise GithubFehler(f"GitHub nicht erreichbar ({e}).") from e
     if len(daten) > max_bytes:
-        raise GithubFehler("Die Datei ist zu groß für ein Update.")
+        raise ZuGross("Die Datei ist zu groß für ein Update.")
     return daten
 
 
@@ -75,8 +80,9 @@ def pruefen(installiert: str) -> dict:
     asset = next((a for a in release.get("assets") or [] if a.get("name") == name), None)
     if asset:
         url = str(asset.get("browser_download_url") or "")
+        api_url = str(asset.get("url") or "")
         erg.update(url=url if url.startswith(DOWNLOAD_PRAEFIX) else "", groesse_mb=round((asset.get("size") or 0) / 1e6, 1),
-                   sha256=_pruefsumme(release, asset))
+                   api_url=api_url if api_url.startswith(ASSET_PRAEFIX) else "", sha256=_pruefsumme(release, asset))
     if erg["neu"] and not erg.get("url"):
         erg["hinweis"] = f"Im Release fehlt {name} – bitte die ZIP von Hand über „Update einspielen“ laden."
     elif erg["neu"] and not erg.get("sha256"):
@@ -121,7 +127,7 @@ def herunterladen(installiert: str, version: str) -> bytes:
         raise GithubFehler(f"Im Release fehlt update-{info['version']}.zip.")
     if not info.get("sha256"):
         raise GithubFehler("Keine Prüfsumme auf GitHub – Update wird aus Sicherheitsgründen nicht eingespielt.")
-    roh = _holen(info["url"], aktualisieren.MAX_GROESSE)
+    roh = laden(info)
     ist = hashlib.sha256(roh).hexdigest()
     if ist != info["sha256"]:
         raise GithubFehler(f"Prüfsumme stimmt nicht (erwartet {info['sha256'][:12]}…, erhalten {ist[:12]}…) – "
@@ -133,6 +139,37 @@ def herunterladen(installiert: str, version: str) -> bytes:
     if version_tupel(neu) != version_tupel(info["version"]):
         raise GithubFehler(f"Das ZIP enthält Version {neu}, das Release heißt {info['version']} – nichts eingespielt.")
     return roh
+
+
+def laden(info: dict) -> bytes:
+    """v1.35.1: erst über die API-Adresse (bei manchen PCs bricht github.com/…/releases/download die Verbindung ab,
+    WinError 10054), dann über den normalen Download-Link – je bis zu drei Versuche mit kurzer Pause."""
+    wege = [u for u in (info.get("api_url"), info.get("url")) if u]
+    letzter = None
+    for url in wege:
+        for versuch in range(3):
+            try:
+                return _holen(url, aktualisieren.MAX_GROESSE, datei=True)
+            except ZuGross:
+                raise
+            except GithubFehler as e:
+                letzter = e
+                time.sleep(1.5 * (versuch + 1) if not _TEST else 0)
+    raise GithubFehler(f"Download von GitHub fehlgeschlagen ({letzter}). Bitte die ZIP von der Release-Seite laden "
+                       "und über „Update einspielen“ von Hand einspielen.")
+
+
+def download_testen(installiert: str) -> dict:
+    """Lädt das neueste Release-ZIP und prüft die Prüfsumme – spielt nichts ein (für den Einrichtungs-Check)."""
+    info = pruefen(installiert)
+    if not info.get("sha256"):
+        raise GithubFehler("Keine Prüfsumme auf GitHub – Update wird aus Sicherheitsgründen nicht eingespielt.")
+    roh = laden(info)
+    ok = hashlib.sha256(roh).hexdigest() == info["sha256"]
+    return {"ok": ok, "version": info["version"], "mb": round(len(roh) / 1e6, 1)}
+
+
+_TEST = False
 
 
 # --- Dateien importieren (seit v1.34.0) ---------------------------------------------------------------------

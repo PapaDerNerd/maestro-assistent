@@ -87,6 +87,11 @@ def get(h, url):
         still = "still=1" in (url.query or "")
         if still and not CONFIG.get("update_pruefen_start", True):
             return h._json({"neu": False, "aus": True})
+        if "test_download=1" in (url.query or ""):   # v1.35.1: nur laden und Pruefsumme vergleichen, nichts einspielen
+            try:
+                return h._json(github_update.download_testen(VERSION))
+            except github_update.GithubFehler as e:
+                return h._json({"ok": False, "fehler": str(e)}, 502)
         try:
             erg = github_update.still_pruefen(VERSION) if still else github_update.pruefen(VERSION)
         except github_update.GithubFehler as e:

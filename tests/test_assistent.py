@@ -2135,18 +2135,24 @@ class GithubUpdateTest(Basis):
         self.zip = UpdateTest._zip(self, {"app.py": "# neu\n", "zustand.py": 'VERSION = "9.9.9"\n', "static/versionen.js": "x"})
         import hashlib
         self.release = {"tag_name": "v9.9.9", "name": "Maestro Assistent 9.9.9", "published_at": "2026-12-24T10:00:00Z",
-                        "body": "Neu: alles", "html_url": "https://github.com/PapaDerNerd/maestro-assistent/releases/tag/v9.9.9",
+                        "body": "Neu: alles", "html_url": "https://github.com/PapaDerNerd/Maestro-Assistent-AI/releases/tag/v9.9.9",
                         "assets": [{"name": "update-9.9.9.zip", "size": len(self.zip),
                                     "digest": "sha256:" + hashlib.sha256(self.zip).hexdigest(),
-                                    "browser_download_url": "https://github.com/PapaDerNerd/maestro-assistent/releases/download/v9.9.9/update-9.9.9.zip"}]}
+                                    "url": "https://api.github.com/repos/PapaDerNerd/Maestro-Assistent-AI/releases/assets/123",
+                                    "browser_download_url": "https://github.com/PapaDerNerd/Maestro-Assistent-AI/releases/download/v9.9.9/update-9.9.9.zip"}]}
         self.abrufe = []
 
-        def holen(url, max_bytes):
+        self.kaputt = set()
+
+        def holen(url, max_bytes, datei=False):
             self.abrufe.append(url)
+            if url in self.kaputt:
+                raise github_update.GithubFehler("GitHub nicht erreichbar ([WinError 10054]).")
             if url == github_update.API:
                 return json.dumps(self.release).encode()
             return self.zip
         github_update._holen = holen
+        github_update._TEST = True
 
     def tearDown(self):
         self.gh._holen, self.gh.CACHE = self._alt
@@ -2188,6 +2194,24 @@ class GithubUpdateTest(Basis):
         self.release["assets"][0]["digest"] = "sha256:" + hashlib.sha256(self.zip).hexdigest()
         with self.assertRaises(self.gh.GithubFehler):
             self.gh.herunterladen("0.9.0", "9.9.9")
+
+    def test_download_ueber_api_und_ausweiche(self):   # v1.35.1: WinError 10054 bei github.com/…/download
+        api_url = self.release["assets"][0]["url"]
+        dl = self.release["assets"][0]["browser_download_url"]
+        self.assertEqual(self.gh.herunterladen("1.34.0", "9.9.9"), self.zip)
+        self.assertIn(api_url, self.abrufe)
+        self.assertNotIn(dl, self.abrufe)                     # erst der API-Weg
+        self.kaputt = {api_url}
+        self.assertEqual(self.gh.herunterladen("1.34.0", "9.9.9"), self.zip)   # Ausweiche
+        self.assertEqual(self.abrufe.count(api_url), 4)        # 1 + 3 Versuche
+        self.kaputt = {api_url, dl}
+        with self.assertRaises(self.gh.GithubFehler) as f:
+            self.gh.herunterladen("1.34.0", "9.9.9")
+        self.assertIn("von Hand", str(f.exception))
+        self.kaputt = set()
+        self.assertEqual(self.gh.download_testen("1.34.0"), {"ok": True, "version": "9.9.9", "mb": round(len(self.zip) / 1e6, 1)})
+        self.release["assets"][0]["url"] = "https://boese.example/x"
+        self.assertEqual(self.gh.pruefen("1.34.0")["api_url"], "")
 
     def test_still_einmal_am_tag(self):
         self.gh.still_pruefen("1.34.0")

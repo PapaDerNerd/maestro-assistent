@@ -1,5 +1,8 @@
 # Maestro Assistent
 
+> **🚚 Umgezogen:** Der Maestro Assistent wird als **[Maestro Assistent AI](https://github.com/PapaDerNerd/Maestro-Assistent-AI)** weiterentwickelt. Dieses Repository ist archiviert. Installationen ab 1.35.1 holen sich die neue Version über „🔎 Auf Update prüfen“. ·
+> **Moved:** development continues as **[Maestro Assistent AI](https://github.com/PapaDerNerd/Maestro-Assistent-AI)**; this repository is archived. Installs from 1.35.1 on get the new version via “🔎 Check for updates”.
+
 [![Tests](https://github.com/PapaDerNerd/maestro-assistent/actions/workflows/tests.yml/badge.svg)](https://github.com/PapaDerNerd/maestro-assistent/actions/workflows/tests.yml)
 
 **Deutsch** · [English](#english)

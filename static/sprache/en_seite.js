@@ -576,7 +576,7 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "Bild-Look": "Visual look",
 "Beim Start höchstens einmal am Tag still nach Updates schauen (es wird nie automatisch eingespielt)": "At start, quietly check for updates at most once a day (nothing is ever installed automatically)",
 "Bilder und Songs in den Medienordner (Unterordner „Import“) kopieren": "Copy images and songs into the media folder (subfolder “Import”)",
-"Fragt bei GitHub (PapaDerNerd/maestro-assistent) nach der neuesten Version. Eingespielt wird erst nach deinem Klick – mit Prüfsummen-Vergleich und Sicherung vorher.": "Asks GitHub (PapaDerNerd/maestro-assistent) for the latest version. It is only installed after your click – with a checksum comparison and a backup first.",
+"Fragt bei GitHub (PapaDerNerd/Maestro-Assistent-AI) nach der neuesten Version. Eingespielt wird erst nach deinem Klick – mit Prüfsummen-Vergleich und Sicherung vorher.": "Asks GitHub (PapaDerNerd/Maestro-Assistent-AI) for the latest version. It is only installed after your click – with a checksum comparison and a backup first.",
 "Oder Dateien einfach auf die Bilder ziehen. Sie landen im Medienordner unter „Import“, die Originale bleiben, wo sie sind.": "Or simply drag files onto the images. They go into the media folder under “Import”; the originals stay where they are.",
 "Song in den Medienordner (Unterordner „Import“) kopieren": "Copy a song into the media folder (subfolder “Import”)",
 "Von GitHub": "From GitHub",
@@ -589,5 +589,6 @@ window.SPR_EN = Object.assign(window.SPR_EN || {}, {
 "Später": "Later",
 "🔧 Alle Clips automatisch korrigieren": "🔧 Fix all clips automatically",
 "Alle automatisch behebbaren Stellen in allen Clips korrigieren; sehr volle Clips kürzt Ollama": "Fix every automatically fixable spot in all clips; Ollama shortens very full clips",
-"Ändert nur den Text in den Feldern – erst „Änderungen prüfen lassen“ übernimmt ihn.": "Only changes the text in the fields – “Check changes” applies it."
+"Ändert nur den Text in den Feldern – erst „Änderungen prüfen lassen“ übernimmt ihn.": "Only changes the text in the fields – “Check changes” applies it.",
+"🚚 Der Maestro Assistent wird als <b>„Maestro Assistent AI“</b> weiterentwickelt. Über „🔎 Auf Update prüfen“ bekommst du die neue Version – Projekte, Besetzung, Stimmen und Einstellungen bleiben erhalten, die Adresse bleibt gleich.": "🚚 Maestro Assistent continues as <b>“Maestro Assistent AI”</b>. Use “🔎 Check for updates” to get the new version – projects, cast, voices and settings are kept, the address stays the same."
 });

@@ -654,3 +654,4 @@ Kürzen mit Ollama nicht möglich ({}).	Shortening with Ollama not possible ({})
 Immer noch sehr viele Sätze – zum Kürzen wird Ollama gebraucht, oder selbst kürzen.	Still a lot of sentences – shortening needs Ollama, or shorten it yourself.
 {} Sätze (mit Ollama gekürzt)	{} sentences (shortened with Ollama)
 Automatisch korrigiert (Personen ohne Namen, doppelte Sätze): Clip 	Automatically fixed (unnamed people, duplicate sentences): clip 
+Download von GitHub fehlgeschlagen ({}). Bitte die ZIP von der Release-Seite laden und über „Update einspielen“ von Hand einspielen.	Download from GitHub failed ({}). Please download the ZIP from the release page and install it by hand via “Install update”.

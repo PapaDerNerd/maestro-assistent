@@ -984,11 +984,12 @@ html.wenig-bewegung *,html.wenig-bewegung *::before,html.wenig-bewegung *::after
   <div class="karte" id="updateKarte">
     <h2>Aktualisieren &amp; Selbsttest</h2>
     <p>Installierte Version: <b id="updVersion">–</b></p>
+    <p class="hinweis" id="umzugHinweis" style="border:1px solid var(--akzent);border-radius:10px;padding:8px 12px">🚚 Der Maestro Assistent wird als <b>„Maestro Assistent AI“</b> weiterentwickelt. Über „🔎 Auf Update prüfen“ bekommst du die neue Version – Projekte, Besetzung, Stimmen und Einstellungen bleiben erhalten, die Adresse bleibt gleich.</p>
     <h3>Von GitHub</h3><!-- v1.34.0 -->
     <div class="zeile" style="gap:10px;align-items:center">
       <button class="knopf zweit" id="ghPruefen" style="margin:0">🔎 Auf Update prüfen</button>
       <button class="knopf" id="ghLaden" style="margin:0;display:none">⬇ Herunterladen und einspielen</button>
-      <span class="hinweis" id="ghInfo" role="status" aria-live="polite">Fragt bei GitHub (PapaDerNerd/maestro-assistent) nach der neuesten Version. Eingespielt wird erst nach deinem Klick – mit Prüfsummen-Vergleich und Sicherung vorher.</span>
+      <span class="hinweis" id="ghInfo" role="status" aria-live="polite">Fragt bei GitHub (PapaDerNerd/Maestro-Assistent-AI) nach der neuesten Version. Eingespielt wird erst nach deinem Klick – mit Prüfsummen-Vergleich und Sicherung vorher.</span>
     </div>
     <details id="ghDetails" style="display:none;margin-top:6px"><summary class="hinweis">Was ist neu?</summary><pre id="ghText" style="white-space:pre-wrap;font-size:12px;max-height:300px;overflow:auto"></pre></details>
     <label style="margin-top:8px"><input type="checkbox" id="c_update_pruefen_start" style="width:auto"> Beim Start höchstens einmal am Tag still nach Updates schauen (es wird nie automatisch eingespielt)</label>

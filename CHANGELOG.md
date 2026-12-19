@@ -2,6 +2,11 @@
 
 Vollständige Versionsliste des Maestro Assistenten (auch in der Hilfe des Programms).
 
+## 1.35.1 (19.12.2026)
+
+- 🚚 Umzug: Der Maestro Assistent wird als „Maestro Assistent AI“ weiterentwickelt (GitHub: PapaDerNerd/Maestro-Assistent-AI). „🔎 Auf Update prüfen“ fragt ab jetzt dort nach und bietet die neue Version an – mit Prüfsumme, Sicherung und Neustart wie gewohnt. Projekte, Besetzung, Stimmen und Einstellungen bleiben erhalten, die Adresse im Browser bleibt gleich
+- Online-Update robuster: Download zuerst über die GitHub-API-Adresse, bis zu drei Versuche pro Weg, danach der normale Download-Link; klappt beides nicht, klarer Hinweis auf das Einspielen von Hand
+
 ## 1.35.0 (16.12.2026)
 
 - 🔧 Neuer Knopf „Alle Clips automatisch korrigieren“ in der Shotliste: geht alle Clips der Reihe nach durch, zeigt, was geändert wurde, und lässt sich komplett rückgängig machen. Übernommen wird erst mit „Änderungen prüfen lassen“

@@ -463,6 +463,10 @@ window.SPR_MUSTER = (window.SPR_MUSTER || []).concat([
 "Maestro rejects the Self Refiner ($1). Please untick “Self Refiner” – the feature needs Maestro 4.3 and an H3 Fused model."
 ],
 [
+"Download von GitHub fehlgeschlagen \\((.+?)\\)\\. Bitte die ZIP von der Release\\-Seite laden und über „Update einspielen“ von Hand einspielen\\.",
+"Download from GitHub failed ($1). Please download the ZIP from the release page and install it by hand via “Install update”."
+],
+[
 "Hochskalieren dauert länger als (.+?) – der Assistent wartet nicht mehr\\. Maestro rechnet evtl\\. weiter: bitte in Maestro nachsehen\\.",
 "Upscaling takes longer than $1 – the assistant stops waiting. Maestro may still be computing: please check in Maestro."
 ],

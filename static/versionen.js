@@ -1,4 +1,11 @@
 window.VERSIONEN = [
+  { version: "1.35.1", datum: "19.12.2026", punkte: [
+    "🚚 Umzug: Der Maestro Assistent wird als „Maestro Assistent AI“ weiterentwickelt (GitHub: PapaDerNerd/Maestro-Assistent-AI). „🔎 Auf Update prüfen“ fragt ab jetzt dort nach und bietet die neue Version an – mit Prüfsumme, Sicherung und Neustart wie gewohnt. Projekte, Besetzung, Stimmen und Einstellungen bleiben erhalten, die Adresse im Browser bleibt gleich",
+    "Online-Update robuster: Download zuerst über die GitHub-API-Adresse, bis zu drei Versuche pro Weg, danach der normale Download-Link; klappt beides nicht, klarer Hinweis auf das Einspielen von Hand",
+  ], punkte_en: [
+    "🚚 Moving: Maestro Assistent continues as “Maestro Assistent AI” (GitHub: PapaDerNerd/Maestro-Assistent-AI). “🔎 Check for updates” now asks there and offers the new version – with checksum, backup and restart as usual. Projects, cast, voices and settings are kept, the browser address stays the same",
+    "More robust online update: download via the GitHub API address first, up to three attempts per route, then the normal download link; if both fail, a clear note to install by hand",
+  ]},
   { version: "1.35.0", datum: "16.12.2026", punkte: [
     "🔧 Neuer Knopf „Alle Clips automatisch korrigieren“ in der Shotliste: geht alle Clips der Reihe nach durch, zeigt, was geändert wurde, und lässt sich komplett rückgängig machen. Übernommen wird erst mit „Änderungen prüfen lassen“",
     "Personen ohne Namen („the crowds“, „people“, „guests“ …) werden automatisch ersetzt: durch die Gruppen-Nebenfigur des Projekts (z. B. „the Market Friends“) oder, ohne Gruppe, „through the crowds“ → „through the softly out-of-focus surroundings“. Verneinungen („no other people“) und Dialoge bleiben unberührt",
